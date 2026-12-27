@@ -3,7 +3,7 @@ import portfolio from "@/public/data/portfolio.json";
 export function PatentStrip() {
   const p = portfolio.patent_portfolio;
   return (
-    <section className="section">
+    <section className="section band-dark">
       <div className="shell">
         <div className="section-head">
           <div className="kicker">Patent pending portfolio</div>

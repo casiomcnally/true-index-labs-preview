@@ -4,46 +4,46 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 
 const PARTS = [
-  { id: "base", label: "Machined base", copy: "A weighted optical base that keeps the instrument still while the visitor inspects the assembly." },
-  { id: "column", label: "Support column", copy: "A vertical column that carries the barrel and keeps the optical axis aligned." },
-  { id: "barrel", label: "Optical barrel", copy: "The main tube that holds the lens stack. This is an interactive model, not a product for sale." },
-  { id: "lens", label: "Lens elements", copy: "Layered glass elements shown as separate rings so the internal assembly can be read at a glance." },
-  { id: "dial", label: "Index dial", copy: "A fine measurement dial with engraved ticks. The cyan index mark is the True Index Labs alignment cue." },
+  { id: "barrel", label: "Machined barrel", copy: "Rigid anodized housing designed to maintain alignment across temperature shifts." },
+  { id: "optics", label: "Optical stack", copy: "Three-element lens group spaced along the central axis." },
+  { id: "dial", label: "Vernier dial", copy: "Fine mechanical index ring with tactile zero reference." },
 ];
 
 export function InstrumentModel() {
   const mount = useRef<HTMLDivElement>(null);
-  const explode = useRef(0);
+  const [part, setPart] = useState(PARTS[0]);
   const [explodeUi, setExplodeUi] = useState(0);
-  const [part, setPart] = useState(PARTS[2]);
+  const explodeRef = useRef(0);
+  explodeRef.current = explodeUi;
   const api = useRef<{ zoom: (d: number) => void; reset: () => void } | null>(null);
-
-  useEffect(() => {
-    explode.current = explodeUi;
-  }, [explodeUi]);
 
   useEffect(() => {
     const el = mount.current;
     if (!el) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color("#070b14");
-    const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
+    scene.background = new THREE.Color(0xf0f1f3);
+    const camera = new THREE.PerspectiveCamera(42, el.clientWidth / 420, 0.1, 100);
     camera.position.set(3.4, 2.1, 4.2);
-    const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: "high-performance" });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth < 800 ? 1 : 1.5));
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth < 800 ? 1.5 : 2));
+    renderer.setSize(el.clientWidth, 420);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
     el.appendChild(renderer.domElement);
 
-    const hemi = new THREE.HemisphereLight(0xb9e9ff, 0x0b1220, 1.1);
-    const key = new THREE.DirectionalLight(0xffffff, 1.4);
+    const hemi = new THREE.HemisphereLight(0xffffff, 0xd4d8e0, 1.3);
+    const key = new THREE.DirectionalLight(0xffffff, 1.45);
     key.position.set(4, 6, 3);
-    const rim = new THREE.DirectionalLight(0x22d3ee, 0.55);
-    rim.position.set(-4, 2, -3);
-    scene.add(hemi, key, rim);
+    const fill = new THREE.DirectionalLight(0xcbd5e1, 0.55);
+    fill.position.set(-4, 2, -3);
+    scene.add(hemi, key, fill);
 
-    const metal = new THREE.MeshStandardMaterial({ color: 0x9aa6b8, metalness: 0.86, roughness: 0.28 });
-    const dark = new THREE.MeshStandardMaterial({ color: 0x1b2436, metalness: 0.7, roughness: 0.35 });
-    const glass = new THREE.MeshStandardMaterial({ color: 0x9be7f5, metalness: 0.15, roughness: 0.12, transparent: true, opacity: 0.72 });
-    const cyan = new THREE.MeshStandardMaterial({ color: 0x22d3ee, metalness: 0.3, roughness: 0.25, emissive: 0x083844 });
+    const metal = new THREE.MeshStandardMaterial({ color: 0x9aa4b2, metalness: 0.78, roughness: 0.28 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x22262e, metalness: 0.58, roughness: 0.4 });
+    const glass = new THREE.MeshStandardMaterial({ color: 0x93c5fd, metalness: 0.1, roughness: 0.14, transparent: true, opacity: 0.62 });
+    const cobalt = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.25, roughness: 0.3 });
 
     const root = new THREE.Group();
     scene.add(root);
@@ -64,30 +64,42 @@ export function InstrumentModel() {
     const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.08, 48), dark);
     dial.rotation.z = Math.PI / 2;
     dial.position.set(-0.85, 1.55, 0);
-    const index = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.42, 0.04), cyan);
+    const index = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.42, 0.04), cobalt);
     index.position.set(-0.85, 1.78, 0);
     root.add(base, column, barrel, lensA, lensB, lensC, dial, index);
 
-    const grid = new THREE.GridHelper(8, 24, 0x1e2a40, 0x121a2b);
+    const grid = new THREE.GridHelper(8, 24, 0xc4c8d0, 0xdcdfe5);
     grid.position.y = 0;
     scene.add(grid);
 
     let dragging = false;
     let lastX = 0;
     let lastY = 0;
-    let rotY = 0.6;
-    let rotX = 0.18;
+    let rotY = 0.45;
+    let rotX = 0.12;
     let zoom = 1;
+
+    api.current = {
+      zoom: (d: number) => {
+        zoom = Math.min(1.5, Math.max(0.7, zoom + d));
+      },
+      reset: () => {
+        rotY = 0.45;
+        rotX = 0.12;
+        zoom = 1;
+        setExplodeUi(0);
+      },
+    };
+
     const onDown = (e: PointerEvent) => {
       dragging = true;
       lastX = e.clientX;
       lastY = e.clientY;
-      renderer.domElement.setPointerCapture(e.pointerId);
     };
     const onMove = (e: PointerEvent) => {
       if (!dragging) return;
       rotY += (e.clientX - lastX) * 0.008;
-      rotX = Math.max(-0.6, Math.min(0.8, rotX + (e.clientY - lastY) * 0.006));
+      rotX = Math.max(-0.4, Math.min(0.6, rotX + (e.clientY - lastY) * 0.006));
       lastX = e.clientX;
       lastY = e.clientY;
     };
@@ -98,46 +110,31 @@ export function InstrumentModel() {
     renderer.domElement.addEventListener("pointermove", onMove);
     renderer.domElement.addEventListener("pointerup", onUp);
 
-    const resize = () => {
-      const w = el.clientWidth || 640;
-      const h = window.innerWidth < 800 ? 320 : 420;
-      renderer.setSize(w, h, false);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-    };
-    resize();
-    window.addEventListener("resize", resize);
-
-    api.current = {
-      zoom: (d) => {
-        zoom = Math.max(0.7, Math.min(1.6, zoom + d));
-      },
-      reset: () => {
-        rotY = 0.6;
-        rotX = 0.18;
-        zoom = 1;
-      },
-    };
-
-    let raf = 0;
     let visible = true;
     const io = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
     });
     io.observe(el);
+
+    const resize = () => {
+      camera.aspect = el.clientWidth / 420;
+      camera.updateProjectionMatrix();
+      renderer.setSize(el.clientWidth, 420);
+    };
+    window.addEventListener("resize", resize);
+
+    let raf = 0;
     const tick = () => {
       raf = requestAnimationFrame(tick);
       if (!visible || document.hidden) return;
-      const e = explode.current;
-      column.position.y = 0.9 + e * 0.15;
-      barrel.position.x = 0.15 + e * 0.2;
-      lensA.position.x = 0.95 + e * 0.7;
-      lensB.position.x = 0.55 + e * 0.35;
-      lensC.position.x = 0.15;
-      dial.position.x = -0.85 - e * 0.45;
-      index.position.x = dial.position.x;
+      if (!dragging && !reduced) rotY += 0.0025;
       root.rotation.y = rotY;
       root.rotation.x = rotX;
+      const e = explodeRef.current;
+      lensA.position.x = 0.95 + e * 0.8;
+      lensB.position.x = 0.55 + e * 0.45;
+      dial.position.x = -0.85 - e * 0.5;
+      index.position.x = -0.85 - e * 0.5;
       camera.position.set(3.4 / zoom, 2.1 / zoom, 4.2 / zoom);
       camera.lookAt(0, 1.1, 0);
       renderer.render(scene, camera);
@@ -159,7 +156,7 @@ export function InstrumentModel() {
   return (
     <div className="panel">
       <div className="panel-pad">
-        <span className="badge badge-cyan">Interactive model</span>
+        <span className="badge badge-cyan">Interactive CAD model</span>
         <h3 style={{ marginTop: 10 }}>Precision optical instrument</h3>
         <p className="muted">Original studio model. Drag to orbit. This is not a physical product for sale.</p>
       </div>

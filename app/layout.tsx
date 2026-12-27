@@ -5,22 +5,22 @@ import { PwaRegister } from "@/components/PwaRegister";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "True Index Labs — See it work",
+  title: "True Index Labs — Mission-Critical Positioning & Applied Software",
   description:
-    "True Index Labs builds distinctive websites, installable apps, and interactive software. Explore a model, run a simulation, or check the data yourself.",
+    "True Index Labs builds offline-capable emergency positioning systems, distinctive websites, installable apps, and interactive data models.",
   applicationName: "True Index Labs",
   robots: { index: false, follow: false },
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
       { url: "/icons/favicon-32.png", sizes: "32x32", type: "image/png" },
-      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
     ],
     apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
   },
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black-translucent",
+    statusBarStyle: "default",
     title: "True Index",
   },
 };
@@ -29,7 +29,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#060911",
+  themeColor: "#f7f7f5",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
