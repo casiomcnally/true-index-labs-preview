@@ -1,0 +1,2028 @@
+{
+  "schema_version": "1.0",
+  "id": "cuas-passive-cep",
+  "title": "Pierce — Passive counter-drone localization",
+  "data_kind": "illustrative_scenario",
+  "owner": "Joshua Carter Management LLC d/b/a True Index Labs",
+  "copyright": "© 2026 Joshua Carter Management LLC d/b/a True Index Labs. All rights reserved.",
+  "patent_pending": [
+    {
+      "application_number": "64/235,430",
+      "badge": "Patent pending"
+    }
+  ],
+  "product_rules": {
+    "commercial_phone_microphones": "Commercial Pierce phones use zero microphones.",
+    "paid_third_party_apis": "Pierce uses zero paid third-party APIs.",
+    "offline": "Pierce is 100% offline-capable.",
+    "consent": "No covert tracking. Location sharing is visible, consent-based, and limited to authorized participants and sessions.",
+    "facial_recognition": "Pierce never runs facial recognition itself.",
+    "emergency_calling": "Pierce never auto-dials 911.",
+    "cuas": "The counter-drone system is strictly passive and receive-only, with zero RF transmission."
+  },
+  "disclaimers": [
+    "Not a replacement for 911, SOLAS-mandated maritime safety equipment, or certified emergency dispatch. No third-party affiliation or endorsement is implied.",
+    "Pierce is designed to assist responders and operators. Results vary with venue conditions, connectivity, equipment, and user participation.",
+    "Illustrative operational simulation playback is separate from anonymized field-test data and simulation benchmarks. Keep the supplied display labels visible.",
+    "An estimated location or candidate is not proof of identity or wrongdoing. Use only through authorized operators and applicable law."
+  ],
+  "display_label": "Illustrative operational simulation",
+  "summary": "A strictly passive, receive-only system designed to assist responders and operators in locating the source of unmanned-aircraft control signals.",
+  "operating_mode": {
+    "receive_only": true,
+    "rf_transmissions": 0,
+    "jamming": false,
+    "content_decoding": false,
+    "facial_recognition": false,
+    "decision_authority": "Authorized human operator"
+  },
+  "definitions": {
+    "cep50_m": "Radius of the area estimated to contain the location with 50% probability.",
+    "cep90_m": "Radius of the area estimated to contain the location with 90% probability.",
+    "attribution": "A plain-language explanation of which observations changed the uncertainty estimate."
+  },
+  "scenario": {
+    "id": "cuas_passive",
+    "title": "Restricted site — passive localization",
+    "data_kind": "illustrative_scenario",
+    "display_label": "Illustrative operational simulation",
+    "description": "Illustrative operational simulation. Geometry, movements, counts, and uncertainty values in this playback are synthetic examples, not measured results.",
+    "coordinate_system": {
+      "units": "meters",
+      "x": "left to right",
+      "y": "top to bottom on a 2D canvas",
+      "z": "up",
+      "bounds": {
+        "min": [
+          0,
+          0,
+          0
+        ],
+        "max": [
+          120,
+          80,
+          12
+        ]
+      },
+      "angle_convention": "degrees; 0 points along +x and positive angles turn toward +y"
+    },
+    "playback": {
+      "target_fps": 60,
+      "duration_s": 20,
+      "loop": true,
+      "time_basis": "Compressed demonstration time; not a measured response time.",
+      "interpolation": "Use requestAnimationFrame. Move each actor along path_from_previous by cumulative distance between the preceding and current keyframe. Interpolate numeric CEP values linearly. Apply discrete states from the latest keyframe at or before the current time.",
+      "accessibility": "Pause when offscreen or when the tab is hidden. Respect reduced-motion preferences by showing static keyframes. Provide keyboard-accessible play, pause, and timeline controls."
+    },
+    "nodes": [
+      {
+        "id": "rx1",
+        "label": "Passive receiver 1",
+        "position": [
+          12,
+          12,
+          0
+        ],
+        "type": "receiver"
+      },
+      {
+        "id": "rx2",
+        "label": "Passive receiver 2",
+        "position": [
+          12,
+          68,
+          0
+        ],
+        "type": "receiver"
+      },
+      {
+        "id": "rx3",
+        "label": "Passive receiver 3",
+        "position": [
+          108,
+          68,
+          0
+        ],
+        "type": "receiver"
+      },
+      {
+        "id": "est1",
+        "label": "Initial search area",
+        "position": [
+          78,
+          30,
+          0
+        ],
+        "type": "estimate"
+      },
+      {
+        "id": "est2",
+        "label": "Refined search area",
+        "position": [
+          84,
+          36,
+          0
+        ],
+        "type": "estimate"
+      },
+      {
+        "id": "est3",
+        "label": "Narrowed search area",
+        "position": [
+          88,
+          38,
+          0
+        ],
+        "type": "estimate"
+      },
+      {
+        "id": "person_a",
+        "label": "Candidate A",
+        "position": [
+          88,
+          38,
+          0
+        ],
+        "type": "candidate"
+      },
+      {
+        "id": "person_b",
+        "label": "Candidate B",
+        "position": [
+          96,
+          43,
+          0
+        ],
+        "type": "candidate"
+      },
+      {
+        "id": "person_c",
+        "label": "Candidate C",
+        "position": [
+          80,
+          46,
+          0
+        ],
+        "type": "candidate"
+      },
+      {
+        "id": "person_d",
+        "label": "Bystander D",
+        "position": [
+          60,
+          64,
+          0
+        ],
+        "type": "candidate"
+      },
+      {
+        "id": "person_e",
+        "label": "Bystander E",
+        "position": [
+          40,
+          24,
+          0
+        ],
+        "type": "candidate"
+      },
+      {
+        "id": "walk1",
+        "label": "Walkway junction",
+        "position": [
+          72,
+          38,
+          0
+        ],
+        "type": "junction"
+      },
+      {
+        "id": "walk2",
+        "label": "Walkway east",
+        "position": [
+          104,
+          38,
+          0
+        ],
+        "type": "junction"
+      },
+      {
+        "id": "walk3",
+        "label": "Walkway south",
+        "position": [
+          88,
+          56,
+          0
+        ],
+        "type": "junction"
+      },
+      {
+        "id": "air1",
+        "label": "Aircraft observation 1",
+        "position": [
+          48,
+          18,
+          10
+        ],
+        "type": "aircraft"
+      },
+      {
+        "id": "air2",
+        "label": "Aircraft observation 2",
+        "position": [
+          58,
+          16,
+          10
+        ],
+        "type": "aircraft"
+      },
+      {
+        "id": "air3",
+        "label": "Aircraft observation 3",
+        "position": [
+          64,
+          22,
+          10
+        ],
+        "type": "aircraft"
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "from": "walk1",
+        "to": "person_a"
+      },
+      {
+        "id": "e2",
+        "from": "person_a",
+        "to": "walk2"
+      },
+      {
+        "id": "e3",
+        "from": "person_a",
+        "to": "walk3"
+      },
+      {
+        "id": "e4",
+        "from": "walk3",
+        "to": "person_c"
+      },
+      {
+        "id": "e5",
+        "from": "walk2",
+        "to": "person_b"
+      }
+    ],
+    "routes": [],
+    "barriers": [
+      {
+        "id": "building_a",
+        "label": "Building A",
+        "polygon": [
+          [
+            30,
+            32
+          ],
+          [
+            54,
+            32
+          ],
+          [
+            54,
+            54
+          ],
+          [
+            30,
+            54
+          ]
+        ],
+        "z": 0
+      },
+      {
+        "id": "building_b",
+        "label": "Building B",
+        "polygon": [
+          [
+            62,
+            4
+          ],
+          [
+            72,
+            4
+          ],
+          [
+            72,
+            24
+          ],
+          [
+            62,
+            24
+          ]
+        ],
+        "z": 0
+      }
+    ],
+    "hazards": [],
+    "actors": [
+      {
+        "id": "estimate",
+        "label": "Estimated controller location",
+        "color": "#36D5E8"
+      },
+      {
+        "id": "aircraft",
+        "label": "Observed unmanned aircraft",
+        "color": "#F2C879"
+      }
+    ],
+    "keyframes": [
+      {
+        "t": 0,
+        "title": "Passive observation begins",
+        "caption": "Receivers listen for existing radio emissions. The initial search area remains broad.",
+        "active_barriers": [
+          "building_a",
+          "building_b"
+        ],
+        "active_hazards": [],
+        "active_routes": [],
+        "active_receivers": [
+          "rx1"
+        ],
+        "cones": [
+          {
+            "receiver_id": "rx1",
+            "origin": [
+              12,
+              12,
+              0
+            ],
+            "bearing_deg": 15.26,
+            "half_angle_deg": 26.68,
+            "range_m": 120.41
+          }
+        ],
+        "cep_readout": {
+          "cep50_m": 30,
+          "cep90_m": 52,
+          "endpoint": "Ground controller estimate",
+          "attribution": "Single passive receiver: broad initial estimate"
+        },
+        "disambiguation": {
+          "gate": "closed",
+          "candidate_ids": [
+            "person_a",
+            "person_b",
+            "person_c",
+            "person_d",
+            "person_e"
+          ],
+          "selected_candidate_id": null,
+          "human_review_required": true
+        },
+        "travel_area": {
+          "center": [
+            78,
+            30,
+            0
+          ],
+          "reachable_node_ids": []
+        },
+        "rf_transmissions": 0,
+        "actors": {
+          "estimate": {
+            "position": [
+              78,
+              30,
+              0
+            ],
+            "path_from_previous": [
+              [
+                78,
+                30,
+                0
+              ]
+            ],
+            "cep_m": 30,
+            "status": "searching"
+          },
+          "aircraft": {
+            "position": [
+              48,
+              18,
+              10
+            ],
+            "path_from_previous": [
+              [
+                48,
+                18,
+                10
+              ]
+            ],
+            "cep_m": 6.0,
+            "status": "observed"
+          }
+        },
+        "data_kind": "illustrative_scenario"
+      },
+      {
+        "t": 4,
+        "title": "Additional receivers contribute",
+        "caption": "Overlapping observations from three receive-only stations narrow the search area.",
+        "active_barriers": [
+          "building_a",
+          "building_b"
+        ],
+        "active_hazards": [],
+        "active_routes": [],
+        "active_receivers": [
+          "rx1",
+          "rx2",
+          "rx3"
+        ],
+        "cones": [
+          {
+            "receiver_id": "rx1",
+            "origin": [
+              12,
+              12,
+              0
+            ],
+            "bearing_deg": 18.43,
+            "half_angle_deg": 16.34,
+            "range_m": 107.89
+          },
+          {
+            "receiver_id": "rx2",
+            "origin": [
+              12,
+              68,
+              0
+            ],
+            "bearing_deg": -23.96,
+            "half_angle_deg": 15.87,
+            "range_m": 110.79
+          },
+          {
+            "receiver_id": "rx3",
+            "origin": [
+              108,
+              68,
+              0
+            ],
+            "bearing_deg": -126.87,
+            "half_angle_deg": 27.23,
+            "range_m": 72.0
+          }
+        ],
+        "cep_readout": {
+          "cep50_m": 18,
+          "cep90_m": 32,
+          "endpoint": "Ground controller estimate",
+          "attribution": "Additional passive receivers contributed directional observations"
+        },
+        "disambiguation": {
+          "gate": "closed",
+          "candidate_ids": [
+            "person_a",
+            "person_b",
+            "person_c",
+            "person_d"
+          ],
+          "selected_candidate_id": null,
+          "human_review_required": true
+        },
+        "travel_area": {
+          "center": [
+            84,
+            36,
+            0
+          ],
+          "reachable_node_ids": []
+        },
+        "rf_transmissions": 0,
+        "actors": {
+          "estimate": {
+            "position": [
+              84,
+              36,
+              0
+            ],
+            "path_from_previous": [
+              [
+                78,
+                30,
+                0
+              ],
+              [
+                84,
+                36,
+                0
+              ]
+            ],
+            "cep_m": 18,
+            "status": "searching"
+          },
+          "aircraft": {
+            "position": [
+              58,
+              16,
+              10
+            ],
+            "path_from_previous": [
+              [
+                48,
+                18,
+                10
+              ],
+              [
+                58,
+                16,
+                10
+              ]
+            ],
+            "cep_m": 6.0,
+            "status": "observed"
+          }
+        },
+        "data_kind": "illustrative_scenario"
+      },
+      {
+        "t": 8,
+        "title": "Receiver temporarily unavailable",
+        "caption": "One receiver stops contributing. The displayed uncertainty expands to reflect the reduced evidence.",
+        "active_barriers": [
+          "building_a",
+          "building_b"
+        ],
+        "active_hazards": [],
+        "active_routes": [],
+        "active_receivers": [
+          "rx1",
+          "rx3"
+        ],
+        "cones": [
+          {
+            "receiver_id": "rx1",
+            "origin": [
+              12,
+              12,
+              0
+            ],
+            "bearing_deg": 18.43,
+            "half_angle_deg": 19.86,
+            "range_m": 115.89
+          },
+          {
+            "receiver_id": "rx3",
+            "origin": [
+              108,
+              68,
+              0
+            ],
+            "bearing_deg": -126.87,
+            "half_angle_deg": 32.9,
+            "range_m": 80.0
+          }
+        ],
+        "cep_readout": {
+          "cep50_m": 23,
+          "cep90_m": 40,
+          "endpoint": "Ground controller estimate",
+          "attribution": "Receiver 2 unavailable; uncertainty increased"
+        },
+        "disambiguation": {
+          "gate": "closed",
+          "candidate_ids": [
+            "person_a",
+            "person_b",
+            "person_c",
+            "person_d"
+          ],
+          "selected_candidate_id": null,
+          "human_review_required": true
+        },
+        "travel_area": {
+          "center": [
+            84,
+            36,
+            0
+          ],
+          "reachable_node_ids": []
+        },
+        "rf_transmissions": 0,
+        "actors": {
+          "estimate": {
+            "position": [
+              84,
+              36,
+              0
+            ],
+            "path_from_previous": [
+              [
+                84,
+                36,
+                0
+              ]
+            ],
+            "cep_m": 23,
+            "status": "searching"
+          },
+          "aircraft": {
+            "position": [
+              58,
+              16,
+              10
+            ],
+            "path_from_previous": [
+              [
+                58,
+                16,
+                10
+              ]
+            ],
+            "cep_m": 6.0,
+            "status": "observed"
+          }
+        },
+        "data_kind": "illustrative_scenario"
+      },
+      {
+        "t": 12,
+        "title": "Search area narrows",
+        "caption": "The receiver returns and additional observations narrow the area to a walkable section of the site.",
+        "active_barriers": [
+          "building_a",
+          "building_b"
+        ],
+        "active_hazards": [],
+        "active_routes": [],
+        "active_receivers": [
+          "rx1",
+          "rx2",
+          "rx3"
+        ],
+        "cones": [
+          {
+            "receiver_id": "rx1",
+            "origin": [
+              12,
+              12,
+              0
+            ],
+            "bearing_deg": 18.89,
+            "half_angle_deg": 9.39,
+            "range_m": 96.32
+          },
+          {
+            "receiver_id": "rx2",
+            "origin": [
+              12,
+              68,
+              0
+            ],
+            "bearing_deg": -21.54,
+            "half_angle_deg": 9.29,
+            "range_m": 97.71
+          },
+          {
+            "receiver_id": "rx3",
+            "origin": [
+              108,
+              68,
+              0
+            ],
+            "bearing_deg": -123.69,
+            "half_angle_deg": 17.02,
+            "range_m": 52.06
+          }
+        ],
+        "cep_readout": {
+          "cep50_m": 9,
+          "cep90_m": 16,
+          "endpoint": "Ground controller estimate",
+          "attribution": "Receiver 2 restored; walkable-area constraints applied"
+        },
+        "disambiguation": {
+          "gate": "closed",
+          "candidate_ids": [
+            "person_a",
+            "person_b",
+            "person_c"
+          ],
+          "selected_candidate_id": null,
+          "human_review_required": true
+        },
+        "travel_area": {
+          "center": [
+            88,
+            38,
+            0
+          ],
+          "reachable_node_ids": [
+            "walk1",
+            "person_a",
+            "walk2",
+            "walk3"
+          ]
+        },
+        "rf_transmissions": 0,
+        "actors": {
+          "estimate": {
+            "position": [
+              88,
+              38,
+              0
+            ],
+            "path_from_previous": [
+              [
+                84,
+                36,
+                0
+              ],
+              [
+                88,
+                38,
+                0
+              ]
+            ],
+            "cep_m": 9,
+            "status": "searching"
+          },
+          "aircraft": {
+            "position": [
+              64,
+              22,
+              10
+            ],
+            "path_from_previous": [
+              [
+                58,
+                16,
+                10
+              ],
+              [
+                64,
+                22,
+                10
+              ]
+            ],
+            "cep_m": 6.0,
+            "status": "observed"
+          }
+        },
+        "data_kind": "illustrative_scenario"
+      },
+      {
+        "t": 16,
+        "title": "Disambiguation gate opens",
+        "caption": "The uncertainty region is now small enough to compare candidates inside it. The system continues to withhold a selection.",
+        "active_barriers": [
+          "building_a",
+          "building_b"
+        ],
+        "active_hazards": [],
+        "active_routes": [],
+        "active_receivers": [
+          "rx1",
+          "rx2",
+          "rx3"
+        ],
+        "cones": [
+          {
+            "receiver_id": "rx1",
+            "origin": [
+              12,
+              12,
+              0
+            ],
+            "bearing_deg": 18.89,
+            "half_angle_deg": 6.56,
+            "range_m": 89.32
+          },
+          {
+            "receiver_id": "rx2",
+            "origin": [
+              12,
+              68,
+              0
+            ],
+            "bearing_deg": -21.54,
+            "half_angle_deg": 6.5,
+            "range_m": 90.71
+          },
+          {
+            "receiver_id": "rx3",
+            "origin": [
+              108,
+              68,
+              0
+            ],
+            "bearing_deg": -123.69,
+            "half_angle_deg": 10.9,
+            "range_m": 45.06
+          }
+        ],
+        "cep_readout": {
+          "cep50_m": 5,
+          "cep90_m": 9,
+          "endpoint": "Ground controller estimate",
+          "attribution": "Consistent passive observations narrowed the region"
+        },
+        "disambiguation": {
+          "gate": "open",
+          "candidate_ids": [
+            "person_a",
+            "person_b"
+          ],
+          "selected_candidate_id": null,
+          "human_review_required": true
+        },
+        "travel_area": {
+          "center": [
+            88,
+            38,
+            0
+          ],
+          "reachable_node_ids": [
+            "walk1",
+            "person_a",
+            "walk2",
+            "walk3"
+          ]
+        },
+        "rf_transmissions": 0,
+        "actors": {
+          "estimate": {
+            "position": [
+              88,
+              38,
+              0
+            ],
+            "path_from_previous": [
+              [
+                88,
+                38,
+                0
+              ]
+            ],
+            "cep_m": 5,
+            "status": "localized_area"
+          },
+          "aircraft": {
+            "position": [
+              64,
+              22,
+              10
+            ],
+            "path_from_previous": [
+              [
+                64,
+                22,
+                10
+              ]
+            ],
+            "cep_m": 6.0,
+            "status": "observed"
+          }
+        },
+        "data_kind": "illustrative_scenario"
+      },
+      {
+        "t": 20,
+        "title": "Candidate presented for human review",
+        "caption": "Repeated timing between one controller signal and aircraft movements identifies a candidate for review by an authorized operator.",
+        "active_barriers": [
+          "building_a",
+          "building_b"
+        ],
+        "active_hazards": [],
+        "active_routes": [],
+        "active_receivers": [
+          "rx1",
+          "rx2",
+          "rx3"
+        ],
+        "cones": [
+          {
+            "receiver_id": "rx1",
+            "origin": [
+              12,
+              12,
+              0
+            ],
+            "bearing_deg": 18.89,
+            "half_angle_deg": 5.14,
+            "range_m": 86.32
+          },
+          {
+            "receiver_id": "rx2",
+            "origin": [
+              12,
+              68,
+              0
+            ],
+            "bearing_deg": -21.54,
+            "half_angle_deg": 5.1,
+            "range_m": 87.71
+          },
+          {
+            "receiver_id": "rx3",
+            "origin": [
+              108,
+              68,
+              0
+            ],
+            "bearing_deg": -123.69,
+            "half_angle_deg": 7.76,
+            "range_m": 42.06
+          }
+        ],
+        "cep_readout": {
+          "cep50_m": 3,
+          "cep90_m": 6,
+          "endpoint": "Ground controller estimate",
+          "attribution": "Repeated controller activity aligned with observed aircraft movements"
+        },
+        "disambiguation": {
+          "gate": "open",
+          "candidate_ids": [
+            "person_a",
+            "person_b"
+          ],
+          "selected_candidate_id": "person_a",
+          "human_review_required": true
+        },
+        "travel_area": {
+          "center": [
+            88,
+            38,
+            0
+          ],
+          "reachable_node_ids": [
+            "walk1",
+            "person_a",
+            "walk2",
+            "walk3"
+          ]
+        },
+        "rf_transmissions": 0,
+        "actors": {
+          "estimate": {
+            "position": [
+              88,
+              38,
+              0
+            ],
+            "path_from_previous": [
+              [
+                88,
+                38,
+                0
+              ]
+            ],
+            "cep_m": 3,
+            "status": "localized_area"
+          },
+          "aircraft": {
+            "position": [
+              64,
+              22,
+              10
+            ],
+            "path_from_previous": [
+              [
+                64,
+                22,
+                10
+              ]
+            ],
+            "cep_m": 6.0,
+            "status": "observed"
+          }
+        },
+        "data_kind": "illustrative_scenario"
+      }
+    ],
+    "controls": [
+      {
+        "id": "timeline",
+        "type": "timeline",
+        "label": "Explore passive localization"
+      },
+      {
+        "id": "cep",
+        "type": "toggle",
+        "label": "Show attributed uncertainty",
+        "default": true
+      },
+      {
+        "id": "variant",
+        "type": "select",
+        "label": "Choose scenario",
+        "options": [
+          "main",
+          "ambiguous"
+        ],
+        "default": "main"
+      }
+    ],
+    "demo_gate": {
+      "cep50_max_m": 6,
+      "note": "Illustrative threshold for this demonstration only."
+    }
+  },
+  "alternate_scenarios": {
+    "ambiguous": {
+      "id": "cuas_ambiguous",
+      "title": "Restricted site — ambiguous evidence",
+      "data_kind": "illustrative_scenario",
+      "display_label": "Illustrative operational simulation",
+      "description": "Illustrative operational simulation. Geometry, movements, counts, and uncertainty values in this playback are synthetic examples, not measured results.",
+      "coordinate_system": {
+        "units": "meters",
+        "x": "left to right",
+        "y": "top to bottom on a 2D canvas",
+        "z": "up",
+        "bounds": {
+          "min": [
+            0,
+            0,
+            0
+          ],
+          "max": [
+            120,
+            80,
+            12
+          ]
+        },
+        "angle_convention": "degrees; 0 points along +x and positive angles turn toward +y"
+      },
+      "playback": {
+        "target_fps": 60,
+        "duration_s": 20,
+        "loop": true,
+        "time_basis": "Compressed demonstration time; not a measured response time.",
+        "interpolation": "Use requestAnimationFrame. Move each actor along path_from_previous by cumulative distance between the preceding and current keyframe. Interpolate numeric CEP values linearly. Apply discrete states from the latest keyframe at or before the current time.",
+        "accessibility": "Pause when offscreen or when the tab is hidden. Respect reduced-motion preferences by showing static keyframes. Provide keyboard-accessible play, pause, and timeline controls."
+      },
+      "nodes": [
+        {
+          "id": "rx1",
+          "label": "Passive receiver 1",
+          "position": [
+            12,
+            12,
+            0
+          ],
+          "type": "receiver"
+        },
+        {
+          "id": "rx2",
+          "label": "Passive receiver 2",
+          "position": [
+            12,
+            68,
+            0
+          ],
+          "type": "receiver"
+        },
+        {
+          "id": "rx3",
+          "label": "Passive receiver 3",
+          "position": [
+            108,
+            68,
+            0
+          ],
+          "type": "receiver"
+        },
+        {
+          "id": "est1",
+          "label": "Initial search area",
+          "position": [
+            78,
+            30,
+            0
+          ],
+          "type": "estimate"
+        },
+        {
+          "id": "est2",
+          "label": "Refined search area",
+          "position": [
+            84,
+            36,
+            0
+          ],
+          "type": "estimate"
+        },
+        {
+          "id": "est3",
+          "label": "Narrowed search area",
+          "position": [
+            88,
+            38,
+            0
+          ],
+          "type": "estimate"
+        },
+        {
+          "id": "person_a",
+          "label": "Candidate A",
+          "position": [
+            88,
+            38,
+            0
+          ],
+          "type": "candidate"
+        },
+        {
+          "id": "person_b",
+          "label": "Candidate B",
+          "position": [
+            96,
+            43,
+            0
+          ],
+          "type": "candidate"
+        },
+        {
+          "id": "person_c",
+          "label": "Candidate C",
+          "position": [
+            80,
+            46,
+            0
+          ],
+          "type": "candidate"
+        },
+        {
+          "id": "person_d",
+          "label": "Bystander D",
+          "position": [
+            60,
+            64,
+            0
+          ],
+          "type": "candidate"
+        },
+        {
+          "id": "person_e",
+          "label": "Bystander E",
+          "position": [
+            40,
+            24,
+            0
+          ],
+          "type": "candidate"
+        },
+        {
+          "id": "walk1",
+          "label": "Walkway junction",
+          "position": [
+            72,
+            38,
+            0
+          ],
+          "type": "junction"
+        },
+        {
+          "id": "walk2",
+          "label": "Walkway east",
+          "position": [
+            104,
+            38,
+            0
+          ],
+          "type": "junction"
+        },
+        {
+          "id": "walk3",
+          "label": "Walkway south",
+          "position": [
+            88,
+            56,
+            0
+          ],
+          "type": "junction"
+        },
+        {
+          "id": "air1",
+          "label": "Aircraft observation 1",
+          "position": [
+            48,
+            18,
+            10
+          ],
+          "type": "aircraft"
+        },
+        {
+          "id": "air2",
+          "label": "Aircraft observation 2",
+          "position": [
+            58,
+            16,
+            10
+          ],
+          "type": "aircraft"
+        },
+        {
+          "id": "air3",
+          "label": "Aircraft observation 3",
+          "position": [
+            64,
+            22,
+            10
+          ],
+          "type": "aircraft"
+        }
+      ],
+      "edges": [
+        {
+          "id": "e1",
+          "from": "walk1",
+          "to": "person_a"
+        },
+        {
+          "id": "e2",
+          "from": "person_a",
+          "to": "walk2"
+        },
+        {
+          "id": "e3",
+          "from": "person_a",
+          "to": "walk3"
+        },
+        {
+          "id": "e4",
+          "from": "walk3",
+          "to": "person_c"
+        },
+        {
+          "id": "e5",
+          "from": "walk2",
+          "to": "person_b"
+        }
+      ],
+      "routes": [],
+      "barriers": [
+        {
+          "id": "building_a",
+          "label": "Building A",
+          "polygon": [
+            [
+              30,
+              32
+            ],
+            [
+              54,
+              32
+            ],
+            [
+              54,
+              54
+            ],
+            [
+              30,
+              54
+            ]
+          ],
+          "z": 0
+        },
+        {
+          "id": "building_b",
+          "label": "Building B",
+          "polygon": [
+            [
+              62,
+              4
+            ],
+            [
+              72,
+              4
+            ],
+            [
+              72,
+              24
+            ],
+            [
+              62,
+              24
+            ]
+          ],
+          "z": 0
+        }
+      ],
+      "hazards": [],
+      "actors": [
+        {
+          "id": "estimate",
+          "label": "Estimated controller location",
+          "color": "#36D5E8"
+        },
+        {
+          "id": "aircraft",
+          "label": "Observed unmanned aircraft",
+          "color": "#F2C879"
+        }
+      ],
+      "keyframes": [
+        {
+          "t": 0,
+          "title": "Passive observation begins",
+          "caption": "Receivers listen for existing radio emissions. The initial search area remains broad.",
+          "active_barriers": [
+            "building_a",
+            "building_b"
+          ],
+          "active_hazards": [],
+          "active_routes": [],
+          "active_receivers": [
+            "rx1"
+          ],
+          "cones": [
+            {
+              "receiver_id": "rx1",
+              "origin": [
+                12,
+                12,
+                0
+              ],
+              "bearing_deg": 15.26,
+              "half_angle_deg": 26.68,
+              "range_m": 120.41
+            }
+          ],
+          "cep_readout": {
+            "cep50_m": 30,
+            "cep90_m": 52,
+            "endpoint": "Ground controller estimate",
+            "attribution": "Single passive receiver: broad initial estimate"
+          },
+          "disambiguation": {
+            "gate": "closed",
+            "candidate_ids": [
+              "person_a",
+              "person_b",
+              "person_c",
+              "person_d",
+              "person_e"
+            ],
+            "selected_candidate_id": null,
+            "human_review_required": true
+          },
+          "travel_area": {
+            "center": [
+              78,
+              30,
+              0
+            ],
+            "reachable_node_ids": []
+          },
+          "rf_transmissions": 0,
+          "actors": {
+            "estimate": {
+              "position": [
+                78,
+                30,
+                0
+              ],
+              "path_from_previous": [
+                [
+                  78,
+                  30,
+                  0
+                ]
+              ],
+              "cep_m": 30,
+              "status": "searching"
+            },
+            "aircraft": {
+              "position": [
+                48,
+                18,
+                10
+              ],
+              "path_from_previous": [
+                [
+                  48,
+                  18,
+                  10
+                ]
+              ],
+              "cep_m": 6.0,
+              "status": "observed"
+            }
+          },
+          "data_kind": "illustrative_scenario"
+        },
+        {
+          "t": 4,
+          "title": "Additional receivers contribute",
+          "caption": "Overlapping observations from three receive-only stations narrow the search area.",
+          "active_barriers": [
+            "building_a",
+            "building_b"
+          ],
+          "active_hazards": [],
+          "active_routes": [],
+          "active_receivers": [
+            "rx1",
+            "rx2",
+            "rx3"
+          ],
+          "cones": [
+            {
+              "receiver_id": "rx1",
+              "origin": [
+                12,
+                12,
+                0
+              ],
+              "bearing_deg": 18.43,
+              "half_angle_deg": 16.34,
+              "range_m": 107.89
+            },
+            {
+              "receiver_id": "rx2",
+              "origin": [
+                12,
+                68,
+                0
+              ],
+              "bearing_deg": -23.96,
+              "half_angle_deg": 15.87,
+              "range_m": 110.79
+            },
+            {
+              "receiver_id": "rx3",
+              "origin": [
+                108,
+                68,
+                0
+              ],
+              "bearing_deg": -126.87,
+              "half_angle_deg": 27.23,
+              "range_m": 72.0
+            }
+          ],
+          "cep_readout": {
+            "cep50_m": 18,
+            "cep90_m": 32,
+            "endpoint": "Ground controller estimate",
+            "attribution": "Additional passive receivers contributed directional observations"
+          },
+          "disambiguation": {
+            "gate": "closed",
+            "candidate_ids": [
+              "person_a",
+              "person_b",
+              "person_c",
+              "person_d"
+            ],
+            "selected_candidate_id": null,
+            "human_review_required": true
+          },
+          "travel_area": {
+            "center": [
+              84,
+              36,
+              0
+            ],
+            "reachable_node_ids": []
+          },
+          "rf_transmissions": 0,
+          "actors": {
+            "estimate": {
+              "position": [
+                84,
+                36,
+                0
+              ],
+              "path_from_previous": [
+                [
+                  78,
+                  30,
+                  0
+                ],
+                [
+                  84,
+                  36,
+                  0
+                ]
+              ],
+              "cep_m": 18,
+              "status": "searching"
+            },
+            "aircraft": {
+              "position": [
+                58,
+                16,
+                10
+              ],
+              "path_from_previous": [
+                [
+                  48,
+                  18,
+                  10
+                ],
+                [
+                  58,
+                  16,
+                  10
+                ]
+              ],
+              "cep_m": 6.0,
+              "status": "observed"
+            }
+          },
+          "data_kind": "illustrative_scenario"
+        },
+        {
+          "t": 8,
+          "title": "Receiver temporarily unavailable",
+          "caption": "One receiver stops contributing. The displayed uncertainty expands to reflect the reduced evidence.",
+          "active_barriers": [
+            "building_a",
+            "building_b"
+          ],
+          "active_hazards": [],
+          "active_routes": [],
+          "active_receivers": [
+            "rx1",
+            "rx3"
+          ],
+          "cones": [
+            {
+              "receiver_id": "rx1",
+              "origin": [
+                12,
+                12,
+                0
+              ],
+              "bearing_deg": 18.43,
+              "half_angle_deg": 19.86,
+              "range_m": 115.89
+            },
+            {
+              "receiver_id": "rx3",
+              "origin": [
+                108,
+                68,
+                0
+              ],
+              "bearing_deg": -126.87,
+              "half_angle_deg": 32.9,
+              "range_m": 80.0
+            }
+          ],
+          "cep_readout": {
+            "cep50_m": 23,
+            "cep90_m": 40,
+            "endpoint": "Ground controller estimate",
+            "attribution": "Receiver 2 unavailable; uncertainty increased"
+          },
+          "disambiguation": {
+            "gate": "closed",
+            "candidate_ids": [
+              "person_a",
+              "person_b",
+              "person_c",
+              "person_d"
+            ],
+            "selected_candidate_id": null,
+            "human_review_required": true
+          },
+          "travel_area": {
+            "center": [
+              84,
+              36,
+              0
+            ],
+            "reachable_node_ids": []
+          },
+          "rf_transmissions": 0,
+          "actors": {
+            "estimate": {
+              "position": [
+                84,
+                36,
+                0
+              ],
+              "path_from_previous": [
+                [
+                  84,
+                  36,
+                  0
+                ]
+              ],
+              "cep_m": 23,
+              "status": "searching"
+            },
+            "aircraft": {
+              "position": [
+                58,
+                16,
+                10
+              ],
+              "path_from_previous": [
+                [
+                  58,
+                  16,
+                  10
+                ]
+              ],
+              "cep_m": 6.0,
+              "status": "observed"
+            }
+          },
+          "data_kind": "illustrative_scenario"
+        },
+        {
+          "t": 12,
+          "title": "Search area narrows",
+          "caption": "The receiver returns and additional observations narrow the area to a walkable section of the site.",
+          "active_barriers": [
+            "building_a",
+            "building_b"
+          ],
+          "active_hazards": [],
+          "active_routes": [],
+          "active_receivers": [
+            "rx1",
+            "rx2",
+            "rx3"
+          ],
+          "cones": [
+            {
+              "receiver_id": "rx1",
+              "origin": [
+                12,
+                12,
+                0
+              ],
+              "bearing_deg": 18.89,
+              "half_angle_deg": 9.39,
+              "range_m": 96.32
+            },
+            {
+              "receiver_id": "rx2",
+              "origin": [
+                12,
+                68,
+                0
+              ],
+              "bearing_deg": -21.54,
+              "half_angle_deg": 9.29,
+              "range_m": 97.71
+            },
+            {
+              "receiver_id": "rx3",
+              "origin": [
+                108,
+                68,
+                0
+              ],
+              "bearing_deg": -123.69,
+              "half_angle_deg": 17.02,
+              "range_m": 52.06
+            }
+          ],
+          "cep_readout": {
+            "cep50_m": 9,
+            "cep90_m": 16,
+            "endpoint": "Ground controller estimate",
+            "attribution": "Receiver 2 restored; walkable-area constraints applied"
+          },
+          "disambiguation": {
+            "gate": "closed",
+            "candidate_ids": [
+              "person_a",
+              "person_b",
+              "person_c"
+            ],
+            "selected_candidate_id": null,
+            "human_review_required": true
+          },
+          "travel_area": {
+            "center": [
+              88,
+              38,
+              0
+            ],
+            "reachable_node_ids": [
+              "walk1",
+              "person_a",
+              "walk2",
+              "walk3"
+            ]
+          },
+          "rf_transmissions": 0,
+          "actors": {
+            "estimate": {
+              "position": [
+                88,
+                38,
+                0
+              ],
+              "path_from_previous": [
+                [
+                  84,
+                  36,
+                  0
+                ],
+                [
+                  88,
+                  38,
+                  0
+                ]
+              ],
+              "cep_m": 9,
+              "status": "searching"
+            },
+            "aircraft": {
+              "position": [
+                64,
+                22,
+                10
+              ],
+              "path_from_previous": [
+                [
+                  58,
+                  16,
+                  10
+                ],
+                [
+                  64,
+                  22,
+                  10
+                ]
+              ],
+              "cep_m": 6.0,
+              "status": "observed"
+            }
+          },
+          "data_kind": "illustrative_scenario"
+        },
+        {
+          "t": 16,
+          "title": "Evidence remains ambiguous",
+          "caption": "Two candidates remain consistent with the available observations.",
+          "active_barriers": [
+            "building_a",
+            "building_b"
+          ],
+          "active_hazards": [],
+          "active_routes": [],
+          "active_receivers": [
+            "rx1",
+            "rx2",
+            "rx3"
+          ],
+          "cones": [
+            {
+              "receiver_id": "rx1",
+              "origin": [
+                12,
+                12,
+                0
+              ],
+              "bearing_deg": 18.89,
+              "half_angle_deg": 6.56,
+              "range_m": 89.32
+            },
+            {
+              "receiver_id": "rx2",
+              "origin": [
+                12,
+                68,
+                0
+              ],
+              "bearing_deg": -21.54,
+              "half_angle_deg": 6.5,
+              "range_m": 90.71
+            },
+            {
+              "receiver_id": "rx3",
+              "origin": [
+                108,
+                68,
+                0
+              ],
+              "bearing_deg": -123.69,
+              "half_angle_deg": 10.9,
+              "range_m": 45.06
+            }
+          ],
+          "cep_readout": {
+            "cep50_m": 5,
+            "cep90_m": 9,
+            "endpoint": "Ground controller estimate",
+            "attribution": "Multiple candidates remain; no unique attribution"
+          },
+          "disambiguation": {
+            "gate": "open",
+            "candidate_ids": [
+              "person_a",
+              "person_b"
+            ],
+            "selected_candidate_id": null,
+            "human_review_required": true
+          },
+          "travel_area": {
+            "center": [
+              88,
+              38,
+              0
+            ],
+            "reachable_node_ids": [
+              "walk1",
+              "person_a",
+              "walk2",
+              "walk3"
+            ]
+          },
+          "rf_transmissions": 0,
+          "actors": {
+            "estimate": {
+              "position": [
+                88,
+                38,
+                0
+              ],
+              "path_from_previous": [
+                [
+                  88,
+                  38,
+                  0
+                ]
+              ],
+              "cep_m": 5,
+              "status": "localized_area"
+            },
+            "aircraft": {
+              "position": [
+                64,
+                22,
+                10
+              ],
+              "path_from_previous": [
+                [
+                  64,
+                  22,
+                  10
+                ]
+              ],
+              "cep_m": 6.0,
+              "status": "observed"
+            }
+          },
+          "data_kind": "illustrative_scenario"
+        },
+        {
+          "t": 20,
+          "title": "System withholds selection",
+          "caption": "The system reports an unresolved area and leaves further assessment to the authorized operator.",
+          "active_barriers": [
+            "building_a",
+            "building_b"
+          ],
+          "active_hazards": [],
+          "active_routes": [],
+          "active_receivers": [
+            "rx1",
+            "rx2",
+            "rx3"
+          ],
+          "cones": [
+            {
+              "receiver_id": "rx1",
+              "origin": [
+                12,
+                12,
+                0
+              ],
+              "bearing_deg": 18.89,
+              "half_angle_deg": 6.56,
+              "range_m": 89.32
+            },
+            {
+              "receiver_id": "rx2",
+              "origin": [
+                12,
+                68,
+                0
+              ],
+              "bearing_deg": -21.54,
+              "half_angle_deg": 6.5,
+              "range_m": 90.71
+            },
+            {
+              "receiver_id": "rx3",
+              "origin": [
+                108,
+                68,
+                0
+              ],
+              "bearing_deg": -123.69,
+              "half_angle_deg": 10.9,
+              "range_m": 45.06
+            }
+          ],
+          "cep_readout": {
+            "cep50_m": 5,
+            "cep90_m": 9,
+            "endpoint": "Ground controller estimate",
+            "attribution": "Insufficient evidence to distinguish candidates"
+          },
+          "disambiguation": {
+            "gate": "abstained",
+            "candidate_ids": [
+              "person_a",
+              "person_b"
+            ],
+            "selected_candidate_id": null,
+            "human_review_required": true
+          },
+          "travel_area": {
+            "center": [
+              88,
+              38,
+              0
+            ],
+            "reachable_node_ids": [
+              "walk1",
+              "person_a",
+              "walk2",
+              "walk3"
+            ]
+          },
+          "rf_transmissions": 0,
+          "actors": {
+            "estimate": {
+              "position": [
+                88,
+                38,
+                0
+              ],
+              "path_from_previous": [
+                [
+                  88,
+                  38,
+                  0
+                ]
+              ],
+              "cep_m": 5,
+              "status": "searching"
+            },
+            "aircraft": {
+              "position": [
+                64,
+                22,
+                10
+              ],
+              "path_from_previous": [
+                [
+                  64,
+                  22,
+                  10
+                ]
+              ],
+              "cep_m": 6.0,
+              "status": "observed"
+            }
+          },
+          "data_kind": "illustrative_scenario"
+        }
+      ],
+      "controls": [
+        {
+          "id": "timeline",
+          "type": "timeline",
+          "label": "Explore passive localization"
+        },
+        {
+          "id": "cep",
+          "type": "toggle",
+          "label": "Show attributed uncertainty",
+          "default": true
+        },
+        {
+          "id": "variant",
+          "type": "select",
+          "label": "Choose scenario",
+          "options": [
+            "main",
+            "ambiguous"
+          ],
+          "default": "main"
+        }
+      ],
+      "demo_gate": {
+        "cep50_max_m": 6,
+        "note": "Illustrative threshold for this demonstration only."
+      }
+    }
+  }
+}

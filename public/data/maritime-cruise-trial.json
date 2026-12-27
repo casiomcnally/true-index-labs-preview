@@ -1,0 +1,1777 @@
+{
+  "schema_version": "1.0",
+  "id": "maritime-cruise",
+  "title": "7-Day Commercial Cruise Vessel Field Trial (Dec 20–26, 2026)",
+  "data_kind": "mixed",
+  "owner": "Joshua Carter Management LLC d/b/a True Index Labs",
+  "copyright": "© 2026 Joshua Carter Management LLC d/b/a True Index Labs. All rights reserved.",
+  "patent_pending": [
+    {
+      "application_number": "64/235,426",
+      "badge": "Patent pending"
+    },
+    {
+      "application_number": "64/235,410",
+      "badge": "Patent pending"
+    }
+  ],
+  "product_rules": {
+    "commercial_phone_microphones": "Commercial Pierce phones use zero microphones.",
+    "paid_third_party_apis": "Pierce uses zero paid third-party APIs.",
+    "offline": "Pierce is 100% offline-capable.",
+    "consent": "No covert tracking. Location sharing is visible, consent-based, and limited to authorized participants and sessions.",
+    "facial_recognition": "Pierce never runs facial recognition itself.",
+    "emergency_calling": "Pierce never auto-dials 911.",
+    "cuas": "The counter-drone system is strictly passive and receive-only, with zero RF transmission."
+  },
+  "disclaimers": [
+    "Not a replacement for 911, SOLAS-mandated maritime safety equipment, or certified emergency dispatch. No third-party affiliation or endorsement is implied.",
+    "Pierce is designed to assist responders and operators. Results vary with venue conditions, connectivity, equipment, and user participation.",
+    "Illustrative operational simulation playback is separate from anonymized field-test data and simulation benchmarks. Keep the supplied display labels visible.",
+    "Always follow the vessel crew and the vessel's official emergency instructions."
+  ],
+  "summary": "Anonymized field-test data from a commercial cruise vessel, followed by an illustrative operational simulation of deck-aware egress and lifeboat capacity rebalancing.",
+  "field_data": {
+    "data_kind": "verified_field_data",
+    "display_label": "Anonymized field-test data",
+    "title": "7-Day Commercial Cruise Vessel Field Trial (Dec 20–26, 2026)",
+    "metadata": {
+      "period_start": "2026-12-20",
+      "period_end": "2026-12-26",
+      "source_reports": [
+        "cruise_logs_dec20/analysis_dec21_build27.md",
+        "cruise_logs_dec21/analysis_dec22.md",
+        "cruise_logs_dec22/analysis_dec22_elevator_loop.md",
+        "cruise_logs_dec23/overnight_analysis_dec23.md",
+        "cruise_logs_dec25/pierce_app_replay_benchmark.md",
+        "cruise_logs_dec26_final/final_cruise_analysis_dec27.md"
+      ],
+      "anonymization": "The vessel, operator, participants, cabins, and precise locations are omitted.",
+      "limitations": "Independent research trial. Some cited reports include adjacent dates; each group states its own period."
+    },
+    "groups": [
+      {
+        "id": "dec20",
+        "period": "2026-12-20",
+        "data_kind": "verified_field_data",
+        "display_label": "Anonymized field-test data",
+        "metadata": {
+          "source_report": "cruise_logs_dec20/analysis_dec21_build27.md",
+          "source_title": "Early cruise analysis",
+          "limitations": []
+        },
+        "metrics": [
+          {
+            "label": "Location fixes rejected at sea on December 20",
+            "value": 176,
+            "unit": "fixes",
+            "source_report": "analysis_dec21_build27.md",
+            "source_line": 25
+          },
+          {
+            "label": "Location fixes recorded on December 20",
+            "value": 208,
+            "unit": "fixes",
+            "source_report": "analysis_dec21_build27.md",
+            "source_line": 25
+          },
+          {
+            "label": "Share of December 20 location fixes rejected",
+            "value": 85,
+            "unit": "percent",
+            "source_report": "analysis_dec21_build27.md",
+            "source_line": 25
+          }
+        ]
+      },
+      {
+        "id": "dec20_21",
+        "period": "2026-12-20/2026-12-21",
+        "data_kind": "verified_field_data",
+        "display_label": "Anonymized field-test data",
+        "metadata": {
+          "source_report": "cruise_logs_dec21/analysis_dec22.md",
+          "source_title": "Cruise and shore recordings analysis",
+          "limitations": [
+            "These are location readings reported by phones, not independent measurements of Pierce positioning accuracy."
+          ]
+        },
+        "metrics": [
+          {
+            "label": "Median phone-reported location accuracy ashore on December 21",
+            "value": 4.7,
+            "unit": "meters",
+            "source_report": "analysis_dec22.md",
+            "source_line": 73
+          },
+          {
+            "label": "Median phone-reported location accuracy inside the vessel on December 20",
+            "value": 304.5,
+            "unit": "meters",
+            "source_report": "analysis_dec22.md",
+            "source_line": 74
+          },
+          {
+            "label": "Longest location gap in that interior recording",
+            "value": 3.7,
+            "unit": "hours",
+            "source_report": "analysis_dec22.md",
+            "source_line": 74
+          }
+        ]
+      },
+      {
+        "id": "dec22",
+        "period": "2026-12-22",
+        "data_kind": "verified_field_data",
+        "display_label": "Anonymized field-test data",
+        "metadata": {
+          "source_report": "cruise_logs_dec22/analysis_dec22_elevator_loop.md",
+          "source_title": "Deck loop and elevator analysis",
+          "limitations": []
+        },
+        "metrics": [
+          {
+            "label": "Approximate deck loop length",
+            "value": [
+              680,
+              770
+            ],
+            "unit": "meters",
+            "source_report": "analysis_dec22_elevator_loop.md",
+            "source_line": 11,
+            "note": "Approximate range as reported."
+          },
+          {
+            "label": "Distance between deck loop start and end",
+            "value": 18,
+            "unit": "meters",
+            "source_report": "analysis_dec22_elevator_loop.md",
+            "source_line": 11,
+            "note": "Approximate as reported."
+          },
+          {
+            "label": "Phone-reported location accuracy range during deck loop",
+            "value": [
+              3.9,
+              30.5
+            ],
+            "unit": "meters",
+            "source_report": "analysis_dec22_elevator_loop.md",
+            "source_line": 11
+          }
+        ]
+      },
+      {
+        "id": "dec22_23",
+        "period": "2026-12-22/2026-12-23",
+        "data_kind": "verified_field_data",
+        "display_label": "Anonymized field-test data",
+        "metadata": {
+          "source_report": "cruise_logs_dec23/overnight_analysis_dec23.md",
+          "source_title": "Overnight cruise recording analysis",
+          "limitations": [
+            "Shows why a single uncorrected altitude reading can be misleading at sea."
+          ]
+        },
+        "metrics": [
+          {
+            "label": "Apparent altitude range of a stationary phone overnight",
+            "value": 18.39,
+            "unit": "meters",
+            "source_report": "overnight_analysis_dec23.md",
+            "source_line": 85
+          },
+          {
+            "label": "False floor changes from a simple threshold on the stationary phone",
+            "value": 8,
+            "unit": "events",
+            "source_report": "overnight_analysis_dec23.md",
+            "source_line": 108,
+            "note": "Eight events with both raw and smoothed threshold variants."
+          }
+        ]
+      },
+      {
+        "id": "dec24",
+        "period": "2026-12-24/2026-12-25",
+        "data_kind": "verified_field_data",
+        "display_label": "Anonymized field-test data",
+        "metadata": {
+          "source_report": "cruise_logs_dec25/pierce_app_replay_benchmark.md",
+          "source_title": "Cruise deck-estimation replay benchmark",
+          "limitations": [
+            "Offline replay of recorded field data using a research implementation, not a measurement from a compiled app.",
+            "The improved method was tuned and scored on the same day of data, so these results are in-sample.",
+            "Improved accuracy includes a reference reset when participants returned to their cabin overnight.",
+            "Some reference deck levels were inferred from the recordings."
+          ]
+        },
+        "metrics": [
+          {
+            "label": "Earlier deck accuracy — participant A",
+            "value": 77.8,
+            "unit": "percent",
+            "source_report": "pierce_app_replay_benchmark.md",
+            "source_line": 109
+          },
+          {
+            "label": "Improved deck accuracy — participant A",
+            "value": 99.6,
+            "unit": "percent",
+            "source_report": "pierce_app_replay_benchmark.md",
+            "source_line": 109
+          },
+          {
+            "label": "Improved deck accuracy — participant B",
+            "value": 99.7,
+            "unit": "percent",
+            "source_report": "pierce_app_replay_benchmark.md",
+            "source_line": 109
+          },
+          {
+            "label": "Earlier daytime deck changes detected — participant A",
+            "value": 3,
+            "unit": "changes",
+            "source_report": "pierce_app_replay_benchmark.md",
+            "source_line": 107
+          },
+          {
+            "label": "Improved daytime deck changes detected — participant A",
+            "value": 6,
+            "unit": "changes",
+            "source_report": "pierce_app_replay_benchmark.md",
+            "source_line": 107
+          },
+          {
+            "label": "Daytime deck changes — participant A",
+            "value": 6,
+            "unit": "changes",
+            "source_report": "pierce_app_replay_benchmark.md",
+            "source_line": 107
+          },
+          {
+            "label": "Earlier daytime deck changes detected — participant B",
+            "value": 1,
+            "unit": "changes",
+            "source_report": "pierce_app_replay_benchmark.md",
+            "source_line": 107
+          },
+          {
+            "label": "Improved daytime deck changes detected — participant B",
+            "value": 3,
+            "unit": "changes",
+            "source_report": "pierce_app_replay_benchmark.md",
+            "source_line": 107
+          },
+          {
+            "label": "Daytime deck changes — participant B",
+            "value": 3,
+            "unit": "changes",
+            "source_report": "pierce_app_replay_benchmark.md",
+            "source_line": 107
+          },
+          {
+            "label": "False deck changes in improved replay",
+            "value": 0,
+            "unit": "changes",
+            "source_report": "pierce_app_replay_benchmark.md",
+            "source_line": 104
+          }
+        ]
+      },
+      {
+        "id": "final",
+        "period": "2026-12-25/2026-12-27",
+        "data_kind": "verified_field_data",
+        "display_label": "Anonymized field-test data",
+        "metadata": {
+          "source_report": "cruise_logs_dec26_final/final_cruise_analysis_dec27.md",
+          "source_title": "Final cruise analysis",
+          "limitations": [
+            "The final analysis batch is a subset of the cruise recordings and extends into December 27 after disembarkation. It is not a total for the entire cruise.",
+            "Separate report batches may overlap; do not add them together.",
+            "No independent ground-truth measurement of horizontal Pierce positioning error is available from this trial."
+          ]
+        },
+        "metrics": [
+          {
+            "label": "Sensor recording sessions in the final analysis batch",
+            "value": 14,
+            "unit": "sessions",
+            "source_report": "final_cruise_analysis_dec27.md",
+            "source_line": 5
+          },
+          {
+            "label": "Summed recording time across phones in the final batch",
+            "value": 69.59,
+            "unit": "hours",
+            "source_report": "final_cruise_analysis_dec27.md",
+            "source_line": 5
+          },
+          {
+            "label": "Phones in the final analysis batch",
+            "value": 4,
+            "unit": "phones",
+            "source_report": "final_cruise_analysis_dec27.md",
+            "source_line": 494
+          },
+          {
+            "label": "App log rows across the four complete exports",
+            "value": 107199,
+            "unit": "rows",
+            "source_report": "final_cruise_analysis_dec27.md",
+            "source_line": 505,
+            "note": "Exports span December 18–27, including time before and after the requested trial window."
+          },
+          {
+            "label": "Overnight apparent altitude changes — participant A",
+            "value": 21,
+            "unit": "changes",
+            "source_report": "final_cruise_analysis_dec27.md",
+            "source_line": 121
+          },
+          {
+            "label": "Overnight apparent altitude changes — participant B",
+            "value": 23,
+            "unit": "changes",
+            "source_report": "final_cruise_analysis_dec27.md",
+            "source_line": 121
+          },
+          {
+            "label": "Overnight changes in the difference between the two phones",
+            "value": 0,
+            "unit": "changes",
+            "source_report": "final_cruise_analysis_dec27.md",
+            "source_line": 121
+          },
+          {
+            "label": "December 26 overnight location coverage — participant A",
+            "value": 39.4,
+            "unit": "percent",
+            "source_report": "final_cruise_analysis_dec27.md",
+            "source_line": 231
+          },
+          {
+            "label": "December 26 overnight location coverage — participant B",
+            "value": 91.7,
+            "unit": "percent",
+            "source_report": "final_cruise_analysis_dec27.md",
+            "source_line": 231
+          },
+          {
+            "label": "December 26 overnight location coverage — at least one phone",
+            "value": 92.0,
+            "unit": "percent",
+            "source_report": "final_cruise_analysis_dec27.md",
+            "source_line": 231
+          }
+        ]
+      }
+    ]
+  },
+  "scenario": {
+    "id": "ship_list_lifeboat",
+    "title": "Generic passenger vessel — list-aware egress",
+    "data_kind": "illustrative_scenario",
+    "display_label": "Illustrative operational simulation",
+    "description": "Illustrative operational simulation. Geometry, movements, counts, and uncertainty values in this playback are synthetic examples, not measured results.",
+    "coordinate_system": {
+      "units": "meters",
+      "x": "left to right",
+      "y": "top to bottom on a 2D canvas",
+      "z": "up",
+      "bounds": {
+        "min": [
+          0,
+          0,
+          0
+        ],
+        "max": [
+          120,
+          80,
+          12
+        ]
+      },
+      "angle_convention": "degrees; 0 points along +x and positive angles turn toward +y"
+    },
+    "playback": {
+      "target_fps": 60,
+      "duration_s": 22,
+      "loop": true,
+      "time_basis": "Compressed demonstration time; not a measured response time.",
+      "interpolation": "Use requestAnimationFrame. Move each actor along path_from_previous by cumulative distance between the preceding and current keyframe. Interpolate numeric CEP values linearly. Apply discrete states from the latest keyframe at or before the current time.",
+      "accessibility": "Pause when offscreen or when the tab is hidden. Respect reduced-motion preferences by showing static keyframes. Provide keyboard-accessible play, pause, and timeline controls."
+    },
+    "nodes": [
+      {
+        "id": "d1_cabins_f",
+        "label": "Deck 1 — Forward cabins",
+        "position": [
+          22,
+          40,
+          0
+        ],
+        "type": "origin"
+      },
+      {
+        "id": "d1_cabins_a",
+        "label": "Deck 1 — Aft cabins",
+        "position": [
+          88,
+          40,
+          0
+        ],
+        "type": "origin"
+      },
+      {
+        "id": "d1_stair_f",
+        "label": "Deck 1 — Forward stairs",
+        "position": [
+          36,
+          40,
+          0
+        ],
+        "type": "stairs"
+      },
+      {
+        "id": "d1_stair_a",
+        "label": "Deck 1 — Aft stairs",
+        "position": [
+          76,
+          40,
+          0
+        ],
+        "type": "stairs"
+      },
+      {
+        "id": "d1_port",
+        "label": "Deck 1 — Port passageway",
+        "position": [
+          56,
+          16,
+          0
+        ],
+        "type": "junction"
+      },
+      {
+        "id": "d1_starboard",
+        "label": "Deck 1 — Starboard passageway",
+        "position": [
+          56,
+          64,
+          0
+        ],
+        "type": "junction"
+      },
+      {
+        "id": "d2_cabins_f",
+        "label": "Deck 2 — Forward cabins",
+        "position": [
+          22,
+          40,
+          3
+        ],
+        "type": "origin"
+      },
+      {
+        "id": "d2_cabins_a",
+        "label": "Deck 2 — Aft cabins",
+        "position": [
+          88,
+          40,
+          3
+        ],
+        "type": "origin"
+      },
+      {
+        "id": "d2_stair_f",
+        "label": "Deck 2 — Forward stairs",
+        "position": [
+          36,
+          40,
+          3
+        ],
+        "type": "stairs"
+      },
+      {
+        "id": "d2_stair_a",
+        "label": "Deck 2 — Aft stairs",
+        "position": [
+          76,
+          40,
+          3
+        ],
+        "type": "stairs"
+      },
+      {
+        "id": "d2_port",
+        "label": "Deck 2 — Port passageway",
+        "position": [
+          56,
+          16,
+          3
+        ],
+        "type": "junction"
+      },
+      {
+        "id": "d2_starboard",
+        "label": "Deck 2 — Starboard passageway",
+        "position": [
+          56,
+          64,
+          3
+        ],
+        "type": "junction"
+      },
+      {
+        "id": "d3_cabins_f",
+        "label": "Deck 3 — Forward cabins",
+        "position": [
+          22,
+          40,
+          6
+        ],
+        "type": "origin"
+      },
+      {
+        "id": "d3_cabins_a",
+        "label": "Deck 3 — Aft cabins",
+        "position": [
+          88,
+          40,
+          6
+        ],
+        "type": "origin"
+      },
+      {
+        "id": "d3_stair_f",
+        "label": "Deck 3 — Forward stairs",
+        "position": [
+          36,
+          40,
+          6
+        ],
+        "type": "stairs"
+      },
+      {
+        "id": "d3_stair_a",
+        "label": "Deck 3 — Aft stairs",
+        "position": [
+          76,
+          40,
+          6
+        ],
+        "type": "stairs"
+      },
+      {
+        "id": "d3_port",
+        "label": "Deck 3 — Port passageway",
+        "position": [
+          56,
+          16,
+          6
+        ],
+        "type": "junction"
+      },
+      {
+        "id": "d3_starboard",
+        "label": "Deck 3 — Starboard passageway",
+        "position": [
+          56,
+          64,
+          6
+        ],
+        "type": "junction"
+      },
+      {
+        "id": "boat_a",
+        "label": "Lifeboat A",
+        "position": [
+          18,
+          8,
+          3
+        ],
+        "type": "lifeboat"
+      },
+      {
+        "id": "boat_b",
+        "label": "Lifeboat B",
+        "position": [
+          104,
+          8,
+          3
+        ],
+        "type": "lifeboat"
+      },
+      {
+        "id": "boat_c",
+        "label": "Lifeboat C",
+        "position": [
+          104,
+          72,
+          3
+        ],
+        "type": "lifeboat"
+      },
+      {
+        "id": "datum",
+        "label": "Hull reference",
+        "position": [
+          60,
+          40,
+          0
+        ],
+        "type": "reference"
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "from": "d1_cabins_f",
+        "to": "d1_stair_f"
+      },
+      {
+        "id": "e2",
+        "from": "d1_stair_f",
+        "to": "d1_stair_a"
+      },
+      {
+        "id": "e3",
+        "from": "d1_stair_a",
+        "to": "d1_cabins_a"
+      },
+      {
+        "id": "e4",
+        "from": "d2_cabins_f",
+        "to": "d2_stair_f"
+      },
+      {
+        "id": "e5",
+        "from": "d2_stair_f",
+        "to": "d2_stair_a"
+      },
+      {
+        "id": "e6",
+        "from": "d2_stair_a",
+        "to": "d2_cabins_a"
+      },
+      {
+        "id": "e7",
+        "from": "d3_cabins_f",
+        "to": "d3_stair_f"
+      },
+      {
+        "id": "e8",
+        "from": "d3_stair_f",
+        "to": "d3_stair_a"
+      },
+      {
+        "id": "e9",
+        "from": "d3_stair_a",
+        "to": "d3_cabins_a"
+      },
+      {
+        "id": "e10",
+        "from": "d1_stair_f",
+        "to": "d2_stair_f"
+      },
+      {
+        "id": "e11",
+        "from": "d1_stair_a",
+        "to": "d2_stair_a"
+      },
+      {
+        "id": "e12",
+        "from": "d2_stair_f",
+        "to": "d3_stair_f"
+      },
+      {
+        "id": "e13",
+        "from": "d2_stair_a",
+        "to": "d3_stair_a"
+      },
+      {
+        "id": "e14",
+        "from": "d2_stair_f",
+        "to": "d2_port"
+      },
+      {
+        "id": "e15",
+        "from": "d2_port",
+        "to": "boat_a"
+      },
+      {
+        "id": "e16",
+        "from": "d2_port",
+        "to": "d2_stair_a"
+      },
+      {
+        "id": "e17",
+        "from": "d2_stair_a",
+        "to": "boat_b"
+      },
+      {
+        "id": "e18",
+        "from": "d2_stair_a",
+        "to": "d2_starboard"
+      },
+      {
+        "id": "e19",
+        "from": "d2_starboard",
+        "to": "boat_c"
+      },
+      {
+        "id": "e20",
+        "from": "d2_stair_f",
+        "to": "d2_starboard"
+      }
+    ],
+    "routes": [
+      {
+        "id": "r_g1_initial",
+        "label": "Group 1 to Lifeboat A",
+        "node_ids": [
+          "d3_cabins_f",
+          "d3_stair_f",
+          "d2_stair_f",
+          "d2_port",
+          "boat_a"
+        ],
+        "points": [
+          [
+            22,
+            40,
+            6
+          ],
+          [
+            36,
+            40,
+            6
+          ],
+          [
+            36,
+            40,
+            3
+          ],
+          [
+            56,
+            16,
+            3
+          ],
+          [
+            18,
+            8,
+            3
+          ]
+        ]
+      },
+      {
+        "id": "r_g1_revised",
+        "label": "Group 1 to Lifeboat B",
+        "node_ids": [
+          "d2_stair_f",
+          "d2_stair_a",
+          "boat_b"
+        ],
+        "points": [
+          [
+            36,
+            40,
+            3
+          ],
+          [
+            76,
+            40,
+            3
+          ],
+          [
+            104,
+            8,
+            3
+          ]
+        ]
+      },
+      {
+        "id": "r_g2_initial",
+        "label": "Group 2 to Lifeboat A",
+        "node_ids": [
+          "d1_cabins_f",
+          "d1_stair_f",
+          "d2_stair_f",
+          "d2_port",
+          "boat_a"
+        ],
+        "points": [
+          [
+            22,
+            40,
+            0
+          ],
+          [
+            36,
+            40,
+            0
+          ],
+          [
+            36,
+            40,
+            3
+          ],
+          [
+            56,
+            16,
+            3
+          ],
+          [
+            18,
+            8,
+            3
+          ]
+        ]
+      },
+      {
+        "id": "r_g2_revised",
+        "label": "Group 2 to Lifeboat C",
+        "node_ids": [
+          "d2_stair_f",
+          "d2_starboard",
+          "boat_c"
+        ],
+        "points": [
+          [
+            36,
+            40,
+            3
+          ],
+          [
+            56,
+            64,
+            3
+          ],
+          [
+            104,
+            72,
+            3
+          ]
+        ]
+      },
+      {
+        "id": "r_g3",
+        "label": "Group 3 to Lifeboat B",
+        "node_ids": [
+          "d3_cabins_a",
+          "d3_stair_a",
+          "d2_stair_a",
+          "boat_b"
+        ],
+        "points": [
+          [
+            88,
+            40,
+            6
+          ],
+          [
+            76,
+            40,
+            6
+          ],
+          [
+            76,
+            40,
+            3
+          ],
+          [
+            104,
+            8,
+            3
+          ]
+        ]
+      },
+      {
+        "id": "r_g4",
+        "label": "Group 4 to Lifeboat C",
+        "node_ids": [
+          "d1_cabins_a",
+          "d1_stair_a",
+          "d2_stair_a",
+          "d2_starboard",
+          "boat_c"
+        ],
+        "points": [
+          [
+            88,
+            40,
+            0
+          ],
+          [
+            76,
+            40,
+            0
+          ],
+          [
+            76,
+            40,
+            3
+          ],
+          [
+            56,
+            64,
+            3
+          ],
+          [
+            104,
+            72,
+            3
+          ]
+        ]
+      }
+    ],
+    "barriers": [
+      {
+        "id": "b_port",
+        "label": "Closed forward port passageway",
+        "line": [
+          [
+            44,
+            24
+          ],
+          [
+            51,
+            31
+          ]
+        ],
+        "z": 3,
+        "blocks_edges": [
+          [
+            "d2_stair_f",
+            "d2_port"
+          ]
+        ]
+      }
+    ],
+    "hazards": [
+      {
+        "id": "h_port",
+        "label": "Restricted forward port area",
+        "type": "restricted",
+        "polygon": [
+          [
+            8,
+            2
+          ],
+          [
+            48,
+            2
+          ],
+          [
+            48,
+            27
+          ],
+          [
+            8,
+            27
+          ]
+        ],
+        "z": 3
+      }
+    ],
+    "actors": [
+      {
+        "id": "g1",
+        "label": "Passenger group 1",
+        "people": 30,
+        "color": "#36D5E8"
+      },
+      {
+        "id": "g2",
+        "label": "Passenger group 2",
+        "people": 20,
+        "color": "#A8B4FF"
+      },
+      {
+        "id": "g3",
+        "label": "Passenger group 3",
+        "people": 30,
+        "color": "#F2C879"
+      },
+      {
+        "id": "g4",
+        "label": "Passenger group 4",
+        "people": 30,
+        "color": "#E8E8E8"
+      }
+    ],
+    "keyframes": [
+      {
+        "t": 0,
+        "title": "Hull-referenced deck positions",
+        "caption": "Passenger positions are shown relative to the vessel, with a shared reference for each deck.",
+        "list_deg": 0,
+        "trim_deg": 0,
+        "active_barriers": [],
+        "active_hazards": [],
+        "active_routes": [],
+        "lifeboats": [
+          {
+            "id": "boat_a",
+            "available": true,
+            "capacity": 60,
+            "assigned": 0
+          },
+          {
+            "id": "boat_b",
+            "available": true,
+            "capacity": 60,
+            "assigned": 0
+          },
+          {
+            "id": "boat_c",
+            "available": true,
+            "capacity": 60,
+            "assigned": 0
+          }
+        ],
+        "internet": "offline",
+        "actors": {
+          "g1": {
+            "position": [
+              22,
+              40,
+              6
+            ],
+            "path_from_previous": [
+              [
+                22,
+                40,
+                6
+              ]
+            ],
+            "cep_m": 4.5,
+            "status": "unaccounted"
+          },
+          "g2": {
+            "position": [
+              22,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                22,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 5.0,
+            "status": "unaccounted"
+          },
+          "g3": {
+            "position": [
+              88,
+              40,
+              6
+            ],
+            "path_from_previous": [
+              [
+                88,
+                40,
+                6
+              ]
+            ],
+            "cep_m": 4.8,
+            "status": "unaccounted"
+          },
+          "g4": {
+            "position": [
+              88,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                88,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 4.2,
+            "status": "unaccounted"
+          }
+        },
+        "data_kind": "illustrative_scenario"
+      },
+      {
+        "t": 4,
+        "title": "Crew initiates muster",
+        "caption": "Crew members direct four groups toward their assigned lifeboats.",
+        "list_deg": 0,
+        "trim_deg": 0,
+        "active_barriers": [],
+        "active_hazards": [],
+        "active_routes": [
+          "r_g1_initial",
+          "r_g2_initial",
+          "r_g3",
+          "r_g4"
+        ],
+        "lifeboats": [
+          {
+            "id": "boat_a",
+            "available": true,
+            "capacity": 60,
+            "assigned": 50
+          },
+          {
+            "id": "boat_b",
+            "available": true,
+            "capacity": 60,
+            "assigned": 30
+          },
+          {
+            "id": "boat_c",
+            "available": true,
+            "capacity": 60,
+            "assigned": 30
+          }
+        ],
+        "internet": "offline",
+        "actors": {
+          "g1": {
+            "position": [
+              22,
+              40,
+              6
+            ],
+            "path_from_previous": [
+              [
+                22,
+                40,
+                6
+              ]
+            ],
+            "cep_m": 4.5,
+            "status": "assigned"
+          },
+          "g2": {
+            "position": [
+              22,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                22,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 5.0,
+            "status": "assigned"
+          },
+          "g3": {
+            "position": [
+              88,
+              40,
+              6
+            ],
+            "path_from_previous": [
+              [
+                88,
+                40,
+                6
+              ]
+            ],
+            "cep_m": 4.8,
+            "status": "assigned"
+          },
+          "g4": {
+            "position": [
+              88,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                88,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 4.2,
+            "status": "assigned"
+          }
+        },
+        "data_kind": "illustrative_scenario"
+      },
+      {
+        "t": 8,
+        "title": "Vessel list and closure",
+        "caption": "The vessel develops a list. Crew close Lifeboat A and the forward port passageway.",
+        "list_deg": 8,
+        "trim_deg": 2,
+        "active_barriers": [
+          "b_port"
+        ],
+        "active_hazards": [
+          "h_port"
+        ],
+        "active_routes": [
+          "r_g3",
+          "r_g4"
+        ],
+        "lifeboats": [
+          {
+            "id": "boat_a",
+            "available": false,
+            "capacity": 60,
+            "assigned": 0
+          },
+          {
+            "id": "boat_b",
+            "available": true,
+            "capacity": 60,
+            "assigned": 30
+          },
+          {
+            "id": "boat_c",
+            "available": true,
+            "capacity": 60,
+            "assigned": 30
+          }
+        ],
+        "unassigned": 50,
+        "internet": "offline",
+        "actors": {
+          "g1": {
+            "position": [
+              36,
+              40,
+              3
+            ],
+            "path_from_previous": [
+              [
+                22,
+                40,
+                6
+              ],
+              [
+                36,
+                40,
+                6
+              ],
+              [
+                36,
+                40,
+                3
+              ]
+            ],
+            "cep_m": 5.8,
+            "status": "in_transit"
+          },
+          "g2": {
+            "position": [
+              36,
+              40,
+              3
+            ],
+            "path_from_previous": [
+              [
+                22,
+                40,
+                0
+              ],
+              [
+                36,
+                40,
+                0
+              ],
+              [
+                36,
+                40,
+                3
+              ]
+            ],
+            "cep_m": 6.0,
+            "status": "in_transit"
+          },
+          "g3": {
+            "position": [
+              76,
+              40,
+              3
+            ],
+            "path_from_previous": [
+              [
+                88,
+                40,
+                6
+              ],
+              [
+                76,
+                40,
+                6
+              ],
+              [
+                76,
+                40,
+                3
+              ]
+            ],
+            "cep_m": 4.6,
+            "status": "in_transit"
+          },
+          "g4": {
+            "position": [
+              76,
+              40,
+              3
+            ],
+            "path_from_previous": [
+              [
+                88,
+                40,
+                0
+              ],
+              [
+                76,
+                40,
+                0
+              ],
+              [
+                76,
+                40,
+                3
+              ]
+            ],
+            "cep_m": 4.4,
+            "status": "in_transit"
+          }
+        },
+        "data_kind": "illustrative_scenario"
+      },
+      {
+        "t": 12,
+        "title": "Lifeboat assignments rebalanced",
+        "caption": "Crew review revised assignments that keep each group together and stay within lifeboat capacity.",
+        "list_deg": 8,
+        "trim_deg": 2,
+        "active_barriers": [
+          "b_port"
+        ],
+        "active_hazards": [
+          "h_port"
+        ],
+        "active_routes": [
+          "r_g1_revised",
+          "r_g2_revised",
+          "r_g4"
+        ],
+        "lifeboats": [
+          {
+            "id": "boat_a",
+            "available": false,
+            "capacity": 60,
+            "assigned": 0
+          },
+          {
+            "id": "boat_b",
+            "available": true,
+            "capacity": 60,
+            "assigned": 60
+          },
+          {
+            "id": "boat_c",
+            "available": true,
+            "capacity": 60,
+            "assigned": 50
+          }
+        ],
+        "unassigned": 0,
+        "internet": "offline",
+        "actors": {
+          "g1": {
+            "position": [
+              36,
+              40,
+              3
+            ],
+            "path_from_previous": [
+              [
+                36,
+                40,
+                3
+              ]
+            ],
+            "cep_m": 4.8,
+            "status": "reassigned"
+          },
+          "g2": {
+            "position": [
+              36,
+              40,
+              3
+            ],
+            "path_from_previous": [
+              [
+                36,
+                40,
+                3
+              ]
+            ],
+            "cep_m": 5.0,
+            "status": "reassigned"
+          },
+          "g3": {
+            "position": [
+              104,
+              8,
+              3
+            ],
+            "path_from_previous": [
+              [
+                76,
+                40,
+                3
+              ],
+              [
+                104,
+                8,
+                3
+              ]
+            ],
+            "cep_m": 3.8,
+            "status": "embarked"
+          },
+          "g4": {
+            "position": [
+              56,
+              64,
+              3
+            ],
+            "path_from_previous": [
+              [
+                76,
+                40,
+                3
+              ],
+              [
+                56,
+                64,
+                3
+              ]
+            ],
+            "cep_m": 4.0,
+            "status": "in_transit"
+          }
+        },
+        "data_kind": "illustrative_scenario"
+      },
+      {
+        "t": 18,
+        "title": "Groups move to available lifeboats",
+        "caption": "The revised routes avoid the closed passageway.",
+        "list_deg": 8,
+        "trim_deg": 2,
+        "active_barriers": [
+          "b_port"
+        ],
+        "active_hazards": [
+          "h_port"
+        ],
+        "active_routes": [
+          "r_g1_revised",
+          "r_g2_revised"
+        ],
+        "lifeboats": [
+          {
+            "id": "boat_a",
+            "available": false,
+            "capacity": 60,
+            "assigned": 0
+          },
+          {
+            "id": "boat_b",
+            "available": true,
+            "capacity": 60,
+            "assigned": 60
+          },
+          {
+            "id": "boat_c",
+            "available": true,
+            "capacity": 60,
+            "assigned": 50
+          }
+        ],
+        "internet": "offline",
+        "actors": {
+          "g1": {
+            "position": [
+              76,
+              40,
+              3
+            ],
+            "path_from_previous": [
+              [
+                36,
+                40,
+                3
+              ],
+              [
+                76,
+                40,
+                3
+              ]
+            ],
+            "cep_m": 4.2,
+            "status": "in_transit"
+          },
+          "g2": {
+            "position": [
+              56,
+              64,
+              3
+            ],
+            "path_from_previous": [
+              [
+                36,
+                40,
+                3
+              ],
+              [
+                56,
+                64,
+                3
+              ]
+            ],
+            "cep_m": 4.4,
+            "status": "in_transit"
+          },
+          "g3": {
+            "position": [
+              104,
+              8,
+              3
+            ],
+            "path_from_previous": [
+              [
+                104,
+                8,
+                3
+              ]
+            ],
+            "cep_m": 3.5,
+            "status": "embarked"
+          },
+          "g4": {
+            "position": [
+              104,
+              72,
+              3
+            ],
+            "path_from_previous": [
+              [
+                56,
+                64,
+                3
+              ],
+              [
+                104,
+                72,
+                3
+              ]
+            ],
+            "cep_m": 3.6,
+            "status": "embarked"
+          }
+        },
+        "data_kind": "illustrative_scenario"
+      },
+      {
+        "t": 22,
+        "title": "Crew confirm embarkation",
+        "caption": "Crew members confirm each group's arrival at its assigned lifeboat.",
+        "list_deg": 8,
+        "trim_deg": 2,
+        "active_barriers": [
+          "b_port"
+        ],
+        "active_hazards": [
+          "h_port"
+        ],
+        "active_routes": [],
+        "lifeboats": [
+          {
+            "id": "boat_a",
+            "available": false,
+            "capacity": 60,
+            "assigned": 0
+          },
+          {
+            "id": "boat_b",
+            "available": true,
+            "capacity": 60,
+            "assigned": 60
+          },
+          {
+            "id": "boat_c",
+            "available": true,
+            "capacity": 60,
+            "assigned": 50
+          }
+        ],
+        "internet": "offline",
+        "actors": {
+          "g1": {
+            "position": [
+              104,
+              8,
+              3
+            ],
+            "path_from_previous": [
+              [
+                76,
+                40,
+                3
+              ],
+              [
+                104,
+                8,
+                3
+              ]
+            ],
+            "cep_m": 3.5,
+            "status": "embarked"
+          },
+          "g2": {
+            "position": [
+              104,
+              72,
+              3
+            ],
+            "path_from_previous": [
+              [
+                56,
+                64,
+                3
+              ],
+              [
+                104,
+                72,
+                3
+              ]
+            ],
+            "cep_m": 3.6,
+            "status": "embarked"
+          },
+          "g3": {
+            "position": [
+              104,
+              8,
+              3
+            ],
+            "path_from_previous": [
+              [
+                104,
+                8,
+                3
+              ]
+            ],
+            "cep_m": 3.5,
+            "status": "embarked"
+          },
+          "g4": {
+            "position": [
+              104,
+              72,
+              3
+            ],
+            "path_from_previous": [
+              [
+                104,
+                72,
+                3
+              ]
+            ],
+            "cep_m": 3.5,
+            "status": "embarked"
+          }
+        },
+        "data_kind": "illustrative_scenario"
+      }
+    ],
+    "controls": [
+      {
+        "id": "timeline",
+        "type": "timeline",
+        "label": "Explore the muster"
+      },
+      {
+        "id": "deck",
+        "type": "select",
+        "label": "View deck",
+        "options": [
+          "all",
+          1,
+          2,
+          3
+        ],
+        "default": "all"
+      },
+      {
+        "id": "capacity",
+        "type": "toggle",
+        "label": "Show lifeboat capacity",
+        "default": true
+      }
+    ],
+    "hull": {
+      "outline": [
+        [
+          4,
+          40
+        ],
+        [
+          16,
+          4
+        ],
+        [
+          108,
+          4
+        ],
+        [
+          118,
+          20
+        ],
+        [
+          118,
+          60
+        ],
+        [
+          108,
+          76
+        ],
+        [
+          16,
+          76
+        ]
+      ],
+      "datum_node": "datum",
+      "decks": [
+        {
+          "deck": 1,
+          "height_above_datum_m": 0
+        },
+        {
+          "deck": 2,
+          "height_above_datum_m": 3
+        },
+        {
+          "deck": 3,
+          "height_above_datum_m": 6
+        }
+      ],
+      "total_passengers": 110
+    }
+  }
+}

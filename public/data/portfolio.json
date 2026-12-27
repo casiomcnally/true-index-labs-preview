@@ -1,0 +1,134 @@
+{
+  "owner": "Joshua Carter Management LLC d/b/a True Index Labs",
+  "uei": "V8R9K4SENBW6",
+  "copyright": "\u00a9 2026 Joshua Carter Management LLC d/b/a True Index Labs. All rights reserved.",
+  "patent_portfolio": {
+    "badge": "Patent pending",
+    "count": 7,
+    "summary": "Seven U.S. provisional patent applications filed in December 2026 for the Pierce portfolio of Joshua Carter Management LLC d/b/a True Index Labs.",
+    "note": "Patent pending does not mean that a patent has been issued.",
+    "applications": [
+      {
+        "application_number": "64/213,730",
+        "type": "U.S. provisional patent application",
+        "filing_date": "2026-12-07",
+        "label": "Time-limited guest access, alerts, and meetups",
+        "badge": "Patent pending"
+      },
+      {
+        "application_number": "64/215,685",
+        "type": "U.S. provisional patent application",
+        "filing_date": "2026-12-09",
+        "label": "Permission-based group location sharing and emergency coordination",
+        "badge": "Patent pending"
+      },
+      {
+        "application_number": "64/219,255",
+        "type": "U.S. provisional patent application",
+        "filing_date": "2026-12-19",
+        "label": "Consent-based venue safety and child locating",
+        "badge": "Patent pending"
+      },
+      {
+        "application_number": "64/235,410",
+        "type": "U.S. provisional patent application",
+        "filing_date": "2026-12-27",
+        "label": "Core offline positioning, accountability, and emergency routing",
+        "badge": "Patent pending"
+      },
+      {
+        "application_number": "64/235,426",
+        "type": "U.S. provisional patent application",
+        "filing_date": "2026-12-27",
+        "label": "Maritime deck awareness, evacuation routing, and lifeboat coordination",
+        "badge": "Patent pending"
+      },
+      {
+        "application_number": "64/235,428",
+        "type": "U.S. provisional patent application",
+        "filing_date": "2026-12-27",
+        "label": "Youth custody and offline reunification",
+        "badge": "Patent pending"
+      },
+      {
+        "application_number": "64/235,430",
+        "type": "U.S. provisional patent application",
+        "filing_date": "2026-12-27",
+        "label": "Passive counter-drone localization",
+        "badge": "Patent pending"
+      }
+    ]
+  },
+  "verticals": [
+    {
+      "id": "venues",
+      "title": "Museums, schools, hospitals, and event venues",
+      "safety": "Designed to assist responders and operators by showing where people may be, how certain those locations are, and which evacuation routes remain open.",
+      "operations": "Helps staff account for visitors, coordinate teams, and adapt routes when hazards or closures change, including during internet outages.",
+      "file": "venue-cep-evac.json"
+    },
+    {
+      "id": "maritime",
+      "title": "Cruise and maritime",
+      "safety": "Designed to assist responders and operators with vessel-relative deck awareness and routes that account for vessel list and closed passageways.",
+      "operations": "Helps crew track muster progress and review lifeboat assignments against available capacity.",
+      "file": "maritime-cruise-trial.json"
+    },
+    {
+      "id": "fec",
+      "title": "Family entertainment centers and youth groups",
+      "safety": "Designed to assist responders and operators with consent-based perimeter alerts, group accountability, and verified reunification.",
+      "operations": "Helps staff manage time-limited visits, maintain group counts, and complete guardian handovers offline.",
+      "file": "fec-custody.json"
+    },
+    {
+      "id": "parks",
+      "title": "Theme parks and attractions",
+      "safety": "Designed to assist responders and operators in locating participating guests and coordinating reunification during an incident.",
+      "operations": "Supports consent-based group meetups and helps staff direct visitors around changing conditions.",
+      "file": "fec-custody.json"
+    },
+    {
+      "id": "pierce_pass",
+      "title": "Pierce Pass",
+      "safety": "Designed to assist responders and operators through permission-based location sharing and emergency alerts.",
+      "operations": "Helps families, guests, and groups coordinate meetups with time-limited access.",
+      "alert_notice": "Pending final Apple approval, the app will\u2026 deliver authorized emergency alerts through Silent Mode and Do Not Disturb.",
+      "file": "venue-cep-evac.json"
+    },
+    {
+      "id": "cuas",
+      "title": "Defense and counter-drone awareness",
+      "safety": "Designed to assist responders and operators with passive, receive-only awareness of unmanned aircraft and their controllers.",
+      "operations": "Shows authorized operators an uncertainty estimate, explains changes in that estimate, and withholds selection when evidence is ambiguous.",
+      "file": "cuas-passive-cep.json"
+    }
+  ],
+  "product_rules": {
+    "commercial_phone_microphones": "Commercial Pierce phones use zero microphones.",
+    "paid_third_party_apis": "Pierce uses zero paid third-party APIs.",
+    "offline": "Pierce is 100% offline-capable.",
+    "consent": "No covert tracking. Location sharing is visible, consent-based, and limited to authorized participants and sessions.",
+    "facial_recognition": "Pierce never runs facial recognition itself.",
+    "emergency_calling": "Pierce never auto-dials 911.",
+    "cuas": "The counter-drone system is strictly passive and receive-only, with zero RF transmission."
+  },
+  "public_copy_guardrails": [
+    "Publish only the content cleared in this package. Do not publish internal positioning methods, sensor-processing details, patent documents, or unfiled features.",
+    "Describe positioning only in terms of outcomes, multi-source reliability-weighted fusion, and live location uncertainty.",
+    "Do not use third-party brand, company, vessel, or venue names, logos, or copyrighted assets. The maritime filename is retained only for integration compatibility; the vessel name is intentionally anonymized in public content.",
+    "Do not imply any customer relationship, third-party affiliation, or endorsement.",
+    "Keep display labels visible: use \"Illustrative operational simulation\" for demos and \"Anonymized field-test data\" for real field metrics. Identify computational benchmarks as simulations.",
+    "Do not promise or guarantee safety, prevention, or rescue outcomes. Use wording such as \"designed to assist responders and operators\".",
+    "Use \"patent pending\" only; do not describe any application as an issued patent.",
+    "Any mention of alerts through Silent Mode or Do Not Disturb must use this wording: Pending final Apple approval, the app will\u2026 deliver authorized emergency alerts through Silent Mode and Do Not Disturb.",
+    "Display the emergency and non-endorsement disclaimer alongside each demonstration.",
+    "All products, websites, and related intellectual property are presented under Joshua Carter Management LLC d/b/a True Index Labs.",
+    "Send the finished website to the owner for review before publishing."
+  ],
+  "alert_notice": "Pending final Apple approval, the app will\u2026 deliver authorized emergency alerts through Silent Mode and Do Not Disturb.",
+  "disclaimers": [
+    "Not a replacement for 911, SOLAS-mandated maritime safety equipment, or certified emergency dispatch. No third-party affiliation or endorsement is implied.",
+    "Pierce is designed to assist responders and operators. Simulation and field-test results do not predict or assure the outcome of any real incident."
+  ]
+}

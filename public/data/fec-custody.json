@@ -1,0 +1,2030 @@
+{
+  "schema_version": "1.0",
+  "id": "fec-custody",
+  "title": "Pierce — Youth custody and offline reunification",
+  "data_kind": "illustrative_scenario",
+  "owner": "Joshua Carter Management LLC d/b/a True Index Labs",
+  "copyright": "© 2026 Joshua Carter Management LLC d/b/a True Index Labs. All rights reserved.",
+  "patent_pending": [
+    {
+      "application_number": "64/235,428",
+      "badge": "Patent pending"
+    }
+  ],
+  "product_rules": {
+    "commercial_phone_microphones": "Commercial Pierce phones use zero microphones.",
+    "paid_third_party_apis": "Pierce uses zero paid third-party APIs.",
+    "offline": "Pierce is 100% offline-capable.",
+    "consent": "No covert tracking. Location sharing is visible, consent-based, and limited to authorized participants and sessions.",
+    "facial_recognition": "Pierce never runs facial recognition itself.",
+    "emergency_calling": "Pierce never auto-dials 911.",
+    "cuas": "The counter-drone system is strictly passive and receive-only, with zero RF transmission."
+  },
+  "disclaimers": [
+    "Not a replacement for 911, SOLAS-mandated maritime safety equipment, or certified emergency dispatch. No third-party affiliation or endorsement is implied.",
+    "Pierce is designed to assist responders and operators. Results vary with venue conditions, connectivity, equipment, and user participation.",
+    "Illustrative operational simulation playback is separate from anonymized field-test data and simulation benchmarks. Keep the supplied display labels visible."
+  ],
+  "display_label": "Illustrative operational simulation",
+  "summary": "Designed to assist responders and operators with consent-based youth accountability, perimeter alerts, and verified reunification, including when internet service is unavailable.",
+  "capabilities": [
+    "Multi-tier perimeter alerts for authorized staff.",
+    "Anonymous, non-optical presence sensing that refreshes its association when a visit wristband is read.",
+    "Group counts that remain consistent when children move through areas hidden from view.",
+    "Offline guardian notifications and verified staff handover.",
+    "Visible, guardian-approved sessions that end at checkout or expiration."
+  ],
+  "scenario": {
+    "id": "fec_offline_reunification",
+    "title": "Family Entertainment Center — Play Zone A",
+    "data_kind": "illustrative_scenario",
+    "display_label": "Illustrative operational simulation",
+    "description": "Illustrative operational simulation. Geometry, movements, counts, and uncertainty values in this playback are synthetic examples, not measured results.",
+    "coordinate_system": {
+      "units": "meters",
+      "x": "left to right",
+      "y": "top to bottom on a 2D canvas",
+      "z": "up",
+      "bounds": {
+        "min": [
+          0,
+          0,
+          0
+        ],
+        "max": [
+          120,
+          80,
+          12
+        ]
+      },
+      "angle_convention": "degrees; 0 points along +x and positive angles turn toward +y"
+    },
+    "playback": {
+      "target_fps": 60,
+      "duration_s": 24,
+      "loop": true,
+      "time_basis": "Compressed demonstration time; not a measured response time.",
+      "interpolation": "Use requestAnimationFrame. Move each actor along path_from_previous by cumulative distance between the preceding and current keyframe. Interpolate numeric CEP values linearly. Apply discrete states from the latest keyframe at or before the current time.",
+      "accessibility": "Pause when offscreen or when the tab is hidden. Respect reduced-motion preferences by showing static keyframes. Provide keyboard-accessible play, pause, and timeline controls."
+    },
+    "nodes": [
+      {
+        "id": "checkin",
+        "label": "Consent check-in desk",
+        "position": [
+          10,
+          40,
+          0
+        ],
+        "type": "checkin"
+      },
+      {
+        "id": "play_entry",
+        "label": "Play Zone A entrance",
+        "position": [
+          32,
+          40,
+          0
+        ],
+        "type": "junction"
+      },
+      {
+        "id": "play_inner",
+        "label": "Play Zone A — covered play structure",
+        "position": [
+          52,
+          40,
+          0
+        ],
+        "type": "occluded"
+      },
+      {
+        "id": "play_exit",
+        "label": "Play Zone A exit reader",
+        "position": [
+          70,
+          40,
+          0
+        ],
+        "type": "junction"
+      },
+      {
+        "id": "boundary",
+        "label": "Inner perimeter advisory line",
+        "position": [
+          70,
+          16,
+          0
+        ],
+        "type": "perimeter"
+      },
+      {
+        "id": "outer",
+        "label": "Outer perimeter gate",
+        "position": [
+          70,
+          5,
+          0
+        ],
+        "type": "perimeter"
+      },
+      {
+        "id": "corridor",
+        "label": "Central corridor",
+        "position": [
+          88,
+          40,
+          0
+        ],
+        "type": "junction"
+      },
+      {
+        "id": "muster_a",
+        "label": "Muster Point A",
+        "position": [
+          110,
+          18,
+          0
+        ],
+        "type": "muster"
+      },
+      {
+        "id": "muster_b",
+        "label": "Muster Point B",
+        "position": [
+          110,
+          66,
+          0
+        ],
+        "type": "muster"
+      },
+      {
+        "id": "guardian_wait",
+        "label": "Guardian seating area",
+        "position": [
+          32,
+          66,
+          0
+        ],
+        "type": "junction"
+      },
+      {
+        "id": "south_corridor",
+        "label": "South corridor",
+        "position": [
+          88,
+          66,
+          0
+        ],
+        "type": "junction"
+      },
+      {
+        "id": "staff",
+        "label": "Staff station",
+        "position": [
+          52,
+          62,
+          0
+        ],
+        "type": "staff"
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "from": "checkin",
+        "to": "play_entry"
+      },
+      {
+        "id": "e2",
+        "from": "play_entry",
+        "to": "play_inner"
+      },
+      {
+        "id": "e3",
+        "from": "play_inner",
+        "to": "play_exit"
+      },
+      {
+        "id": "e4",
+        "from": "play_exit",
+        "to": "boundary"
+      },
+      {
+        "id": "e5",
+        "from": "boundary",
+        "to": "outer"
+      },
+      {
+        "id": "e6",
+        "from": "play_exit",
+        "to": "corridor"
+      },
+      {
+        "id": "e7",
+        "from": "corridor",
+        "to": "muster_a"
+      },
+      {
+        "id": "e8",
+        "from": "corridor",
+        "to": "south_corridor"
+      },
+      {
+        "id": "e9",
+        "from": "south_corridor",
+        "to": "muster_b"
+      },
+      {
+        "id": "e10",
+        "from": "checkin",
+        "to": "guardian_wait"
+      },
+      {
+        "id": "e11",
+        "from": "guardian_wait",
+        "to": "staff"
+      },
+      {
+        "id": "e12",
+        "from": "staff",
+        "to": "south_corridor"
+      },
+      {
+        "id": "e13",
+        "from": "play_inner",
+        "to": "staff"
+      }
+    ],
+    "routes": [
+      {
+        "id": "r_enter",
+        "label": "Check-in to Play Zone A",
+        "node_ids": [
+          "checkin",
+          "play_entry",
+          "play_inner"
+        ],
+        "points": [
+          [
+            10,
+            40,
+            0
+          ],
+          [
+            32,
+            40,
+            0
+          ],
+          [
+            52,
+            40,
+            0
+          ]
+        ]
+      },
+      {
+        "id": "r_primary",
+        "label": "Primary muster route",
+        "node_ids": [
+          "play_exit",
+          "corridor",
+          "muster_a"
+        ],
+        "points": [
+          [
+            70,
+            40,
+            0
+          ],
+          [
+            88,
+            40,
+            0
+          ],
+          [
+            110,
+            18,
+            0
+          ]
+        ]
+      },
+      {
+        "id": "r_alternate",
+        "label": "Alternate muster route",
+        "node_ids": [
+          "play_exit",
+          "corridor",
+          "south_corridor",
+          "muster_b"
+        ],
+        "points": [
+          [
+            70,
+            40,
+            0
+          ],
+          [
+            88,
+            40,
+            0
+          ],
+          [
+            88,
+            66,
+            0
+          ],
+          [
+            110,
+            66,
+            0
+          ]
+        ]
+      },
+      {
+        "id": "r_guardian",
+        "label": "Guardian route to Muster Point B",
+        "node_ids": [
+          "guardian_wait",
+          "staff",
+          "south_corridor",
+          "muster_b"
+        ],
+        "points": [
+          [
+            32,
+            66,
+            0
+          ],
+          [
+            52,
+            62,
+            0
+          ],
+          [
+            88,
+            66,
+            0
+          ],
+          [
+            110,
+            66,
+            0
+          ]
+        ]
+      }
+    ],
+    "barriers": [
+      {
+        "id": "b_muster",
+        "label": "Closed route to Muster Point A",
+        "line": [
+          [
+            94,
+            27
+          ],
+          [
+            102,
+            34
+          ]
+        ],
+        "z": 0,
+        "blocks_edges": [
+          [
+            "corridor",
+            "muster_a"
+          ]
+        ]
+      }
+    ],
+    "hazards": [
+      {
+        "id": "h_muster",
+        "label": "Restricted muster approach",
+        "type": "restricted",
+        "polygon": [
+          [
+            94,
+            10
+          ],
+          [
+            118,
+            10
+          ],
+          [
+            118,
+            30
+          ],
+          [
+            94,
+            30
+          ]
+        ],
+        "z": 0
+      }
+    ],
+    "actors": [
+      {
+        "id": "c1",
+        "label": "Visitor 1",
+        "color": "#36D5E8",
+        "render_offset": [
+          -1.7999999999999998,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "c2",
+        "label": "Visitor 2",
+        "color": "#36D5E8",
+        "render_offset": [
+          -0.6,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "c3",
+        "label": "Visitor 3",
+        "color": "#36D5E8",
+        "render_offset": [
+          0.6,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "c4",
+        "label": "Visitor 4",
+        "color": "#36D5E8",
+        "render_offset": [
+          1.7999999999999998,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "guardian",
+        "label": "Authorized guardian",
+        "color": "#A8B4FF"
+      },
+      {
+        "id": "staff",
+        "label": "Venue staff",
+        "color": "#F4F1EA"
+      },
+      {
+        "id": "pickup",
+        "label": "Unverified pickup requester",
+        "color": "#F2C879"
+      }
+    ],
+    "keyframes": [
+      {
+        "t": 0,
+        "title": "Consent-based check-in",
+        "caption": "A guardian checks in four children for a time-limited visit. Tracking is visible to guardians and authorized staff.",
+        "cluster": {
+          "body_count": 0,
+          "unresolved_tokens": [],
+          "resolved_count": 0
+        },
+        "active_barriers": [],
+        "active_hazards": [],
+        "active_routes": [
+          "r_enter"
+        ],
+        "internet": "online",
+        "release": "not_requested",
+        "custody_session": "active",
+        "actors": {
+          "c1": {
+            "position": [
+              10,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                10,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 4.0,
+            "status": "checked_in"
+          },
+          "c2": {
+            "position": [
+              10,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                10,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 4.0,
+            "status": "checked_in"
+          },
+          "c3": {
+            "position": [
+              10,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                10,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 4.0,
+            "status": "checked_in"
+          },
+          "c4": {
+            "position": [
+              10,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                10,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 4.0,
+            "status": "checked_in"
+          },
+          "guardian": {
+            "position": [
+              32,
+              66,
+              0
+            ],
+            "path_from_previous": [
+              [
+                32,
+                66,
+                0
+              ]
+            ],
+            "cep_m": 4.0,
+            "status": "waiting"
+          },
+          "staff": {
+            "position": [
+              52,
+              62,
+              0
+            ],
+            "path_from_previous": [
+              [
+                52,
+                62,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "monitoring"
+          },
+          "pickup": {
+            "position": [
+              10,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                10,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 4.0,
+            "status": "not_present"
+          }
+        },
+        "data_kind": "illustrative_scenario"
+      },
+      {
+        "t": 3,
+        "title": "Entering the play structure",
+        "caption": "Four children enter the covered play structure. The system maintains a group count while individual positions are obscured.",
+        "cluster": {
+          "body_count": 4,
+          "unresolved_tokens": [
+            "Visitor 1",
+            "Visitor 2",
+            "Visitor 3",
+            "Visitor 4"
+          ],
+          "resolved_count": 0
+        },
+        "active_barriers": [],
+        "active_hazards": [],
+        "active_routes": [],
+        "internet": "online",
+        "release": "not_requested",
+        "custody_session": "active",
+        "actors": {
+          "c1": {
+            "position": [
+              52,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                10,
+                40,
+                0
+              ],
+              [
+                32,
+                40,
+                0
+              ],
+              [
+                52,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 5.0,
+            "status": "in_group"
+          },
+          "c2": {
+            "position": [
+              52,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                10,
+                40,
+                0
+              ],
+              [
+                32,
+                40,
+                0
+              ],
+              [
+                52,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 5.0,
+            "status": "in_group"
+          },
+          "c3": {
+            "position": [
+              52,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                10,
+                40,
+                0
+              ],
+              [
+                32,
+                40,
+                0
+              ],
+              [
+                52,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 5.0,
+            "status": "in_group"
+          },
+          "c4": {
+            "position": [
+              52,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                10,
+                40,
+                0
+              ],
+              [
+                32,
+                40,
+                0
+              ],
+              [
+                52,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 5.0,
+            "status": "in_group"
+          },
+          "guardian": {
+            "position": [
+              32,
+              66,
+              0
+            ],
+            "path_from_previous": [
+              [
+                32,
+                66,
+                0
+              ]
+            ],
+            "cep_m": 4.0,
+            "status": "waiting"
+          },
+          "staff": {
+            "position": [
+              52,
+              62,
+              0
+            ],
+            "path_from_previous": [
+              [
+                52,
+                62,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "monitoring"
+          },
+          "pickup": {
+            "position": [
+              10,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                10,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 4.0,
+            "status": "not_present"
+          }
+        },
+        "data_kind": "illustrative_scenario"
+      },
+      {
+        "t": 6,
+        "title": "Group count preserved",
+        "caption": "Two children leave the structure and tap the exit reader. Two remain in the group area.",
+        "cluster": {
+          "body_count": 2,
+          "unresolved_tokens": [
+            "Visitor 3",
+            "Visitor 4"
+          ],
+          "resolved_count": 2
+        },
+        "active_barriers": [],
+        "active_hazards": [],
+        "active_routes": [],
+        "internet": "online",
+        "release": "not_requested",
+        "custody_session": "active",
+        "actors": {
+          "c1": {
+            "position": [
+              70,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                52,
+                40,
+                0
+              ],
+              [
+                70,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "tag_matched"
+          },
+          "c2": {
+            "position": [
+              70,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                52,
+                40,
+                0
+              ],
+              [
+                70,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "tag_matched"
+          },
+          "c3": {
+            "position": [
+              52,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                52,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 5.0,
+            "status": "in_group"
+          },
+          "c4": {
+            "position": [
+              52,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                52,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 5.0,
+            "status": "in_group"
+          },
+          "guardian": {
+            "position": [
+              32,
+              66,
+              0
+            ],
+            "path_from_previous": [
+              [
+                32,
+                66,
+                0
+              ]
+            ],
+            "cep_m": 4.0,
+            "status": "waiting"
+          },
+          "staff": {
+            "position": [
+              52,
+              62,
+              0
+            ],
+            "path_from_previous": [
+              [
+                52,
+                62,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "monitoring"
+          },
+          "pickup": {
+            "position": [
+              10,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                10,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 4.0,
+            "status": "not_present"
+          }
+        },
+        "data_kind": "illustrative_scenario"
+      },
+      {
+        "t": 9,
+        "title": "Perimeter advisory",
+        "caption": "A child approaches the inner perimeter. Staff receive an advisory and guide the child back.",
+        "cluster": {
+          "body_count": 0,
+          "unresolved_tokens": [],
+          "resolved_count": 4
+        },
+        "active_barriers": [],
+        "active_hazards": [],
+        "active_routes": [],
+        "internet": "online",
+        "release": "not_requested",
+        "custody_session": "active",
+        "perimeter_alert": {
+          "tier": "inner",
+          "status": "staff_advisory"
+        },
+        "actors": {
+          "c1": {
+            "position": [
+              70,
+              16,
+              0
+            ],
+            "path_from_previous": [
+              [
+                70,
+                40,
+                0
+              ],
+              [
+                70,
+                16,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "perimeter_advisory"
+          },
+          "c2": {
+            "position": [
+              70,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                70,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "tag_matched"
+          },
+          "c3": {
+            "position": [
+              70,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                52,
+                40,
+                0
+              ],
+              [
+                70,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "tag_matched"
+          },
+          "c4": {
+            "position": [
+              70,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                52,
+                40,
+                0
+              ],
+              [
+                70,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "tag_matched"
+          },
+          "guardian": {
+            "position": [
+              32,
+              66,
+              0
+            ],
+            "path_from_previous": [
+              [
+                32,
+                66,
+                0
+              ]
+            ],
+            "cep_m": 4.0,
+            "status": "waiting"
+          },
+          "staff": {
+            "position": [
+              70,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                52,
+                62,
+                0
+              ],
+              [
+                52,
+                40,
+                0
+              ],
+              [
+                70,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "responding"
+          },
+          "pickup": {
+            "position": [
+              10,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                10,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 4.0,
+            "status": "not_present"
+          }
+        },
+        "data_kind": "illustrative_scenario"
+      },
+      {
+        "t": 12,
+        "title": "Offline emergency muster",
+        "caption": "Internet service is unavailable. A local beacon sends guardians and staff to the muster point over the venue's local network.",
+        "cluster": {
+          "body_count": 0,
+          "unresolved_tokens": [],
+          "resolved_count": 4
+        },
+        "active_barriers": [],
+        "active_hazards": [],
+        "active_routes": [
+          "r_primary"
+        ],
+        "internet": "offline",
+        "release": "not_requested",
+        "custody_session": "active",
+        "perimeter_alert": null,
+        "actors": {
+          "c1": {
+            "position": [
+              70,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                70,
+                16,
+                0
+              ],
+              [
+                70,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "with_staff"
+          },
+          "c2": {
+            "position": [
+              70,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                70,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "with_staff"
+          },
+          "c3": {
+            "position": [
+              70,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                70,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "with_staff"
+          },
+          "c4": {
+            "position": [
+              70,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                70,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "with_staff"
+          },
+          "guardian": {
+            "position": [
+              52,
+              62,
+              0
+            ],
+            "path_from_previous": [
+              [
+                32,
+                66,
+                0
+              ],
+              [
+                52,
+                62,
+                0
+              ]
+            ],
+            "cep_m": 4.0,
+            "status": "moving"
+          },
+          "staff": {
+            "position": [
+              70,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                70,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "escorting"
+          },
+          "pickup": {
+            "position": [
+              10,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                10,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 4.0,
+            "status": "not_present"
+          }
+        },
+        "data_kind": "illustrative_scenario"
+      },
+      {
+        "t": 15,
+        "title": "Muster point changed",
+        "caption": "Staff close the route to Muster Point A and redirect everyone to Muster Point B.",
+        "cluster": {
+          "body_count": 0,
+          "unresolved_tokens": [],
+          "resolved_count": 4
+        },
+        "active_barriers": [
+          "b_muster"
+        ],
+        "active_hazards": [
+          "h_muster"
+        ],
+        "active_routes": [
+          "r_alternate",
+          "r_guardian"
+        ],
+        "internet": "offline",
+        "release": "not_requested",
+        "custody_session": "active",
+        "actors": {
+          "c1": {
+            "position": [
+              88,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                70,
+                40,
+                0
+              ],
+              [
+                88,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 3.2,
+            "status": "with_staff"
+          },
+          "c2": {
+            "position": [
+              88,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                70,
+                40,
+                0
+              ],
+              [
+                88,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 3.2,
+            "status": "with_staff"
+          },
+          "c3": {
+            "position": [
+              88,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                70,
+                40,
+                0
+              ],
+              [
+                88,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 3.2,
+            "status": "with_staff"
+          },
+          "c4": {
+            "position": [
+              88,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                70,
+                40,
+                0
+              ],
+              [
+                88,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 3.2,
+            "status": "with_staff"
+          },
+          "guardian": {
+            "position": [
+              88,
+              66,
+              0
+            ],
+            "path_from_previous": [
+              [
+                52,
+                62,
+                0
+              ],
+              [
+                88,
+                66,
+                0
+              ]
+            ],
+            "cep_m": 4.0,
+            "status": "moving"
+          },
+          "staff": {
+            "position": [
+              88,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                70,
+                40,
+                0
+              ],
+              [
+                88,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "escorting"
+          },
+          "pickup": {
+            "position": [
+              10,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                10,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 4.0,
+            "status": "not_present"
+          }
+        },
+        "data_kind": "illustrative_scenario"
+      },
+      {
+        "t": 18,
+        "title": "Unverified pickup held",
+        "caption": "An unverified pickup request does not match the visit credentials. Staff hold the release for review.",
+        "cluster": {
+          "body_count": 0,
+          "unresolved_tokens": [],
+          "resolved_count": 4
+        },
+        "active_barriers": [
+          "b_muster"
+        ],
+        "active_hazards": [
+          "h_muster"
+        ],
+        "active_routes": [],
+        "internet": "offline",
+        "release": "held_unverified",
+        "custody_session": "active",
+        "actors": {
+          "c1": {
+            "position": [
+              110,
+              66,
+              0
+            ],
+            "path_from_previous": [
+              [
+                88,
+                40,
+                0
+              ],
+              [
+                88,
+                66,
+                0
+              ],
+              [
+                110,
+                66,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "at_muster"
+          },
+          "c2": {
+            "position": [
+              110,
+              66,
+              0
+            ],
+            "path_from_previous": [
+              [
+                88,
+                40,
+                0
+              ],
+              [
+                88,
+                66,
+                0
+              ],
+              [
+                110,
+                66,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "at_muster"
+          },
+          "c3": {
+            "position": [
+              110,
+              66,
+              0
+            ],
+            "path_from_previous": [
+              [
+                88,
+                40,
+                0
+              ],
+              [
+                88,
+                66,
+                0
+              ],
+              [
+                110,
+                66,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "at_muster"
+          },
+          "c4": {
+            "position": [
+              110,
+              66,
+              0
+            ],
+            "path_from_previous": [
+              [
+                88,
+                40,
+                0
+              ],
+              [
+                88,
+                66,
+                0
+              ],
+              [
+                110,
+                66,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "at_muster"
+          },
+          "guardian": {
+            "position": [
+              88,
+              66,
+              0
+            ],
+            "path_from_previous": [
+              [
+                88,
+                66,
+                0
+              ]
+            ],
+            "cep_m": 3.5,
+            "status": "moving"
+          },
+          "staff": {
+            "position": [
+              110,
+              66,
+              0
+            ],
+            "path_from_previous": [
+              [
+                88,
+                40,
+                0
+              ],
+              [
+                88,
+                66,
+                0
+              ],
+              [
+                110,
+                66,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "at_muster"
+          },
+          "pickup": {
+            "position": [
+              110,
+              66,
+              0
+            ],
+            "path_from_previous": [
+              [
+                10,
+                40,
+                0
+              ],
+              [
+                32,
+                66,
+                0
+              ],
+              [
+                52,
+                62,
+                0
+              ],
+              [
+                88,
+                66,
+                0
+              ],
+              [
+                110,
+                66,
+                0
+              ]
+            ],
+            "cep_m": 4.0,
+            "status": "release_held"
+          }
+        },
+        "data_kind": "illustrative_scenario"
+      },
+      {
+        "t": 21,
+        "title": "Authorized guardian verified",
+        "caption": "Staff verify the guardian's visit credential and code, then scan the matching child's wristband.",
+        "cluster": {
+          "body_count": 0,
+          "unresolved_tokens": [],
+          "resolved_count": 4
+        },
+        "active_barriers": [
+          "b_muster"
+        ],
+        "active_hazards": [
+          "h_muster"
+        ],
+        "active_routes": [],
+        "internet": "offline",
+        "release": "verified",
+        "custody_session": "active",
+        "actors": {
+          "c1": {
+            "position": [
+              110,
+              66,
+              0
+            ],
+            "path_from_previous": [
+              [
+                110,
+                66,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "at_muster"
+          },
+          "c2": {
+            "position": [
+              110,
+              66,
+              0
+            ],
+            "path_from_previous": [
+              [
+                110,
+                66,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "at_muster"
+          },
+          "c3": {
+            "position": [
+              110,
+              66,
+              0
+            ],
+            "path_from_previous": [
+              [
+                110,
+                66,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "at_muster"
+          },
+          "c4": {
+            "position": [
+              110,
+              66,
+              0
+            ],
+            "path_from_previous": [
+              [
+                110,
+                66,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "at_muster"
+          },
+          "guardian": {
+            "position": [
+              110,
+              66,
+              0
+            ],
+            "path_from_previous": [
+              [
+                88,
+                66,
+                0
+              ],
+              [
+                110,
+                66,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "verified"
+          },
+          "staff": {
+            "position": [
+              110,
+              66,
+              0
+            ],
+            "path_from_previous": [
+              [
+                110,
+                66,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "verifying"
+          },
+          "pickup": {
+            "position": [
+              88,
+              66,
+              0
+            ],
+            "path_from_previous": [
+              [
+                110,
+                66,
+                0
+              ],
+              [
+                88,
+                66,
+                0
+              ]
+            ],
+            "cep_m": 4.0,
+            "status": "referred_to_staff"
+          }
+        },
+        "data_kind": "illustrative_scenario"
+      },
+      {
+        "t": 24,
+        "title": "Visit session ended",
+        "caption": "After staff complete the handover and check the play area, the visit session ends and temporary custody access expires.",
+        "cluster": {
+          "body_count": 0,
+          "unresolved_tokens": [],
+          "resolved_count": 4
+        },
+        "active_barriers": [
+          "b_muster"
+        ],
+        "active_hazards": [
+          "h_muster"
+        ],
+        "active_routes": [],
+        "internet": "offline",
+        "release": "completed_by_staff",
+        "custody_session": "ended",
+        "actors": {
+          "c1": {
+            "position": [
+              110,
+              66,
+              0
+            ],
+            "path_from_previous": [
+              [
+                110,
+                66,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "reunited"
+          },
+          "c2": {
+            "position": [
+              110,
+              66,
+              0
+            ],
+            "path_from_previous": [
+              [
+                110,
+                66,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "reunited"
+          },
+          "c3": {
+            "position": [
+              110,
+              66,
+              0
+            ],
+            "path_from_previous": [
+              [
+                110,
+                66,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "reunited"
+          },
+          "c4": {
+            "position": [
+              110,
+              66,
+              0
+            ],
+            "path_from_previous": [
+              [
+                110,
+                66,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "reunited"
+          },
+          "guardian": {
+            "position": [
+              110,
+              66,
+              0
+            ],
+            "path_from_previous": [
+              [
+                110,
+                66,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "reunited"
+          },
+          "staff": {
+            "position": [
+              110,
+              66,
+              0
+            ],
+            "path_from_previous": [
+              [
+                110,
+                66,
+                0
+              ]
+            ],
+            "cep_m": 3.0,
+            "status": "completed"
+          },
+          "pickup": {
+            "position": [
+              88,
+              66,
+              0
+            ],
+            "path_from_previous": [
+              [
+                88,
+                66,
+                0
+              ]
+            ],
+            "cep_m": 4.0,
+            "status": "referred_to_staff"
+          }
+        },
+        "data_kind": "illustrative_scenario"
+      }
+    ],
+    "controls": [
+      {
+        "id": "timeline",
+        "type": "timeline",
+        "label": "Explore the visit"
+      },
+      {
+        "id": "perimeters",
+        "type": "toggle",
+        "label": "Show perimeter tiers",
+        "default": true
+      },
+      {
+        "id": "cluster",
+        "type": "toggle",
+        "label": "Show group count",
+        "default": true
+      }
+    ],
+    "zones": [
+      {
+        "id": "z_inner",
+        "label": "Tier 1 — Play area",
+        "polygon": [
+          [
+            26,
+            22
+          ],
+          [
+            76,
+            22
+          ],
+          [
+            76,
+            56
+          ],
+          [
+            26,
+            56
+          ]
+        ]
+      },
+      {
+        "id": "z_advisory",
+        "label": "Tier 2 — Inner perimeter advisory",
+        "polygon": [
+          [
+            20,
+            12
+          ],
+          [
+            82,
+            12
+          ],
+          [
+            82,
+            60
+          ],
+          [
+            20,
+            60
+          ]
+        ]
+      },
+      {
+        "id": "z_outer",
+        "label": "Tier 3 — Outer venue perimeter",
+        "polygon": [
+          [
+            4,
+            3
+          ],
+          [
+            88,
+            3
+          ],
+          [
+            88,
+            76
+          ],
+          [
+            4,
+            76
+          ]
+        ]
+      }
+    ],
+    "sensors": [
+      {
+        "id": "s1",
+        "label": "Boundary sensor",
+        "position": [
+          70,
+          12,
+          0
+        ],
+        "mode": "venue infrastructure"
+      },
+      {
+        "id": "s2",
+        "label": "Anonymous presence sensor",
+        "position": [
+          52,
+          40,
+          0
+        ],
+        "mode": "venue infrastructure"
+      },
+      {
+        "id": "s3",
+        "label": "Visit wristband reader",
+        "position": [
+          70,
+          40,
+          0
+        ],
+        "mode": "venue infrastructure"
+      },
+      {
+        "id": "s4",
+        "label": "Local emergency beacon",
+        "position": [
+          32,
+          56,
+          0
+        ],
+        "mode": "local venue communication"
+      }
+    ],
+    "release_checks": [
+      "Guardian visit credential and verification code",
+      "Matching child wristband scanned at handover",
+      "Staff review; two-staff approval if the guardian's phone is unavailable"
+    ]
+  }
+}

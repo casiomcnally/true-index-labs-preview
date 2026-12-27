@@ -1,0 +1,3619 @@
+{
+  "schema_version": "1.0",
+  "id": "venue-cep-evac",
+  "title": "Pierce — Venue positioning and dynamic evacuation",
+  "data_kind": "mixed",
+  "owner": "Joshua Carter Management LLC d/b/a True Index Labs",
+  "copyright": "© 2026 Joshua Carter Management LLC d/b/a True Index Labs. All rights reserved.",
+  "patent_pending": [
+    {
+      "application_number": "64/235,410",
+      "badge": "Patent pending"
+    }
+  ],
+  "product_rules": {
+    "commercial_phone_microphones": "Commercial Pierce phones use zero microphones.",
+    "paid_third_party_apis": "Pierce uses zero paid third-party APIs.",
+    "offline": "Pierce is 100% offline-capable.",
+    "consent": "No covert tracking. Location sharing is visible, consent-based, and limited to authorized participants and sessions.",
+    "facial_recognition": "Pierce never runs facial recognition itself.",
+    "emergency_calling": "Pierce never auto-dials 911.",
+    "cuas": "The counter-drone system is strictly passive and receive-only, with zero RF transmission."
+  },
+  "disclaimers": [
+    "Not a replacement for 911, SOLAS-mandated maritime safety equipment, or certified emergency dispatch. No third-party affiliation or endorsement is implied.",
+    "Pierce is designed to assist responders and operators. Results vary with venue conditions, connectivity, equipment, and user participation.",
+    "Illustrative operational simulation playback is separate from anonymized field-test data and simulation benchmarks. Keep the supplied display labels visible."
+  ],
+  "summary": "Pierce combines multiple location sources according to their reliability and shows live location uncertainty, designed to assist responders and operators as conditions change.",
+  "benchmarks": {
+    "flagship": {
+      "data_kind": "verified_simulation_data",
+      "display_label": "Anonymized simulation benchmark data",
+      "metadata": {
+        "source_report": "flagship_venue_sim/results_summary.json",
+        "date": "2026-12-25",
+        "venue": "Museum",
+        "limitations": [
+          "Modeled results, not a live evacuation.",
+          "Clearance time includes responder arrival and search.",
+          "Mean per-run time saved is the average of individual percentage changes, which differs from the percentage change between mean times.",
+          "This earlier benchmark is separate from the later multi-venue benchmark; do not combine their results."
+        ]
+      },
+      "scenarios": {
+        "overall": {
+          "label": "All simulated incidents",
+          "metrics": {
+            "n_runs": {
+              "label": "Simulated runs",
+              "value": 10000,
+              "unit": "runs",
+              "source_report": "results_summary.json",
+              "source_line": 27,
+              "source_json_pointer": "/overall/n_runs"
+            },
+            "median_occupancy": {
+              "label": "Median occupancy",
+              "value": 1908.0,
+              "unit": "people",
+              "source_report": "results_summary.json",
+              "source_line": 28,
+              "source_json_pointer": "/overall/median_occupancy"
+            },
+            "baseline_clear_mean_min": {
+              "label": "Baseline mean clearance time",
+              "value": 33.9,
+              "unit": "minutes",
+              "source_report": "results_summary.json",
+              "source_line": 31,
+              "source_json_pointer": "/overall/baseline_clear_mean_min"
+            },
+            "baseline_clear_p90_min": {
+              "label": "Baseline 90th-percentile clearance time",
+              "value": 45.55,
+              "unit": "minutes",
+              "source_report": "results_summary.json",
+              "source_line": 32,
+              "source_json_pointer": "/overall/baseline_clear_p90_min"
+            },
+            "pierce_clear_mean_min": {
+              "label": "Pierce mean clearance time",
+              "value": 30.92,
+              "unit": "minutes",
+              "source_report": "results_summary.json",
+              "source_line": 33,
+              "source_json_pointer": "/overall/pierce_clear_mean_min"
+            },
+            "pierce_clear_p90_min": {
+              "label": "Pierce 90th-percentile clearance time",
+              "value": 39.52,
+              "unit": "minutes",
+              "source_report": "results_summary.json",
+              "source_line": 34,
+              "source_json_pointer": "/overall/pierce_clear_p90_min"
+            },
+            "mean_time_saved_min": {
+              "label": "Mean time saved",
+              "value": 2.99,
+              "unit": "minutes",
+              "source_report": "results_summary.json",
+              "source_line": 35,
+              "source_json_pointer": "/overall/mean_time_saved_min"
+            },
+            "mean_time_saved_pct": {
+              "label": "Mean per-run time saved",
+              "value": 7.5,
+              "unit": "percent",
+              "source_report": "results_summary.json",
+              "source_line": 36,
+              "source_json_pointer": "/overall/mean_time_saved_pct"
+            }
+          }
+        },
+        "fire": {
+          "label": "Fire incidents",
+          "metrics": {
+            "n_runs": {
+              "label": "Simulated runs",
+              "value": 5000,
+              "unit": "runs",
+              "source_report": "results_summary.json",
+              "source_line": 48,
+              "source_json_pointer": "/fire/n_runs"
+            },
+            "median_occupancy": {
+              "label": "Median occupancy",
+              "value": 1923.5,
+              "unit": "people",
+              "source_report": "results_summary.json",
+              "source_line": 49,
+              "source_json_pointer": "/fire/median_occupancy"
+            },
+            "baseline_clear_mean_min": {
+              "label": "Baseline mean clearance time",
+              "value": 29.21,
+              "unit": "minutes",
+              "source_report": "results_summary.json",
+              "source_line": 52,
+              "source_json_pointer": "/fire/baseline_clear_mean_min"
+            },
+            "baseline_clear_p90_min": {
+              "label": "Baseline 90th-percentile clearance time",
+              "value": 36.46,
+              "unit": "minutes",
+              "source_report": "results_summary.json",
+              "source_line": 53,
+              "source_json_pointer": "/fire/baseline_clear_p90_min"
+            },
+            "pierce_clear_mean_min": {
+              "label": "Pierce mean clearance time",
+              "value": 27.96,
+              "unit": "minutes",
+              "source_report": "results_summary.json",
+              "source_line": 54,
+              "source_json_pointer": "/fire/pierce_clear_mean_min"
+            },
+            "pierce_clear_p90_min": {
+              "label": "Pierce 90th-percentile clearance time",
+              "value": 34.29,
+              "unit": "minutes",
+              "source_report": "results_summary.json",
+              "source_line": 55,
+              "source_json_pointer": "/fire/pierce_clear_p90_min"
+            },
+            "mean_time_saved_min": {
+              "label": "Mean time saved",
+              "value": 1.25,
+              "unit": "minutes",
+              "source_report": "results_summary.json",
+              "source_line": 56,
+              "source_json_pointer": "/fire/mean_time_saved_min"
+            },
+            "mean_time_saved_pct": {
+              "label": "Mean per-run time saved",
+              "value": 3.5,
+              "unit": "percent",
+              "source_report": "results_summary.json",
+              "source_line": 57,
+              "source_json_pointer": "/fire/mean_time_saved_pct"
+            }
+          }
+        },
+        "security_incident": {
+          "label": "Security incidents",
+          "metrics": {
+            "n_runs": {
+              "label": "Simulated runs",
+              "value": 5000,
+              "unit": "runs",
+              "source_report": "results_summary.json",
+              "source_line": 69,
+              "source_json_pointer": "/active_shooter/n_runs"
+            },
+            "median_occupancy": {
+              "label": "Median occupancy",
+              "value": 1896.5,
+              "unit": "people",
+              "source_report": "results_summary.json",
+              "source_line": 70,
+              "source_json_pointer": "/active_shooter/median_occupancy"
+            },
+            "baseline_clear_mean_min": {
+              "label": "Baseline mean clearance time",
+              "value": 38.6,
+              "unit": "minutes",
+              "source_report": "results_summary.json",
+              "source_line": 73,
+              "source_json_pointer": "/active_shooter/baseline_clear_mean_min"
+            },
+            "baseline_clear_p90_min": {
+              "label": "Baseline 90th-percentile clearance time",
+              "value": 50.16,
+              "unit": "minutes",
+              "source_report": "results_summary.json",
+              "source_line": 74,
+              "source_json_pointer": "/active_shooter/baseline_clear_p90_min"
+            },
+            "pierce_clear_mean_min": {
+              "label": "Pierce mean clearance time",
+              "value": 33.88,
+              "unit": "minutes",
+              "source_report": "results_summary.json",
+              "source_line": 75,
+              "source_json_pointer": "/active_shooter/pierce_clear_mean_min"
+            },
+            "pierce_clear_p90_min": {
+              "label": "Pierce 90th-percentile clearance time",
+              "value": 42.54,
+              "unit": "minutes",
+              "source_report": "results_summary.json",
+              "source_line": 76,
+              "source_json_pointer": "/active_shooter/pierce_clear_p90_min"
+            },
+            "mean_time_saved_min": {
+              "label": "Mean time saved",
+              "value": 4.72,
+              "unit": "minutes",
+              "source_report": "results_summary.json",
+              "source_line": 77,
+              "source_json_pointer": "/active_shooter/mean_time_saved_min"
+            },
+            "mean_time_saved_pct": {
+              "label": "Mean per-run time saved",
+              "value": 11.5,
+              "unit": "percent",
+              "source_report": "results_summary.json",
+              "source_line": 78,
+              "source_json_pointer": "/active_shooter/mean_time_saved_pct"
+            }
+          }
+        }
+      }
+    },
+    "multi_venue": {
+      "data_kind": "verified_simulation_data",
+      "display_label": "Anonymized simulation benchmark data",
+      "metadata": {
+        "source_report": "multi_venue_60m_v5/benchmark_60m_v5_report.md",
+        "date": "2026-12-27",
+        "definitions_source_report": "multi_venue_50m_v4/benchmark_50m_v4_report.md",
+        "definitions": {
+          "cep": "Modeled median radial location error per scenario.",
+          "strict_perfect": "A run meets its time target, accounts for every person in a representative cohort of 100 occupants, and has no false clear or critical unresolved stress event.",
+          "false_clear": "Percentage of runs with at least one person incorrectly cleared.",
+          "false_missing": "Mean percentage of occupants incorrectly treated as missing.",
+          "rescue_priority": "Modeled percentage of critical rescue cases correctly prioritized."
+        },
+        "limitations": [
+          "Monte Carlo simulation results, not field validation.",
+          "The hospital case includes additional stress conditions.",
+          "Default display configuration: v5."
+        ]
+      },
+      "total_scenarios": {
+        "label": "Total simulated scenarios",
+        "value": 60000000,
+        "unit": "scenarios",
+        "source_report": "benchmark_60m_v5_report.md",
+        "source_line": 4
+      },
+      "default_configuration": "v5",
+      "venues": {
+        "museum": {
+          "label": "Museum",
+          "configurations": {
+            "v2": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 18.27,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 24
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 20.14,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 24
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 11.87,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 24
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 22.99,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 24
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 34.1,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 24
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 5.51,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 24
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 9.66,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 24
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 0.511,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 24
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 84.15,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 24
+              }
+            },
+            "v3": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 44.75,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 25
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 76.14,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 25
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 4.55,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 25
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 19.27,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 25
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 28.05,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 25
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 3.16,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 25
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 5.12,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 25
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 0.348,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 25
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 95.07,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 25
+              }
+            },
+            "v4": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 52.84,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 26
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 87.02,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 26
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 2.78,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 26
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 18.57,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 26
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 26.85,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 26
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 3.39,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 26
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 5.16,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 26
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 0.311,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 26
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 96.42,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 26
+              },
+              "wrong_floor_pct": {
+                "label": "Wrong-floor rate",
+                "value": 1.74,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 26
+              }
+            },
+            "v5": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 54.06,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 27
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 88.19,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 27
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 2.62,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 27
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 18.48,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 27
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 26.75,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 27
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 3.32,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 27
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 4.96,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 27
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 0.306,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 27
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 96.68,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 27
+              },
+              "wrong_floor_pct": {
+                "label": "Wrong-floor rate",
+                "value": 0.76,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 27
+              }
+            }
+          }
+        },
+        "large_retail_venue": {
+          "label": "Large retail venue",
+          "configurations": {
+            "v2": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 16.11,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 28
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 18.19,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 28
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 13.19,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 28
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 34.94,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 28
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 50.5,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 28
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 6.78,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 28
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 11.16,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 28
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 0.553,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 28
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 83.01,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 28
+              }
+            },
+            "v3": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 45.07,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 29
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 77.41,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 29
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 4.81,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 29
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 28.59,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 29
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 39.95,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 29
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 3.85,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 29
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 5.96,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 29
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 0.36,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 29
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 94.81,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 29
+              }
+            },
+            "v4": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 53.18,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 30
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 88.86,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 30
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 2.99,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 30
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 27.44,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 30
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 38.0,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 30
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 4.04,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 30
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 5.98,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 30
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 0.323,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 30
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 96.22,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 30
+              },
+              "wrong_floor_pct": {
+                "label": "Wrong-floor rate",
+                "value": 1.84,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 30
+              }
+            },
+            "v5": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 54.41,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 31
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 90.13,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 31
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 2.83,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 31
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 27.29,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 31
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 37.75,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 31
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 3.97,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 31
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 5.8,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 31
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 0.318,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 31
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 96.49,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 31
+              },
+              "wrong_floor_pct": {
+                "label": "Wrong-floor rate",
+                "value": 0.8,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 31
+              }
+            }
+          }
+        },
+        "stadium": {
+          "label": "Stadium",
+          "configurations": {
+            "v2": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 16.18,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 32
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 17.22,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 32
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 13.69,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 32
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 46.6,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 32
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 69.1,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 32
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 8.12,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 32
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 12.66,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 32
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 0.593,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 32
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 82.04,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 32
+              }
+            },
+            "v3": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 44.89,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 33
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 77.92,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 33
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 4.97,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 33
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 38.01,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 33
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 56.45,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 33
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 4.55,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 33
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 6.84,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 33
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 0.371,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 33
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 94.59,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 33
+              }
+            },
+            "v4": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 52.54,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 34
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 88.62,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 34
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 3.14,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 34
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 36.51,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 34
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 54.1,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 34
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 4.71,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 34
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 6.88,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 34
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 0.334,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 34
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 96.04,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 34
+              },
+              "wrong_floor_pct": {
+                "label": "Wrong-floor rate",
+                "value": 2.07,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 34
+              }
+            },
+            "v5": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 53.7,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 35
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 89.88,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 35
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 2.97,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 35
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 36.35,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 35
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 53.85,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 35
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 4.63,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 35
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 6.7,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 35
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 0.329,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 35
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 96.32,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 35
+              },
+              "wrong_floor_pct": {
+                "label": "Wrong-floor rate",
+                "value": 0.89,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 35
+              }
+            }
+          }
+        },
+        "commercial_cruise_vessel": {
+          "label": "Commercial cruise vessel",
+          "configurations": {
+            "v2": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 35.28,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 36
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 57.03,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 36
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 10.97,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 36
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 14.89,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 36
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 39.25,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 36
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 5.79,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 36
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 10.08,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 36
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 0.431,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 36
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 84.8,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 36
+              }
+            },
+            "v3": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 50.45,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 37
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 89.9,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 37
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 4.36,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 37
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 11.99,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 37
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 30.85,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 37
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 3.27,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 37
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 5.14,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 37
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 0.274,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 37
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 96.1,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 37
+              }
+            },
+            "v4": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 56.03,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 38
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 95.89,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 38
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 2.71,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 38
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 11.74,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 38
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 30.4,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 38
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 3.75,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 38
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 5.96,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 38
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 0.24,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 38
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 97.26,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 38
+              },
+              "wrong_floor_pct": {
+                "label": "Wrong-floor rate",
+                "value": 3.44,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 38
+              }
+            },
+            "v5": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 57.21,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 39
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 96.94,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 39
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 2.56,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 39
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 11.67,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 39
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 30.25,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 39
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 3.65,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 39
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 5.66,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 39
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 0.235,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 39
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 97.52,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 39
+              },
+              "wrong_floor_pct": {
+                "label": "Wrong-floor rate",
+                "value": 1.51,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 39
+              }
+            }
+          }
+        },
+        "family_entertainment_center": {
+          "label": "Family entertainment center",
+          "configurations": {
+            "v2": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 17.33,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 40
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 24.08,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 40
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 17.32,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 40
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 13.87,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 40
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 20.5,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 40
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 5.19,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 40
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 9.6,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 40
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 0.611,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 40
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 80.53,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 40
+              }
+            },
+            "v3": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 43.16,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 41
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 81.02,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 41
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 6.08,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 41
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 10.36,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 41
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 14.55,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 41
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 2.68,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 41
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 4.62,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 41
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 0.375,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 41
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 93.93,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 41
+              }
+            },
+            "v4": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 52.26,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 42
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 92.33,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 42
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 3.65,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 42
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 9.84,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 42
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 13.65,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 42
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 2.86,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 42
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 4.58,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 42
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 0.331,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 42
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 95.67,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 42
+              },
+              "wrong_floor_pct": {
+                "label": "Wrong-floor rate",
+                "value": 1.73,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 42
+              }
+            },
+            "v5": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 53.33,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 43
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 93.6,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 43
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 3.5,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 43
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 9.78,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 43
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 13.55,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 43
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 2.79,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 43
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 4.38,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 43
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 0.327,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 43
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 95.93,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 43
+              },
+              "wrong_floor_pct": {
+                "label": "Wrong-floor rate",
+                "value": 0.77,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 43
+              }
+            }
+          }
+        },
+        "hospital_unseen_venue_with_additional_stress": {
+          "label": "Hospital — unseen venue with additional stress",
+          "configurations": {
+            "v2": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 1.09,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 44
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 0.0,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 44
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 35.23,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 44
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 28.33,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 44
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 46.05,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 44
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 11.32,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 44
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 17.66,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 44
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 1.066,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 44
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 55.3,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 44
+              }
+            },
+            "v3": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 12.29,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 45
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 12.76,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 45
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 20.63,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 45
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 18.82,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 45
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 30.95,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 45
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 6.72,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 45
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 10.8,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 45
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 0.703,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 45
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 75.87,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 45
+              }
+            },
+            "v4": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 17.89,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 46
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 23.41,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 46
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 16.9,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 46
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 16.73,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 46
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 27.85,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 46
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 6.83,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 46
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 11.24,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 46
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 0.62,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 46
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 79.92,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 46
+              },
+              "wrong_floor_pct": {
+                "label": "Wrong-floor rate",
+                "value": 8.81,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 46
+              }
+            },
+            "v5": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 26.75,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 48
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 41.18,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 48
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 9.73,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 48
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 13.3,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 48
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 22.05,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 48
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 5.64,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 48
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 8.82,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 48
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 0.518,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 48
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 87.11,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 48
+              },
+              "wrong_floor_pct": {
+                "label": "Wrong-floor rate",
+                "value": 2.79,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 48
+              }
+            }
+          }
+        },
+        "five_venue_aggregate": {
+          "label": "Five-venue aggregate",
+          "configurations": {
+            "v2": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 20.63,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 49
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 27.33,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 49
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 13.41,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 49
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 26.66,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 49
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 55.0,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 49
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 6.28,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 49
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 11.02,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 49
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 0.54,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 49
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 82.91,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 49
+              }
+            },
+            "v3": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 45.66,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 50
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 80.48,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 50
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 4.95,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 50
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 21.64,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 50
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 44.25,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 50
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 3.5,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 50
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 5.84,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 50
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 0.346,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 50
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 94.9,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 50
+              }
+            },
+            "v4": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 53.37,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 51
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 90.55,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 51
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 3.06,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 51
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 20.82,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 51
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 42.35,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 51
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 3.75,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 51
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 6.0,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 51
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 0.308,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 51
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 96.32,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 51
+              },
+              "wrong_floor_pct": {
+                "label": "Wrong-floor rate",
+                "value": 2.16,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 51
+              }
+            },
+            "v5": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 54.54,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 52
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 91.75,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 52
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 2.9,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 52
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 20.71,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 52
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 42.1,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 52
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 3.67,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 52
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 5.82,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 52
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 0.303,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 52
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 96.59,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 52
+              },
+              "wrong_floor_pct": {
+                "label": "Wrong-floor rate",
+                "value": 0.95,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 52
+              }
+            }
+          }
+        },
+        "six_venue_aggregate": {
+          "label": "Six-venue aggregate",
+          "configurations": {
+            "v2": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 17.38,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 53
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 22.78,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 53
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 17.05,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 53
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 26.94,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 53
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 53.51,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 53
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 7.12,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 53
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 12.13,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 53
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 0.628,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 53
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 78.31,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 53
+              }
+            },
+            "v3": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 40.1,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 54
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 69.19,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 54
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 7.56,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 54
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 21.17,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 54
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 42.03,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 54
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 4.04,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 54
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 6.67,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 54
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 0.405,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 54
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 91.73,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 54
+              }
+            },
+            "v4": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 47.45,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 55
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 79.36,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 55
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 5.36,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 55
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 20.14,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 55
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 39.93,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 55
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 4.26,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 55
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 6.87,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 55
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 0.36,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 55
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 93.59,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 55
+              },
+              "wrong_floor_pct": {
+                "label": "Wrong-floor rate",
+                "value": 3.27,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 55
+              }
+            },
+            "v5": {
+              "strict_perfect_pct": {
+                "label": "Strict perfect runs",
+                "value": 49.91,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 56
+              },
+              "standard_pass_pct": {
+                "label": "Runs meeting time target with at least 99% accounted for",
+                "value": 83.32,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 56
+              },
+              "false_clear_pct": {
+                "label": "False-clear runs",
+                "value": 4.03,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 56
+              },
+              "latency_mean_min": {
+                "label": "Mean accountability time",
+                "value": 19.48,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 56
+              },
+              "latency_p95_min": {
+                "label": "95th-percentile accountability time",
+                "value": 38.76,
+                "unit": "minutes",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 56
+              },
+              "cep_mean_m": {
+                "label": "Mean CEP",
+                "value": 4.0,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 56
+              },
+              "cep_p95_m": {
+                "label": "95th-percentile CEP",
+                "value": 6.32,
+                "unit": "meters",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 56
+              },
+              "false_missing_pct": {
+                "label": "False-missing occupants",
+                "value": 0.339,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 56
+              },
+              "rescue_priority_pct": {
+                "label": "Rescue priority accuracy",
+                "value": 95.01,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 56
+              },
+              "wrong_floor_pct": {
+                "label": "Wrong-floor rate",
+                "value": 1.25,
+                "unit": "percent",
+                "source_report": "benchmark_60m_v5_report.md",
+                "source_line": 56
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "scenario": {
+    "id": "venue_dynamic_evac",
+    "title": "Museum — dynamic evacuation routing",
+    "data_kind": "illustrative_scenario",
+    "display_label": "Illustrative operational simulation",
+    "description": "Illustrative operational simulation. Geometry, movements, counts, and uncertainty values in this playback are synthetic examples, not measured results.",
+    "coordinate_system": {
+      "units": "meters",
+      "x": "left to right",
+      "y": "top to bottom on a 2D canvas",
+      "z": "up",
+      "bounds": {
+        "min": [
+          0,
+          0,
+          0
+        ],
+        "max": [
+          120,
+          80,
+          12
+        ]
+      },
+      "angle_convention": "degrees; 0 points along +x and positive angles turn toward +y"
+    },
+    "playback": {
+      "target_fps": 60,
+      "duration_s": 22,
+      "loop": true,
+      "time_basis": "Compressed demonstration time; not a measured response time.",
+      "interpolation": "Use requestAnimationFrame. Move each actor along path_from_previous by cumulative distance between the preceding and current keyframe. Interpolate numeric CEP values linearly. Apply discrete states from the latest keyframe at or before the current time.",
+      "accessibility": "Pause when offscreen or when the tab is hidden. Respect reduced-motion preferences by showing static keyframes. Provide keyboard-accessible play, pause, and timeline controls."
+    },
+    "nodes": [
+      {
+        "id": "west_gallery",
+        "label": "West Gallery",
+        "position": [
+          12,
+          20,
+          0
+        ],
+        "type": "origin"
+      },
+      {
+        "id": "south_gallery",
+        "label": "South Gallery",
+        "position": [
+          12,
+          60,
+          0
+        ],
+        "type": "origin"
+      },
+      {
+        "id": "west_hall",
+        "label": "West Hall",
+        "position": [
+          30,
+          40,
+          0
+        ],
+        "type": "junction"
+      },
+      {
+        "id": "center",
+        "label": "Central Atrium",
+        "position": [
+          58,
+          40,
+          0
+        ],
+        "type": "junction"
+      },
+      {
+        "id": "east_hall",
+        "label": "East Hall",
+        "position": [
+          88,
+          40,
+          0
+        ],
+        "type": "junction"
+      },
+      {
+        "id": "exit_east",
+        "label": "Exit A — East",
+        "position": [
+          116,
+          40,
+          0
+        ],
+        "type": "exit"
+      },
+      {
+        "id": "north_west",
+        "label": "North Corridor West",
+        "position": [
+          30,
+          10,
+          0
+        ],
+        "type": "junction"
+      },
+      {
+        "id": "north_center",
+        "label": "North Corridor Center",
+        "position": [
+          58,
+          10,
+          0
+        ],
+        "type": "junction"
+      },
+      {
+        "id": "north_east",
+        "label": "North Corridor East",
+        "position": [
+          98,
+          10,
+          0
+        ],
+        "type": "junction"
+      },
+      {
+        "id": "exit_north",
+        "label": "Exit B — North",
+        "position": [
+          116,
+          10,
+          0
+        ],
+        "type": "exit"
+      },
+      {
+        "id": "south_west",
+        "label": "South Corridor West",
+        "position": [
+          30,
+          70,
+          0
+        ],
+        "type": "junction"
+      },
+      {
+        "id": "south_center",
+        "label": "South Corridor Center",
+        "position": [
+          58,
+          70,
+          0
+        ],
+        "type": "junction"
+      },
+      {
+        "id": "south_east",
+        "label": "South Corridor East",
+        "position": [
+          98,
+          70,
+          0
+        ],
+        "type": "junction"
+      },
+      {
+        "id": "exit_south",
+        "label": "Exit C — South",
+        "position": [
+          116,
+          70,
+          0
+        ],
+        "type": "exit"
+      },
+      {
+        "id": "refuge",
+        "label": "Staff-supervised refuge area",
+        "position": [
+          12,
+          40,
+          0
+        ],
+        "type": "refuge"
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "from": "west_gallery",
+        "to": "west_hall"
+      },
+      {
+        "id": "e2",
+        "from": "south_gallery",
+        "to": "west_hall"
+      },
+      {
+        "id": "e3",
+        "from": "west_hall",
+        "to": "center"
+      },
+      {
+        "id": "e4",
+        "from": "center",
+        "to": "east_hall"
+      },
+      {
+        "id": "e5",
+        "from": "east_hall",
+        "to": "exit_east"
+      },
+      {
+        "id": "e6",
+        "from": "west_hall",
+        "to": "north_west"
+      },
+      {
+        "id": "e7",
+        "from": "north_west",
+        "to": "north_center"
+      },
+      {
+        "id": "e8",
+        "from": "north_center",
+        "to": "north_east"
+      },
+      {
+        "id": "e9",
+        "from": "north_east",
+        "to": "exit_north"
+      },
+      {
+        "id": "e10",
+        "from": "center",
+        "to": "north_center"
+      },
+      {
+        "id": "e11",
+        "from": "west_hall",
+        "to": "south_west"
+      },
+      {
+        "id": "e12",
+        "from": "south_west",
+        "to": "south_center"
+      },
+      {
+        "id": "e13",
+        "from": "south_center",
+        "to": "south_east"
+      },
+      {
+        "id": "e14",
+        "from": "south_east",
+        "to": "exit_south"
+      },
+      {
+        "id": "e15",
+        "from": "center",
+        "to": "south_center"
+      },
+      {
+        "id": "e16",
+        "from": "west_hall",
+        "to": "refuge"
+      }
+    ],
+    "routes": [
+      {
+        "id": "r_direct",
+        "label": "Primary route to Exit A",
+        "node_ids": [
+          "west_gallery",
+          "west_hall",
+          "center",
+          "east_hall",
+          "exit_east"
+        ],
+        "points": [
+          [
+            12,
+            20,
+            0
+          ],
+          [
+            30,
+            40,
+            0
+          ],
+          [
+            58,
+            40,
+            0
+          ],
+          [
+            88,
+            40,
+            0
+          ],
+          [
+            116,
+            40,
+            0
+          ]
+        ]
+      },
+      {
+        "id": "r_north",
+        "label": "Alternate route to Exit B",
+        "node_ids": [
+          "center",
+          "north_center",
+          "north_east",
+          "exit_north"
+        ],
+        "points": [
+          [
+            58,
+            40,
+            0
+          ],
+          [
+            58,
+            10,
+            0
+          ],
+          [
+            98,
+            10,
+            0
+          ],
+          [
+            116,
+            10,
+            0
+          ]
+        ]
+      },
+      {
+        "id": "r_south",
+        "label": "Alternate route to Exit C",
+        "node_ids": [
+          "center",
+          "south_center",
+          "south_east",
+          "exit_south"
+        ],
+        "points": [
+          [
+            58,
+            40,
+            0
+          ],
+          [
+            58,
+            70,
+            0
+          ],
+          [
+            98,
+            70,
+            0
+          ],
+          [
+            116,
+            70,
+            0
+          ]
+        ]
+      },
+      {
+        "id": "r_south_west",
+        "label": "West group route to Exit C",
+        "node_ids": [
+          "south_gallery",
+          "west_hall",
+          "south_west",
+          "south_center",
+          "south_east",
+          "exit_south"
+        ],
+        "points": [
+          [
+            12,
+            60,
+            0
+          ],
+          [
+            30,
+            40,
+            0
+          ],
+          [
+            30,
+            70,
+            0
+          ],
+          [
+            58,
+            70,
+            0
+          ],
+          [
+            98,
+            70,
+            0
+          ],
+          [
+            116,
+            70,
+            0
+          ]
+        ]
+      }
+    ],
+    "barriers": [
+      {
+        "id": "b_east",
+        "label": "East corridor fire door",
+        "line": [
+          [
+            72,
+            32
+          ],
+          [
+            72,
+            48
+          ]
+        ],
+        "z": 0,
+        "blocks_edges": [
+          [
+            "center",
+            "east_hall"
+          ]
+        ]
+      },
+      {
+        "id": "b_north",
+        "label": "North corridor closure",
+        "line": [
+          [
+            78,
+            4
+          ],
+          [
+            78,
+            17
+          ]
+        ],
+        "z": 0,
+        "blocks_edges": [
+          [
+            "north_center",
+            "north_east"
+          ]
+        ]
+      }
+    ],
+    "hazards": [
+      {
+        "id": "h_smoke",
+        "label": "Smoke zone",
+        "type": "smoke",
+        "polygon": [
+          [
+            70,
+            28
+          ],
+          [
+            96,
+            28
+          ],
+          [
+            96,
+            52
+          ],
+          [
+            70,
+            52
+          ]
+        ],
+        "z": 0
+      },
+      {
+        "id": "h_north",
+        "label": "Secondary smoke zone",
+        "type": "smoke",
+        "polygon": [
+          [
+            76,
+            3
+          ],
+          [
+            90,
+            3
+          ],
+          [
+            90,
+            18
+          ],
+          [
+            76,
+            18
+          ]
+        ],
+        "z": 0
+      }
+    ],
+    "actors": [
+      {
+        "id": "group_a",
+        "label": "Visitor group A",
+        "color": "#36D5E8"
+      },
+      {
+        "id": "group_b",
+        "label": "Visitor group B",
+        "color": "#A8B4FF"
+      },
+      {
+        "id": "responder",
+        "label": "Responder",
+        "color": "#F4F1EA"
+      }
+    ],
+    "keyframes": [
+      {
+        "t": 0,
+        "title": "Normal operations",
+        "caption": "Visitors and staff share location only within an authorized session.",
+        "active_barriers": [],
+        "active_hazards": [],
+        "active_routes": [
+          "r_direct"
+        ],
+        "internet": "online",
+        "fusion_sources": [
+          {
+            "source": "Venue reference points",
+            "reliability": "high"
+          },
+          {
+            "source": "Authorized nearby devices",
+            "reliability": "high"
+          }
+        ],
+        "actors": {
+          "group_a": {
+            "position": [
+              12,
+              20,
+              0
+            ],
+            "path_from_previous": [
+              [
+                12,
+                20,
+                0
+              ]
+            ],
+            "cep_m": 7.5,
+            "status": "waiting"
+          },
+          "group_b": {
+            "position": [
+              12,
+              60,
+              0
+            ],
+            "path_from_previous": [
+              [
+                12,
+                60,
+                0
+              ]
+            ],
+            "cep_m": 8.0,
+            "status": "waiting"
+          },
+          "responder": {
+            "position": [
+              116,
+              70,
+              0
+            ],
+            "path_from_previous": [
+              [
+                116,
+                70,
+                0
+              ]
+            ],
+            "cep_m": 5.0,
+            "status": "standby"
+          }
+        },
+        "data_kind": "illustrative_scenario"
+      },
+      {
+        "t": 4,
+        "title": "Incident reported",
+        "caption": "An authorized operator marks smoke in the east corridor. The east fire door closes.",
+        "active_barriers": [
+          "b_east"
+        ],
+        "active_hazards": [
+          "h_smoke"
+        ],
+        "active_routes": [
+          "r_north",
+          "r_south_west"
+        ],
+        "internet": "online",
+        "fusion_sources": [
+          {
+            "source": "Venue reference points",
+            "reliability": "medium"
+          },
+          {
+            "source": "Authorized nearby devices",
+            "reliability": "high"
+          }
+        ],
+        "actors": {
+          "group_a": {
+            "position": [
+              58,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                12,
+                20,
+                0
+              ],
+              [
+                30,
+                40,
+                0
+              ],
+              [
+                58,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 5.2,
+            "status": "moving"
+          },
+          "group_b": {
+            "position": [
+              30,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                12,
+                60,
+                0
+              ],
+              [
+                30,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 6.0,
+            "status": "moving"
+          },
+          "responder": {
+            "position": [
+              58,
+              70,
+              0
+            ],
+            "path_from_previous": [
+              [
+                116,
+                70,
+                0
+              ],
+              [
+                98,
+                70,
+                0
+              ],
+              [
+                58,
+                70,
+                0
+              ]
+            ],
+            "cep_m": 4.0,
+            "status": "moving"
+          }
+        },
+        "data_kind": "illustrative_scenario"
+      },
+      {
+        "t": 8,
+        "title": "Internet connection lost",
+        "caption": "The local system continues operating offline. Uncertainty increases briefly while fewer sources are available.",
+        "active_barriers": [
+          "b_east"
+        ],
+        "active_hazards": [
+          "h_smoke"
+        ],
+        "active_routes": [
+          "r_north",
+          "r_south_west"
+        ],
+        "internet": "offline",
+        "fusion_sources": [
+          {
+            "source": "Venue reference points",
+            "reliability": "low"
+          },
+          {
+            "source": "Authorized nearby devices",
+            "reliability": "medium"
+          }
+        ],
+        "actors": {
+          "group_a": {
+            "position": [
+              58,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                58,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 8.4,
+            "status": "holding"
+          },
+          "group_b": {
+            "position": [
+              30,
+              70,
+              0
+            ],
+            "path_from_previous": [
+              [
+                30,
+                40,
+                0
+              ],
+              [
+                30,
+                70,
+                0
+              ]
+            ],
+            "cep_m": 7.2,
+            "status": "moving"
+          },
+          "responder": {
+            "position": [
+              58,
+              70,
+              0
+            ],
+            "path_from_previous": [
+              [
+                58,
+                70,
+                0
+              ]
+            ],
+            "cep_m": 5.5,
+            "status": "checking"
+          }
+        },
+        "data_kind": "illustrative_scenario"
+      },
+      {
+        "t": 12,
+        "title": "Second closure",
+        "caption": "The north corridor closes. Both visitor groups receive a route toward Exit C.",
+        "active_barriers": [
+          "b_east",
+          "b_north"
+        ],
+        "active_hazards": [
+          "h_smoke",
+          "h_north"
+        ],
+        "active_routes": [
+          "r_south",
+          "r_south_west"
+        ],
+        "internet": "offline",
+        "fusion_sources": [
+          {
+            "source": "Venue reference points",
+            "reliability": "high"
+          },
+          {
+            "source": "Authorized nearby devices",
+            "reliability": "high"
+          }
+        ],
+        "actors": {
+          "group_a": {
+            "position": [
+              58,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                58,
+                40,
+                0
+              ],
+              [
+                58,
+                10,
+                0
+              ],
+              [
+                58,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 4.6,
+            "status": "rerouting"
+          },
+          "group_b": {
+            "position": [
+              58,
+              70,
+              0
+            ],
+            "path_from_previous": [
+              [
+                30,
+                70,
+                0
+              ],
+              [
+                58,
+                70,
+                0
+              ]
+            ],
+            "cep_m": 4.8,
+            "status": "moving"
+          },
+          "responder": {
+            "position": [
+              58,
+              40,
+              0
+            ],
+            "path_from_previous": [
+              [
+                58,
+                70,
+                0
+              ],
+              [
+                58,
+                40,
+                0
+              ]
+            ],
+            "cep_m": 3.8,
+            "status": "assisting"
+          }
+        },
+        "data_kind": "illustrative_scenario"
+      },
+      {
+        "t": 18,
+        "title": "Routes rebalanced",
+        "caption": "Groups follow the open south corridor while responders monitor the remaining areas.",
+        "active_barriers": [
+          "b_east",
+          "b_north"
+        ],
+        "active_hazards": [
+          "h_smoke",
+          "h_north"
+        ],
+        "active_routes": [
+          "r_south",
+          "r_south_west"
+        ],
+        "internet": "offline",
+        "fusion_sources": [
+          {
+            "source": "Venue reference points",
+            "reliability": "high"
+          },
+          {
+            "source": "Authorized nearby devices",
+            "reliability": "high"
+          }
+        ],
+        "actors": {
+          "group_a": {
+            "position": [
+              98,
+              70,
+              0
+            ],
+            "path_from_previous": [
+              [
+                58,
+                40,
+                0
+              ],
+              [
+                58,
+                70,
+                0
+              ],
+              [
+                98,
+                70,
+                0
+              ]
+            ],
+            "cep_m": 3.6,
+            "status": "moving"
+          },
+          "group_b": {
+            "position": [
+              116,
+              70,
+              0
+            ],
+            "path_from_previous": [
+              [
+                58,
+                70,
+                0
+              ],
+              [
+                98,
+                70,
+                0
+              ],
+              [
+                116,
+                70,
+                0
+              ]
+            ],
+            "cep_m": 3.4,
+            "status": "at_exit"
+          },
+          "responder": {
+            "position": [
+              58,
+              70,
+              0
+            ],
+            "path_from_previous": [
+              [
+                58,
+                40,
+                0
+              ],
+              [
+                58,
+                70,
+                0
+              ]
+            ],
+            "cep_m": 3.5,
+            "status": "checking"
+          }
+        },
+        "data_kind": "illustrative_scenario"
+      },
+      {
+        "t": 22,
+        "title": "Staff accountability check",
+        "caption": "Visitor groups reach the exit. Staff confirm accountability before closing the incident.",
+        "active_barriers": [
+          "b_east",
+          "b_north"
+        ],
+        "active_hazards": [
+          "h_smoke",
+          "h_north"
+        ],
+        "active_routes": [
+          "r_south"
+        ],
+        "internet": "offline",
+        "fusion_sources": [
+          {
+            "source": "Venue reference points",
+            "reliability": "high"
+          },
+          {
+            "source": "Authorized nearby devices",
+            "reliability": "high"
+          }
+        ],
+        "actors": {
+          "group_a": {
+            "position": [
+              116,
+              70,
+              0
+            ],
+            "path_from_previous": [
+              [
+                98,
+                70,
+                0
+              ],
+              [
+                116,
+                70,
+                0
+              ]
+            ],
+            "cep_m": 3.2,
+            "status": "at_exit"
+          },
+          "group_b": {
+            "position": [
+              116,
+              70,
+              0
+            ],
+            "path_from_previous": [
+              [
+                116,
+                70,
+                0
+              ]
+            ],
+            "cep_m": 3.2,
+            "status": "at_exit"
+          },
+          "responder": {
+            "position": [
+              98,
+              70,
+              0
+            ],
+            "path_from_previous": [
+              [
+                58,
+                70,
+                0
+              ],
+              [
+                98,
+                70,
+                0
+              ]
+            ],
+            "cep_m": 3.3,
+            "status": "checking"
+          }
+        },
+        "data_kind": "illustrative_scenario"
+      }
+    ],
+    "controls": [
+      {
+        "id": "timeline",
+        "type": "timeline",
+        "label": "Explore the incident"
+      },
+      {
+        "id": "cep",
+        "type": "toggle",
+        "label": "Show location uncertainty",
+        "default": true
+      },
+      {
+        "id": "routes",
+        "type": "toggle",
+        "label": "Show active routes",
+        "default": true
+      },
+      {
+        "id": "benchmark_venue",
+        "type": "select",
+        "label": "Compare simulated venue types",
+        "bind": "benchmarks.multi_venue.venues"
+      }
+    ]
+  }
+}
