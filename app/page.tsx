@@ -70,6 +70,11 @@ export default function HomePage() {
 
       <section className="section">
         <div className="shell">
+          <div className="section-head">
+            <div className="kicker">Interactive 3D emergency routing & virtual phone</div>
+            <h2>Place an emergency. Compare current conditions against Pierce.</h2>
+            <p className="lede">Switch between a 4-floor building with attached parking garage, a commercial ship, and a daycare center. Test Emergency Guidance, Meet Up, and Pierce Pass with live Red vs. Blue routing and synced phone guidance.</p>
+          </div>
           <InstrumentGate />
         </div>
       </section>
