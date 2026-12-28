@@ -2,7 +2,10 @@ import type { Metadata, Viewport } from "next";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { PwaRegister } from "@/components/PwaRegister";
+import { CommandDock } from "@/components/CommandShell";
 import "./globals.css";
+import "./night.css";
+import "./command.css";
 
 export const metadata: Metadata = {
   title: "True Index Labs — Mission-Critical Positioning & Applied Software",
@@ -29,12 +32,12 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#f7f7f5",
+  themeColor: "#F4F5F7",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" data-theme="day">
       <body>
         <a className="skip" href="#main">
           Skip to content
@@ -43,6 +46,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <SiteHeader />
         <main id="main">{children}</main>
         <SiteFooter />
+        <CommandDock />
       </body>
     </html>
   );

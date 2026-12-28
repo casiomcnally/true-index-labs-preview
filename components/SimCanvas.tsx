@@ -51,17 +51,20 @@ function mapActorColor(raw?: string): string {
 }
 
 function drawHudTag(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, color: string) {
+  const night = document.documentElement.dataset.theme === "night";
   ctx.font = "500 11px Geist Mono, ui-monospace, monospace";
   const metrics = ctx.measureText(text);
   const padX = 8;
   const boxH = 22;
   const boxW = metrics.width + padX * 2;
-  ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+  ctx.fillStyle = night ? "rgba(22, 25, 30, 0.92)" : "rgba(255, 255, 255, 0.92)";
   ctx.fillRect(x, y - 15, boxW, boxH);
-  ctx.strokeStyle = "#DCDDE2";
+  ctx.strokeStyle = night ? "rgba(255,255,255,0.12)" : "#E2E5EA";
   ctx.lineWidth = 1;
   ctx.strokeRect(x, y - 15, boxW, boxH);
-  ctx.fillStyle = color;
+  ctx.fillStyle = night
+    ? ({ "#111315": "#F3F4F6", "#1D4ED8": "#83AEFF", "#B45309": "#F5C46B" } as Record<string, string>)[color] || color
+    : color;
   ctx.fillText(text, x + padX, y);
 }
 
@@ -147,7 +150,7 @@ export function SimCanvas({
       }
       const dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 800 ? 1.5 : 2);
       const cssW = canvas.clientWidth || 640;
-      const cssH = Math.round(cssW * (2 / 3));
+      const cssH = canvas.closest(".hero-map-stage") ? (cssW < 720 ? 420 : 520) : Math.round(cssW * (2 / 3));
       if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
         canvas.width = Math.round(cssW * dpr);
         canvas.height = Math.round(cssH * dpr);
@@ -159,7 +162,8 @@ export function SimCanvas({
       const sample = sampleScenario(scenario, time);
 
       ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = "#FAFBF9";
+      const night = document.documentElement.dataset.theme === "night";
+      ctx.fillStyle = night ? "#16191E" : "#F4F5F7";
       ctx.fillRect(0, 0, w, h);
 
       ctx.save();
@@ -173,7 +177,7 @@ export function SimCanvas({
       for (let x = 0; x <= 120; x += 10) {
         const a = project([x, 0, 0], w, h, pad);
         const b = project([x, 80, 0], w, h, pad);
-        ctx.strokeStyle = x % 20 === 0 ? "rgba(17, 19, 21, 0.10)" : "rgba(17, 19, 21, 0.045)";
+        ctx.strokeStyle = night ? (x % 20 === 0 ? "rgba(255,255,255,0.09)" : "rgba(255,255,255,0.04)") : x % 20 === 0 ? "rgba(17, 19, 21, 0.10)" : "rgba(17, 19, 21, 0.045)";
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
@@ -183,7 +187,7 @@ export function SimCanvas({
       for (let y = 0; y <= 80; y += 10) {
         const a = project([0, y, 0], w, h, pad);
         const b = project([120, y, 0], w, h, pad);
-        ctx.strokeStyle = y % 20 === 0 ? "rgba(17, 19, 21, 0.10)" : "rgba(17, 19, 21, 0.045)";
+        ctx.strokeStyle = night ? (y % 20 === 0 ? "rgba(255,255,255,0.09)" : "rgba(255,255,255,0.04)") : y % 20 === 0 ? "rgba(17, 19, 21, 0.10)" : "rgba(17, 19, 21, 0.045)";
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
@@ -270,7 +274,7 @@ export function SimCanvas({
           : sample.discrete.active_routes || [];
         for (const r of scenario.routes) {
           if (!active.includes(r.id)) continue;
-          ctx.strokeStyle = baseline ? "#64748B" : "#1D4ED8";
+          ctx.strokeStyle = baseline ? "#64748B" : night ? "#6EA0FF" : "#1D4ED8";
           ctx.lineWidth = baseline ? 2 : 2.6;
           if (baseline) ctx.setLineDash([5, 4]);
           ctx.beginPath();

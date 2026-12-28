@@ -15,7 +15,7 @@ export default function HomePage() {
   return (
     <>
       <section className="shell hero">
-        <div>
+        <div className="hero-copy">
           <div className="kicker">True Index Labs · Clermont, Florida</div>
           <h1>See it work.</h1>
           <p className="lede">
@@ -30,7 +30,7 @@ export default function HomePage() {
         <HeroSim />
       </section>
 
-      <div style={{ borderTop: "1px solid var(--hairline)", borderBottom: "1px solid var(--hairline)", background: "var(--surface)" }}>
+      <div className="benchmark-band" style={{ borderTop: "1px solid var(--hairline)", borderBottom: "1px solid var(--hairline)", background: "var(--surface)" }}>
         <section className="shell telemetry-strip" style={{ borderTop: 0, borderBottom: 0 }} aria-label="Sourced benchmark strip">
           <div className="stat">
             <div className="label">Museum simulated incidents</div>

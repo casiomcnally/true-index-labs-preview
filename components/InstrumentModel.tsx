@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { clockText, durationText, frameStore, getCommandState, setCommandState, subscribeCommand, telemetryStore, useCommand } from "@/lib/commandUi";
 import * as THREE from "three";
 import { VirtualPhone } from "@/components/VirtualPhone";
 import { ResponderDevice } from "@/components/ResponderDevice";
@@ -231,6 +232,7 @@ export type InstrumentModelProps = {
   venueNumber?: string;
   venueTitle?: string;
   venueSubtitle?: string;
+  hero?: boolean;
 };
 
 export function InstrumentModel({
@@ -238,7 +240,12 @@ export function InstrumentModel({
   venueNumber,
   venueTitle,
   venueSubtitle,
+  hero = false,
 }: InstrumentModelProps = {}) {
+  const command = useCommand();
+  const commandId = "cmd-" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const [configOpen, setConfigOpen] = useState(false);
+  const [configTab, setConfigTab] = useState<"facility" | "scenario" | "events">("events");
   const mount = useRef<HTMLDivElement>(null);
   const [isNearViewport, setIsNearViewport] = useState<boolean>(!lockedEnvId);
 
@@ -620,7 +627,7 @@ export function InstrumentModel({
     scene.background = new THREE.Color(0xf0f1f3);
 
     const width = el.clientWidth || 680;
-    let height = window.innerWidth >= 1060 ? 600 : 470;
+    let height = el.clientHeight || (window.innerWidth >= 1060 ? 600 : 470);
     const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 220);
     camera.position.set(6.5, 4.8, 7.0);
 
@@ -1295,6 +1302,7 @@ export function InstrumentModel({
       layoutLabels: () => void;
     };
     let simScene: SimScene | null = null;
+    const rainbowTime = { value: 0 };
 
     const rebuildOverlays = () => {
       const {
@@ -1688,9 +1696,27 @@ export function InstrumentModel({
         : timeline.redEvents;
 
       makeTrace(redFullPoly, 0xdc2626, true);
-      makeTrace(bluePoly, 0x1d4ed8, true);
+      const blueGhost = makeTrace(bluePoly, 0x1d4ed8, true);
       const redFullTrace = makeTrace(redFullPoly, 0xef233c);
       const blueTrace = makeTrace(bluePoly, 0x1d4ed8);
+      const rainbowRoutes: { mesh: THREE.Mesh; original: THREE.MeshBasicMaterial; rainbow: THREE.MeshBasicMaterial }[] = [];
+      [blueGhost, blueTrace].forEach((trace, index) => {
+        if (!trace.mesh) return;
+        const original = trace.mesh.material as THREE.MeshBasicMaterial;
+        const rainbow = basic(0xffffff, index === 0 ? 0.42 : 0.98);
+        rainbow.onBeforeCompile = (shader) => {
+          shader.uniforms.uRainbowTime = rainbowTime;
+          shader.vertexShader = "varying float vRainbow;\n" + shader.vertexShader;
+          shader.vertexShader = shader.vertexShader.replace("#include <uv_vertex>", "#include <uv_vertex>\nvRainbow = uv.x;");
+          shader.fragmentShader = "uniform float uRainbowTime;\nvarying float vRainbow;\nvec3 spectrum(float h) { return clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); }\n" + shader.fragmentShader;
+          shader.fragmentShader = shader.fragmentShader.replace(
+            "#include <color_fragment>",
+            "#include <color_fragment>\ndiffuseColor.rgb = mix(spectrum(fract(vRainbow * 1.15 - uRainbowTime)), vec3(1.0), 0.04);",
+          );
+        };
+        rainbow.customProgramCacheKey = () => "pierce-rainbow-route-v1";
+        rainbowRoutes.push({ mesh: trace.mesh, original, rainbow });
+      });
 
       // Destination markers.
       const muster = new THREE.Group();
@@ -2041,8 +2067,22 @@ export function InstrumentModel({
         }
       };
 
+      const updateWithTheme = (t: number, now: number) => {
+        update(t, now);
+        const on = getCommandState().rainbow;
+        rainbowTime.value = reduced ? 0 : now * 0.00012;
+        rainbowRoutes.forEach((r) => {
+          const target = on ? r.rainbow : r.original;
+          if (r.mesh.material !== target) r.mesh.material = target;
+        });
+        if (mount.current) {
+          mount.current.dataset.routeStyle = on ? "rainbow" : "blue";
+          mount.current.dataset.routeMeshes = String(rainbowRoutes.length);
+        }
+      };
+
       simScene = {
-        update,
+        update: updateWithTheme,
         layoutLabels,
         cleanup: () => {
           const materials = new Set<THREE.Material>();
@@ -2050,6 +2090,10 @@ export function InstrumentModel({
             const m = (obj as THREE.Mesh).material;
             if (Array.isArray(m)) m.forEach((x) => materials.add(x));
             else if (m) materials.add(m);
+          });
+          rainbowRoutes.forEach((r) => {
+            materials.add(r.original);
+            materials.add(r.rainbow);
           });
           materials.forEach((m) => m.dispose());
           ownedTextures.forEach((t) => t.dispose());
@@ -2077,6 +2121,42 @@ export function InstrumentModel({
     let rotY = 0.42;
     let rotX = 0.24;
     let zoom = 1;
+
+    let appliedTheme = "";
+    const nightMaterials: [THREE.MeshStandardMaterial, number][] = [
+      [slabMat, 0x8b9099],
+      [skyLobbyMat, 0x52627a],
+      [garageMat, 0x5d626b],
+      [parapetMat, 0x777d87],
+      [roofEquipMat, 0x666c76],
+      [roadMat, 0x3c4048],
+      [waterMat, 0x30445b],
+    ];
+    const dayMaterials = nightMaterials.map(([m]) => m.color.getHex());
+    const gridColors = grid.geometry.getAttribute("color") as THREE.BufferAttribute;
+    const dayGrid = Array.from(gridColors.array);
+    let frameCount = 0;
+    let frameStart = performance.now();
+
+    const applySceneTheme = () => {
+      const theme = getCommandState().theme;
+      if (theme === appliedTheme) return;
+      appliedTheme = theme;
+      const night = theme === "night";
+      (scene.background as THREE.Color).setHex(night ? 0x16191e : 0xf4f5f7);
+      nightMaterials.forEach(([m, c], i) => m.color.setHex(night ? c : dayMaterials[i]));
+      const center = new THREE.Color(0x454a53);
+      const line = new THREE.Color(0x2b2f36);
+      for (let i = 0; i < gridColors.count; i++) {
+        if (night) {
+          const c = Math.floor(i / 4) === 22 ? center : line;
+          gridColors.setXYZ(i, c.r, c.g, c.b);
+        } else {
+          gridColors.setXYZ(i, dayGrid[i * 3], dayGrid[i * 3 + 1], dayGrid[i * 3 + 2]);
+        }
+      }
+      gridColors.needsUpdate = true;
+    };
 
     const renderFrame = (now: number, allowSpin: boolean) => {
       if (renderer.getContext().isContextLost()) return;
@@ -2107,7 +2187,17 @@ export function InstrumentModel({
       );
       camera.lookAt(0, targetY, 0);
       simScene?.layoutLabels();
+      applySceneTheme();
       renderer.render(scene, camera);
+      if (allowSpin) {
+        frameCount++;
+        const elapsed = now - frameStart;
+        if (elapsed >= 1000) {
+          frameStore.set(commandId, { fps: Math.round((frameCount * 1000) / elapsed), at: performance.now() });
+          frameCount = 0;
+          frameStart = now;
+        }
+      }
     };
 
     api.current = {
@@ -2238,13 +2328,25 @@ export function InstrumentModel({
 
     const resize = () => {
       const w = el.clientWidth || 680;
-      height = window.innerWidth >= 1060 ? 600 : 470;
+      height = el.clientHeight || (window.innerWidth >= 1060 ? 600 : 470);
       camera.aspect = w / height;
       camera.updateProjectionMatrix();
       renderer.setSize(w, height);
       renderFrame(performance.now(), false);
     };
     window.addEventListener("resize", resize);
+    let lastW = el.clientWidth;
+    let lastH = el.clientHeight;
+    const sizeObserver = new ResizeObserver(() => {
+      if (el.clientWidth === lastW && el.clientHeight === lastH) return;
+      lastW = el.clientWidth;
+      lastH = el.clientHeight;
+      resize();
+    });
+    sizeObserver.observe(el);
+    const unsubscribeCommand = subscribeCommand(() => {
+      if (!renderer.getContext().isContextLost()) renderFrame(performance.now(), false);
+    });
 
     renderFrame(performance.now(), false);
 
@@ -2258,6 +2360,9 @@ export function InstrumentModel({
 
     return () => {
       cancelAnimationFrame(raf);
+      sizeObserver.disconnect();
+      unsubscribeCommand();
+      frameStore.delete(commandId);
       simScene?.cleanup();
       io.disconnect();
       window.removeEventListener("resize", resize);
@@ -2302,8 +2407,37 @@ export function InstrumentModel({
     handleSelectStep((activeStep + 1) % route.steps.length);
   };
 
+  useEffect(() => {
+    const em = EMERGENCY_TYPES.find((e) => e.id === emergencyType);
+    telemetryStore.set(commandId, {
+      id: commandId,
+      venue: venueTitle || env.label,
+      venueId: envId,
+      scenario: fn === "guidance" ? (em?.label || "Emergency Guidance") : fn === "meetup" ? "Meet Up" : "Pierce Pass",
+      time: simTimeSec,
+      floor: blueSnap.floor,
+      redFloor: redSnap.floor,
+      red: route.timeline.withoutPierceSec,
+      blue: route.timeline.withPierceSec,
+      saved: route.timeline.savedSec,
+      savedPct: route.timeline.savedPct,
+      events: resolvedEncounters.length,
+      activeEvents: resolvedEncounters.filter((e) => simTimeSec >= Math.min(e.encounterTimeSec, e.redEventTimeSec)).length,
+      alerts: Object.keys(encounterAlerts).length,
+      playing,
+      hero,
+      updated: performance.now(),
+    });
+  }, [commandId, venueTitle, env.label, envId, emergencyType, fn, simTimeSec, blueSnap.floor, redSnap.floor, route, resolvedEncounters, encounterAlerts, playing, hero]);
+
+  useEffect(() => {
+    return () => {
+      telemetryStore.delete(commandId);
+    };
+  }, [commandId]);
+
   return (
-    <div className="panel" ref={panelRef}>
+    <div className={"panel command-venue" + (hero ? " command-hero-venue" : "")} ref={panelRef} data-command-id={commandId}>
       {/* Top Header: Dedicated Venue Build or Multi-World Sandbox + 3 Pierce Capabilities */}
       <div className="panel-pad demo-top">
         <div>
@@ -2362,7 +2496,60 @@ export function InstrumentModel({
         </div>
       </div>
 
+      {hero ? (
+        <div className="hero-stage-bar">
+          <div className="tabs" role="tablist" aria-label="Hero venue">
+            {[
+              { id: "building", label: "High-Rise" },
+              { id: "arena", label: "Stadium" },
+              { id: "hospital", label: "Hospital" },
+              { id: "ship", label: "Ship" },
+              { id: "museum", label: "Museum" },
+              { id: "daycare", label: "Daycare" },
+            ].map((v) => (
+              <button key={v.id} type="button" role="tab" className="tab" aria-selected={envId === v.id} onClick={() => handleEnvChange(v.id as EnvironmentId)}>
+                {v.label}
+              </button>
+            ))}
+          </div>
+          <a className="hero-stage-link" href={"#venue-" + envId}>Open full simulation <span aria-hidden="true">↗</span></a>
+        </div>
+      ) : null}
+
       {/* Dynamic Parametric Facility Configurator Bar */}
+      <div className="config-drawer" hidden={hero}>
+      <div className="config-drawer-bar">
+        <div className="config-tabs" role="tablist" aria-label="Venue configuration">
+          {([
+            { id: "facility", label: "Facility" },
+            { id: "scenario", label: "Scenario" },
+            { id: "events", label: "Events" },
+          ] as const).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={configOpen && configTab === t.id}
+              aria-controls={commandId + "-config"}
+              onClick={() => {
+                if (configOpen && configTab === t.id) setConfigOpen(false);
+                else {
+                  setConfigTab(t.id);
+                  setConfigOpen(true);
+                }
+              }}
+            >
+              {t.label}
+              {t.id === "events" && resolvedEncounters.length > 0 ? <b>{resolvedEncounters.length}</b> : null}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="config-toggle" aria-expanded={configOpen} aria-controls={commandId + "-config"} onClick={() => setConfigOpen((v) => !v)}>
+          <span>{configOpen ? "Hide controls" : "Configure simulation"}</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true" className={configOpen ? "open" : ""}><path d="m6 9 6 6 6-6" /></svg>
+        </button>
+      </div>
+      <div id={commandId + "-config"} className="config-drawer-body" hidden={!configOpen} data-tab={configTab}>
       <div className="cfg-bar" aria-label="Parametric Facility Configurator">
         {envId === "building" && (
           <>
@@ -2809,6 +2996,9 @@ export function InstrumentModel({
         ) : null}
       </div>
 
+      </div>
+      </div>
+
       {/* Main Split: 3D Architectural Canvas + Synced Virtual Phone */}
       <div className="demo-split">
         <div className="demo-3d-col">
@@ -2867,6 +3057,7 @@ export function InstrumentModel({
             </span>
           </div>
 
+          <div className="command-stage">
           <div
             className={"instrument-wrap demo-canvas-wrap tool-cursor-" + canvasTool}
             ref={mount}
@@ -2888,6 +3079,37 @@ export function InstrumentModel({
                 </button>
               </div>
             ) : null}
+          </div>
+
+          <div className="stage-hud" aria-label="Live simulation display">
+            <div className="stage-hud-top">
+              <span className="hud-pill hud-clock"><i className={playing ? "is-live" : ""} />{clockText(simTimeSec)}</span>
+              <span className="hud-pill hud-floor">{blueSnap.floor}</span>
+              <span className="hud-pill hud-eta">
+                {playing ? `${Math.round(maxSimSec / 18)}×` : "Paused"}
+                <span className="hud-sep" />
+                {blueSnap.safe ? "Arrived" : `ETA ${durationText(blueSnap.remainingSec)}`}
+              </span>
+              <span className="hud-pill hud-saved">−{durationText(route.timeline.savedSec)}<span className="hud-saved-label"> saved</span></span>
+            </div>
+            <div className="stage-hud-bottom">
+              <span className="hud-pill hud-legend">
+                <span><i className="dot-red" />Without Pierce</span>
+                <span><i className="dot-blue" />With Pierce</span>
+              </span>
+              {command.rainbow ? (
+                <button type="button" className="hud-pill rainbow-badge" onClick={() => setCommandState({ rainbow: false })} title="Return to Safety Blue" aria-label="Rainbow Route Active. Return to Safety Blue">
+                  <i />Rainbow Route Active
+                </button>
+              ) : null}
+              {hero ? (
+                <span className="hud-pill hud-hero-controls">
+                  <button type="button" onClick={toggleSim} aria-label={playing ? "Pause hero simulation" : "Play hero simulation"}>{playing ? "Pause" : "Play"}</button>
+                  <button type="button" onClick={() => api.current?.reset()} aria-label="Reset hero camera">Reset view</button>
+                </span>
+              ) : null}
+            </div>
+          </div>
           </div>
 
           <div className="sim-hud">

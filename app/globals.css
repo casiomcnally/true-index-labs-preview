@@ -378,7 +378,7 @@ h3 { font-size: 1.18rem; letter-spacing: -0.02em; line-height: 1.25; font-weight
 .muted { color: var(--muted); }
 .mono { font-family: "Geist Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
 
-/* Selective matte charcoal editorial band (Palantir / Anduril contrast cadence) */
+/* Neutral editorial band */
 .band-dark {
   background: var(--charcoal);
   color: #f4f5f7;
