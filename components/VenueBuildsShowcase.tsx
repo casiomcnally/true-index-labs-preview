@@ -134,9 +134,9 @@ export function VenueBuildsShowcase({ benchmarks }: { benchmarks: StageBenchmark
           venueTitle={current.title}
           venueSubtitle={current.subtitle}
           unified={{ store }}
+          waypointSlot={<VenueWaypointWalkthrough active={active} venues={miniatures} onSelect={select} />}
         />
       </div>
-      <VenueWaypointWalkthrough active={active} venues={miniatures} onSelect={select} />
       <VenueBenchmark active={active} data={benchmarks} revision={revision} onSelect={select} />
     </div>
   );

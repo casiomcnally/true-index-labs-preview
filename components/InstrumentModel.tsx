@@ -2,7 +2,7 @@
 import { CompactDisclaimer } from "@/components/CompactDisclaimer";
 import { ScenarioEstimates } from "@/components/ScenarioEstimates";
 
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cachedVenueEnvironment, sharedVenueAngle, useVenueState, type UnifiedStageProps } from "@/lib/venueStage";
 import { StablePanel } from "@/components/StablePanel";
 import { EmergencyTray, type ActiveTrayItem, type EmergencyDropTarget } from "@/components/EmergencyTray";
@@ -310,6 +310,8 @@ export type InstrumentModelProps = {
   venueSubtitle?: string;
   hero?: boolean;
   unified?: UnifiedStageProps;
+  /** Rendered directly beneath the 3D canvas + emergency tray + scenario estimates. */
+  waypointSlot?: ReactNode;
 };
 
 export function InstrumentModel({
@@ -319,6 +321,7 @@ export function InstrumentModel({
   venueSubtitle,
   hero = false,
   unified,
+  waypointSlot,
 }: InstrumentModelProps = {}) {
   const venueStore = unified?.store;
   const venueKey = lockedEnvId ?? "building";
@@ -4975,6 +4978,8 @@ export function InstrumentModel({
               emergencyType={emergencyType}
             />
           )}
+
+          {unified && waypointSlot ? <div className="waypoint-slot">{waypointSlot}</div> : null}
 
           <div className="cam-chips" role="group" aria-label="Quick-focus areas">
             <button type="button" aria-pressed={!cameraFocus} onClick={(e) => { resetCamera(false); e.currentTarget.parentElement?.scrollTo({ left: 0, behavior: "auto" }); }}>Overview</button>

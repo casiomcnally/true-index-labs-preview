@@ -116,9 +116,13 @@ export function VenueWaypointWalkthrough({
   const spec = WALKTHROUGHS[active] ?? WALKTHROUGHS.building;
   const videoRef = useRef<HTMLVideoElement>(null);
   const [activeChapterIdx, setActiveChapterIdx] = useState(0);
+  const [started, setStarted] = useState(false);
+  const [paused, setPaused] = useState(true);
 
   useEffect(() => {
     setActiveChapterIdx(0);
+    setStarted(false);
+    setPaused(true);
     const v = videoRef.current;
     if (v) {
       v.pause();
@@ -145,6 +149,13 @@ export function VenueWaypointWalkthrough({
   };
 
   const activeChapter = spec.chapters[activeChapterIdx] ?? spec.chapters[0];
+
+  const startPlayback = () => {
+    const v = videoRef.current;
+    if (!v) return;
+    const p = v.play();
+    if (p && typeof p.catch === "function") p.catch(() => {});
+  };
 
   return (
     <section
@@ -185,10 +196,33 @@ export function VenueWaypointWalkthrough({
           poster={spec.posterSrc}
           controls
           playsInline
+          {...{ "webkit-playsinline": "true" }}
           preload="metadata"
+          width={1280}
+          height={720}
           onTimeUpdate={onTimeUpdate}
+          onPlay={() => {
+            setStarted(true);
+            setPaused(false);
+          }}
+          onPause={() => setPaused(true)}
+          onEnded={() => setPaused(true)}
           aria-label={spec.venueTitle + " waypoint walkthrough video"}
         />
+        {!started && paused ? (
+          <button
+            type="button"
+            className="wp-play-overlay"
+            onClick={startPlayback}
+            aria-label={"Play " + spec.venueTitle + " waypoint walkthrough video"}
+            data-testid="wp-play-overlay"
+          >
+            <span className="wp-play-circle" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false"><path d="M8 5.5v13l11-6.5z" /></svg>
+            </span>
+            <span className="wp-play-label">Play walkthrough</span>
+          </button>
+        ) : null}
       </div>
 
       <div className="wp-chapters" role="group" aria-label="Jump to waypoint chapter">
