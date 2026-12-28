@@ -55,9 +55,9 @@ const TRACK_META: Record<
       "One everyday app for traveling families, across-town meetups, theme parks, and cruises, with instant emergency mode when seconds count.",
     problems: [
       {
-        problem: "A child wanders in a crowded park or cruise ship where cell service is dead.",
+        problem: "A child wanders when park towers are overloaded, cell service drops on a cruise ship, or a storm knocks out power.",
         solution:
-          "Constellation perimeter alert, guided indoor/outdoor intercept, and verified guardian reunification—with zero facial recognition.",
+          "Rock-steady Constellation perimeter alert, guided indoor/outdoor intercept, and verified guardian reunification over local-first peer-to-peer mesh—zero cell towers, zero Wi-Fi, zero facial recognition.",
       },
       {
         problem: "Losing each other at the building entrance during an across-town meetup.",
@@ -87,9 +87,9 @@ const TRACK_META: Record<
           "Blueprint-powered dynamic hazard and circulatory routing reroutes guests in real time and prevents stairwell and exit crushes.",
       },
       {
-        problem: "Costly third-party map APIs and indoor, basement, or steel-hull dead zones.",
+        problem: "Overloaded stadium/park towers, basements, parking garages, stairwells, steel-hulled ships, and costly map APIs.",
         solution:
-          "Zero paid third-party map APIs plus a 100% offline-capable overlay embedded directly inside your existing website or app.",
+          "Zero paid third-party map APIs and zero cloud dependence—a 100% offline overlay with store-and-forward mesh that stays stable when cellular networks go down.",
       },
       {
         problem: "Safety technology that sits idle in a binder until a crisis occurs.",
@@ -109,9 +109,9 @@ const TRACK_META: Record<
       "Real-time zone headcount, buddy-ferry evacuation pairing, dynamic hazard routing, and 100% offline peer-to-peer mesh coordination.",
     problems: [
       {
-        problem: "Entering a multi-story building or vessel blind with no cell or radio coverage.",
+        problem: "Entering a blackout, hurricane zone, basement, stairwell, or steel-hulled ship with zero cell or cloud connectivity.",
         solution:
-          "Super Sky live zone headcount (accounted for, in transit, unverified, stranded) over 100% offline peer-to-peer mesh with battery-pooling survival mode.",
+          "Super Sky live zone headcount (accounted for, in transit, unverified, stranded) stays rock-steady over 100% offline peer-to-peer store-and-forward mesh with battery-pooling survival mode.",
       },
       {
         problem: "Locating stranded non-ambulatory occupants or dispatching medical gear fast.",
