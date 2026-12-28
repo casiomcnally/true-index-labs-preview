@@ -15,7 +15,7 @@ export const LAYER_META: { id: Layer; label: string; color: string }[] = [
   { id: "fire", label: "Fire Suppression & Life Safety", color: "#FB7185" },
   { id: "power", label: "Power & HVAC", color: "#FBBF24" },
   { id: "animations", label: "Museum Animations", color: "#A3E635" },
-  { id: "routes", label: "Pierce Routes", color: "#60A5FA" },
+  { id: "routes", label: "Live Routes · Always On", color: "#60A5FA" },
 ];
 
 export type Room = { id: string; x: number; y: number; w: number; h: number; name: string; area?: string; detail: string };
@@ -572,4 +572,67 @@ export function drawRoomLabels(c: Ctx, compact = false) {
       else if (r.id.startsWith("stair")) text(c, "PRESSURIZED", cx, r.y + 31, 8, ICE);
     }
   }
+}
+
+
+export function phoneGuidance(flow: Flow, time: number) {
+  const t = Math.max(0, Math.min(22, time));
+  const p = actorPositions(flow, t).blue;
+  const path = routeSet(flow, t).blue;
+  let best = Infinity;
+  let remaining = 0;
+  const total = pathLength(path);
+  let cumulative = 0;
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1], b = path[i];
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const len2 = dx * dx + dy * dy;
+    const len = Math.sqrt(len2);
+    const u = len2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2)) : 0;
+    const d = Math.hypot(p[0] - a[0] - dx * u, p[1] - a[1] - dy * u);
+    if (d < best) {
+      best = d;
+      remaining = total - cumulative - len * u;
+    }
+    cumulative += len;
+  }
+  const room = ROOMS.find(r => p[0] >= r.x && p[0] <= r.x + r.w && p[1] >= r.y && p[1] <= r.y + r.h);
+  const zone = room?.name ?? (flow === "meetup" ? "GRAND ATRIUM" : "OUTSIDE ASSEMBLY POINT");
+  const feet = Math.max(0, Math.round(remaining / FT));
+  const arrived = feet <= 2;
+  let destination = "Exit A";
+  let instruction = "";
+  if (flow === "meetup") {
+    destination = "Grand Atrium";
+    instruction = zone === "NORTH CORRIDOR" ? "Turn into the North Corridor and continue to the Grand Atrium." :
+      zone === "GRAND ATRIUM" ? "Continue into the Grand Atrium to meet your group." :
+      "Leave Hall C through the north doorway and head to the Grand Atrium.";
+  } else if (flow === "crowd" || t >= 12) {
+    destination = "Exit B";
+    if (zone === "SOUTH CORRIDOR") instruction = "Continue west along the South Corridor to Exit B.";
+    else if (zone === "MAIN CONCOURSE") instruction = "Follow the Main Concourse south, then turn right toward Exit B.";
+    else if (zone === "NORTH CORRIDOR") instruction = "Turn south into the Main Concourse and continue toward Exit B.";
+    else instruction = "Leave Hall A and follow the corridor to Exit B.";
+  } else if (t >= 4) {
+    destination = "Exit C";
+    if (zone === "MAIN CONCOURSE") instruction = "Continue straight down the Main Concourse to Exit C.";
+    else if (zone === "NORTH CORRIDOR") instruction = "Avoid the closed east corridor. Turn south into the Main Concourse.";
+    else instruction = "Leave Hall A and head toward the Main Concourse.";
+  } else {
+    instruction = zone === "NORTH CORRIDOR" ? "Continue east along the North Corridor to Exit A." : "Leave Hall A and turn left into the North Corridor.";
+  }
+  if (arrived) instruction = flow === "meetup" ? "You have reached your group in the Grand Atrium." : "You have reached " + destination + ". Proceed to the outdoor assembly point.";
+  let status = "Normal operations · Guidance delivered";
+  if (flow === "meetup") status = "Family meet-up · Group location shared";
+  else if (t >= 12) status = "Route updated · South entrance closed";
+  else if (t >= 8) status = "Offline guidance active · Local delivery";
+  else if (t >= 4) status = "Alert · Smoke in the North Corridor";
+  if (flow === "crowd") status = t >= 4 ? "Crowd flow · Visitors directed to Exit B" : "Crowd flow · Guidance delivered";
+  return {
+    instruction, destination, zone, feet,
+    eta: Math.ceil(feet / 4),
+    status,
+    alert: flow !== "meetup" && t >= 4,
+    progress: total ? Math.max(0, Math.min(1, 1 - remaining / total)) : 1,
+  };
 }

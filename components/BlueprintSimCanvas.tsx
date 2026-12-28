@@ -3,7 +3,7 @@
 import type React from "react";
 import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import { getCommandState, useCommand } from "@/lib/commandUi";
-import { BW, BH, DOORS, EXHIBITS, LAYER_META, NODES, ROOMS, drawBase, type Flow, type Info, type Layer, type Layers } from "@/lib/blueprint";
+import { BW, BH, DOORS, EXHIBITS, LAYER_META, NODES, ROOMS, drawBase, phoneGuidance, type Flow, type Info, type Layer, type Layers } from "@/lib/blueprint";
 import { drawDynamic, hitTest, type Frame } from "@/lib/blueprintDynamic";
 import { preloadMuseumSprites, type Sprites, type ExhibitEffect } from "@/lib/museumSprites";
 import type { Scenario } from "@/lib/types";
@@ -24,7 +24,9 @@ export type BlueprintProps = {
   commandView?: boolean;
 };
 
-const DEFAULTS: Layers = { comms: true, plumbing: false, fire: true, power: false, animations: true, routes: true };
+const DEFAULTS: Layers = { comms: false, plumbing: false, fire: false, power: false, animations: true, routes: true };
+const SHELL: Layers = { comms: false, plumbing: false, fire: false, power: false, animations: false, routes: true };
+const INTRO: Layer[] = ["comms", "plumbing", "fire", "power", "animations"];
 
 function countLayer(id: Layer) {
   if (id === "animations") return 4;
@@ -39,7 +41,11 @@ export function BlueprintSimCanvas({
 }: BlueprintProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const [layers, setLayers] = useState<Layers>({ ...DEFAULTS, routes: showRoutes });
+  const [layers, setLayers] = useState<Layers>({ ...SHELL });
+  const [introRun, setIntroRun] = useState(0);
+  const [introLayer, setIntroLayer] = useState<Layer | "shell" | null>(null);
+  const introTimers = useRef<number[]>([]);
+  const introActive = useRef(false);
   const [flow, setFlow] = useState<Flow>("evacuation");
   const [selected, setSelected] = useState<Info | null>(null);
   const [hovered, setHovered] = useState<Info | null>(null);
@@ -49,9 +55,76 @@ export function BlueprintSimCanvas({
   const effectsRef = useRef<ExhibitEffect[]>([]);
   const uid = useId();
 
+  const cancelIntro = () => {
+    introTimers.current.forEach(id => window.clearTimeout(id));
+    introTimers.current = [];
+    introActive.current = false;
+    setIntroLayer(null);
+  };
+
+  const startIntro = () => {
+    cancelIntro();
+    setSelected(null);
+    setHovered(null);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setLayers({ ...DEFAULTS });
+      return;
+    }
+    introActive.current = true;
+    setLayers({ ...SHELL });
+    setIntroLayer("shell");
+    const step = (i: number) => {
+      introTimers.current = [];
+      if (i < INTRO.length) {
+        const id = INTRO[i];
+        setLayers({ ...SHELL, [id]: true });
+        setIntroLayer(id);
+        introTimers.current.push(window.setTimeout(() => step(i + 1), 820));
+      } else {
+        setLayers({ ...DEFAULTS });
+        introActive.current = false;
+        setIntroLayer(null);
+      }
+    };
+    introTimers.current.push(window.setTimeout(() => step(0), 450));
+  };
+
   useEffect(() => {
-    setLayers(prev => prev.routes === showRoutes ? prev : { ...prev, routes: showRoutes });
-  }, [showRoutes]);
+    const stage = stageRef.current;
+    if (!stage) return;
+    let started = false;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && !started) {
+        started = true;
+        observer.disconnect();
+        startIntro();
+      }
+    }, { threshold: .2 });
+    observer.observe(stage);
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const changed = () => {
+      if (motion.matches && introActive.current) {
+        cancelIntro();
+        setLayers({ ...DEFAULTS });
+      }
+    };
+    motion.addEventListener("change", changed);
+    return () => {
+      observer.disconnect();
+      motion.removeEventListener("change", changed);
+      introTimers.current.forEach(id => window.clearTimeout(id));
+      introTimers.current = [];
+      introActive.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (introRun > 0) startIntro();
+  }, [introRun]);
+
+  useEffect(() => {
+    if (!showRoutes) onRoutesChange?.(true);
+  }, [showRoutes, onRoutesChange]);
 
   const frameRef = useRef<Frame | null>(null);
   frameRef.current = {
@@ -72,6 +145,7 @@ export function BlueprintSimCanvas({
     const bctx = base.getContext("2d");
     if (!bctx) return;
     let raf = 0, visible = true, last = 0, dirty = true;
+    const opacity: Record<Layer, number> = { comms: 0, plumbing: 0, fire: 0, power: 0, animations: 0, routes: 1 };
     let width = 0, height = 0, dpr = 1;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -118,8 +192,13 @@ export function BlueprintSimCanvas({
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.drawImage(base, 0, 0);
       ctx.setTransform(dpr * scale, 0, 0, dpr * (height / BH), 0, 0);
-      const anim = motion.matches ? 1.2 : now / 1000;
-      drawDynamic(ctx, { ...f, anim, mobile, compact, rainbow: getCommandState().rainbow, sprites: spritesRef.current, effects: effectsRef.current, now: now / 1000, reduced: motion.matches });
+      const anim = now / 1000;
+      for (const id of Object.keys(opacity) as Layer[]) {
+        const target = id === "routes" || f.layers[id] ? 1 : 0;
+        opacity[id] = motion.matches ? target : opacity[id] + (target - opacity[id]) * .16;
+        if (Math.abs(target - opacity[id]) < .005) opacity[id] = target;
+      }
+      drawDynamic(ctx, { ...f, anim, opacity, mobile, compact, rainbow: getCommandState().rainbow, sprites: spritesRef.current, effects: effectsRef.current, now: now / 1000, reduced: motion.matches });
     };
     raf = requestAnimationFrame(draw);
     return () => {
@@ -131,9 +210,11 @@ export function BlueprintSimCanvas({
   }, []);
 
   const toggle = (id: Layer) => {
+    if (id === "routes") return;
     const next = !layers[id];
-    setLayers(prev => ({ ...prev, [id]: next }));
-    if (id === "routes") onRoutesChange?.(next);
+    const wasIntro = introActive.current;
+    cancelIntro();
+    setLayers(prev => ({ ...(wasIntro ? DEFAULTS : prev), [id]: next, routes: true }));
     if (!next) {
       setSelected(prev => prev?.layer === id ? null : prev);
       setHovered(null);
@@ -203,29 +284,23 @@ export function BlueprintSimCanvas({
       : sample.discrete.title;
 
   return (
-    <div className="bp-card" data-blueprint="horizon">
+    <div className="bp-card" data-blueprint="horizon" data-intro={introLayer || "rest"}>
       <div className="bp-toolbar">
         <div className="bp-toolbar-head">
           <div>
             <strong>Horizon Science Museum</strong>
             <span>Interactive building blueprint</span>
           </div>
-          <div className="bp-toolbar-actions">
-            <button type="button" onClick={() => { setLayers({ comms: true, plumbing: true, fire: true, power: true, animations: true, routes: true }); onRoutesChange?.(true); }}>
-              All layers
-            </button>
-            <button type="button" onClick={() => {
-              setLayers({ comms: false, plumbing: false, fire: false, power: false, animations: false, routes: false });
-              onRoutesChange?.(false); setSelected(null); setHovered(null);
-            }}>Architecture only</button>
-          </div>
         </div>
+        <div className="bp-layer-controls">
         <div className="bp-pills" role="group" aria-label="Blueprint layers">
-          {LAYER_META.map(l => (
+          {LAYER_META.map(l => l.id === "routes" ? (
+            <span key={l.id} className="bp-live-routes"><i aria-hidden="true" />Live Routes · Always On</span>
+          ) : (
             <button
               key={l.id}
               type="button"
-              className="bp-pill"
+              className={"bp-pill" + (introLayer === l.id ? " bp-intro" : "")}
               data-layer={l.id}
               aria-pressed={layers[l.id]}
               onClick={() => toggle(l.id)}
@@ -233,9 +308,29 @@ export function BlueprintSimCanvas({
             >
               <i aria-hidden="true" />
               <span>{l.label}</span>
-              <b aria-label={layers[l.id] ? `${countLayer(l.id)} active` : "off"}>{layers[l.id] ? countLayer(l.id) : "Off"}</b>
+              <b aria-label={layers[l.id] ? countLayer(l.id) + " active" : "off"}>{layers[l.id] ? countLayer(l.id) : "Off"}</b>
             </button>
           ))}
+        </div>
+        <div className="bp-toolbar-actions" role="group" aria-label="Blueprint layer actions">
+          <button type="button" onClick={() => setIntroRun(n => n + 1)}><span aria-hidden="true">↻ </span>Replay Build</button>
+          <div className="bp-all-control" role="group" aria-label="All optional layers">
+            <button type="button" onClick={() => {
+              cancelIntro();
+              setLayers({ comms: true, plumbing: true, fire: true, power: true, animations: true, routes: true });
+            }}>All On</button>
+            <button type="button" onClick={() => {
+              cancelIntro();
+              setLayers({ ...SHELL });
+              setSelected(null); setHovered(null);
+            }}>All Off</button>
+          </div>
+        </div>
+        </div>
+        <div className="bp-build-status">
+          {introLayer ? (
+            <>{introLayer === "shell" ? "Building your museum view…" : "Showing " + LAYER_META.find(l => l.id === introLayer)?.label + " · Tap any layer to take control"}</>
+          ) : "Choose which building layers to show. Live routes and phone guidance always stay on."}
         </div>
       </div>
 
@@ -281,6 +376,8 @@ export function BlueprintSimCanvas({
         ))}
       </div>
 
+      <PhoneReadout flow={flow} time={time} />
+
       <div className="bp-inspector" aria-live="polite">
         {inspected ? (
           <div className="bp-inspect-content">
@@ -305,11 +402,11 @@ export function BlueprintSimCanvas({
           ))}
         </div>
         <div className="bp-legend">
-          {layers.routes && <>
+          {<>
             <span><i className="bp-red" />Baseline</span>
             <span><i className={command.rainbow ? "bp-rainbow" : "bp-blue"} />{command.rainbow ? "Rainbow Pierce route" : "Pierce guided"}</span>
           </>}
-          <span className="bp-status">{status} · {activeCount}/6 layers</span>
+          <span className="bp-status">{status} · {activeCount - 1}/5 optional layers</span>
         </div>
         <div className="bp-explore">
           <label className="bp-sr" htmlFor={uid + "-select"}>Inspect blueprint item</label>
@@ -337,6 +434,45 @@ export function BlueprintSimCanvas({
         </div>
       </div>
     </div>
+  );
+}
+
+function PhoneReadout({ flow, time }: { flow: Flow; time: number }) {
+  const [packet, setPacket] = useState(1);
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      if (!document.hidden) setPacket(n => n + 1);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const g = phoneGuidance(flow, time);
+  return (
+    <section className="bp-phone" aria-label="Sent to Your Phone" data-phone-time={time.toFixed(1)}>
+      <div className="bp-phone-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="6" y="2.5" width="12" height="19" rx="3" />
+          <path d="M10.5 5.5h3M12 17h.01" />
+        </svg>
+      </div>
+      <div className="bp-phone-main">
+        <div className="bp-phone-top">
+          <strong>Sent to Your Phone</strong>
+          <span className="bp-phone-live"><i />Live</span>
+        </div>
+        <p className="bp-phone-instruction">{g.instruction}</p>
+        <div className="bp-phone-progress" aria-hidden="true"><span style={{ width: Math.round(g.progress * 100) + "%" }} /></div>
+      </div>
+      <div className="bp-phone-metrics">
+        <div><span>ETA</span><strong>{g.eta}s</strong></div>
+        <div><span>Distance</span><strong>{g.feet} ft</strong></div>
+        <div className="bp-phone-zone"><span>Current zone</span><strong>{g.zone}</strong></div>
+      </div>
+      <div className={"bp-phone-alert" + (g.alert ? " is-alert" : "")}>
+        <strong>{g.status}</strong>
+        <span>Destination: {g.destination} · Update {packet}</span>
+      </div>
+    </section>
   );
 }
 

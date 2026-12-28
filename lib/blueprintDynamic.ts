@@ -1,7 +1,7 @@
 import { drawExhibitFootprints, drawMuseumSprites, type Sprites, type ExhibitEffect } from "./museumSprites";
 import {
   along, BW, BH, CROWD, EXHIBITS, NODES, ROOMS, actorPositions, drawRoomLabels, routeSet,
-  type Flow, type Info, type Layers, type P,
+  type Flow, type Info, type Layer, type Layers, type P,
 } from "./blueprint";
 
 type C = CanvasRenderingContext2D;
@@ -224,6 +224,7 @@ export type Frame = {
   effects: ExhibitEffect[];
   now: number;
   reduced: boolean;
+  opacity?: Partial<Record<Layer, number>>;
 };
 
 export function drawDynamic(c: C, f: Frame) {
@@ -233,10 +234,16 @@ export function drawDynamic(c: C, f: Frame) {
 
   if (!l.animations) drawExhibitFootprints(c);
 
-  if (l.power) drawPower(c, t);
-  if (l.plumbing) drawPlumbing(c);
-  if (l.fire) drawFire(c);
-  if (l.comms) drawComms(c, t);
+  const opacity = (id: Layer) => f.opacity?.[id] ?? (l[id] ? 1 : 0);
+  const overlay = (id: Layer, draw: () => void) => {
+    const alpha = opacity(id);
+    if (alpha <= .001) return;
+    c.save(); c.globalAlpha = alpha; draw(); c.restore();
+  };
+  overlay("power", () => drawPower(c, t));
+  overlay("plumbing", () => drawPlumbing(c));
+  overlay("fire", () => drawFire(c));
+  overlay("comms", () => drawComms(c, t));
 
   if (f.hazards && f.flow !== "meetup") {
     const hazard = (x: number, y: number, w: number, h: number, name: string) => {
@@ -258,9 +265,9 @@ export function drawDynamic(c: C, f: Frame) {
     }
   }
 
-  if (l.routes) {
+  { // Live routes remain visible regardless of optional layers.
     const routes = routeSet(f.flow, time);
-    drawRoute(c, routes.red, f.baseline ? "#FDBA74" : "#FF6B6B", f.baseline ? 5 : 3.5, [10, 6], -t * 12);
+    drawRoute(c, routes.red, f.baseline ? "#FDBA74" : "#FF6B6B", f.baseline ? 5 : 3.5, [10, 6], -t * 30);
     for (const p of routes.extra) drawRoute(c, p, "rgba(56,189,248,.65)", 2.5);
     if (f.rainbow) {
       c.save(); c.lineJoin = "round"; c.lineCap = "round";
@@ -286,9 +293,16 @@ export function drawDynamic(c: C, f: Frame) {
       c.restore();
       line(c, routes.blue, "rgba(255,255,255,.8)", 1.3, [3, 15]);
     }
-    for (const u of [.2, .45, .7, .9]) {
+    for (let i = 0; i < 5; i++) {
+      const u = (t * .16 + i / 5) % 1;
       arrow(c, routes.red, u, "#FFE4E6");
       arrow(c, routes.blue, u, "#F0FDFF");
+      for (const [path, color] of [[routes.red, "255,107,107"], [routes.blue, "56,232,255"]] as [P[], string][]) {
+        const pulse = (u + .1) % 1;
+        const p = along(path, pulse);
+        circ(c, p[0], p[1], 8, "rgba(" + color + ",.20)");
+        circ(c, p[0], p[1], 3.2, "rgba(255,255,255,.95)");
+      }
     }
 
     if (f.flow === "crowd") {
@@ -306,24 +320,26 @@ export function drawDynamic(c: C, f: Frame) {
     }
     const actor = (p: P, color: string, name: string) => {
       if (f.uncertainty) circ(c, p[0], p[1], 17 + (time >= 8 && time < 12 ? 5 : 0), "rgba(186,230,253,.07)", "rgba(224,242,254,.45)", 1);
-      circ(c, p[0], p[1], 8, color, "#FFFFFF", 2);
-      label(c, name, p[0], p[1] - 23, color, f.compact ? 13 : 10);
+      const pulse = (t * .9) % 1;
+      circ(c, p[0], p[1], 9 + pulse * 10, undefined, color, 1.2);
+      circ(c, p[0], p[1], 7, color, "#FFFFFF", 2);
+      if (name === "PIERCE" || name.startsWith("SUPER SKY")) label(c, name, p[0], p[1] - 23, color, f.compact ? 13 : 10);
     };
     actor(actors.red, "#FF6B6B", "BASELINE");
     actor(actors.blue, "#38E8FF", "PIERCE");
-    if (f.command || time >= 4) actor(actors.responder, "#FDE68A", f.command ? "SUPER SKY · RESPONDER" : "RESPONDER");
+    if (f.command) actor(actors.responder, "#FDE68A", "SUPER SKY · RESPONDER");
     if (f.flow === "meetup") {
       circ(c, 720, 300, 22 + Math.sin(t * 3) * 3, undefined, "#A7F3D0", 2);
     }
   }
 
-  for (const n of NODES) if (n.layer && l[n.layer]) drawNode(c, n, t, emergency, f.compact);
+  for (const n of NODES) if (n.layer) overlay(n.layer, () => drawNode(c, n, t, emergency, f.compact));
 
   // Keep architectural room names above engineering linework.
   drawRoomLabels(c, f.compact);
 
   // Illustrated exhibits stay above engineering lines, markers, and labels.
-  if (l.animations) drawMuseumSprites(c, f.sprites, t, f.now, f.effects, f.reduced, f.mobile);
+  overlay("animations", () => drawMuseumSprites(c, f.sprites, t, f.now, f.effects, f.reduced, f.mobile));
 
   if (f.selected) {
     const s = f.selected;

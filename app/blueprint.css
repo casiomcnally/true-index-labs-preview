@@ -93,3 +93,62 @@ html body .bp-card :focus-visible { outline: 2px solid #0EA5E9; outline-offset: 
   }
   html body .bp-card .bp-mobile-focus button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
 }
+
+.bp-layer-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.bp-toolbar-actions { align-items: center; flex-wrap: wrap; }
+.bp-all-control { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--hairline); border-radius: 999px; background: var(--surface-subtle); }
+html body .bp-card .bp-all-control button { border: 0; background: transparent; min-height: 30px; }
+.bp-live-routes { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 6px 13px; border-radius: 999px; border: 1px solid rgba(14,165,233,.3); background: rgba(14,165,233,.08); color: var(--blue-text); font-size: 12px; font-weight: 500; }
+.bp-live-routes i, .bp-phone-live i { width: 7px; height: 7px; border-radius: 50%; background: #0EA5E9; flex: none; animation: bp-live 1.6s ease-in-out infinite; }
+html body .bp-card .bp-pill.bp-intro { animation: bp-intro .82s ease-in-out infinite; border-color: var(--bp-color); color: var(--ink); }
+.bp-build-status { margin-top: 9px; min-height: 17px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.bp-phone { display: grid; grid-template-columns: auto minmax(0,1.5fr) minmax(0,1fr); gap: 10px 14px; align-items: center; margin-top: 10px; padding: 14px 16px; border-radius: 18px; border: 1px solid rgba(14,165,233,.25); background: linear-gradient(120deg, rgba(14,165,233,.09), var(--surface-subtle)); }
+.bp-phone-icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 13px; background: #0D3B66; color: #E0F2FE; }
+.bp-phone-main { min-width: 0; }
+.bp-phone-top { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.bp-phone-top strong { color: var(--ink); font-size: 12px; font-weight: 600; }
+.bp-phone-live { display: inline-flex; align-items: center; gap: 6px; color: var(--blue-text); font-size: 10px; }
+.bp-phone-instruction { margin: 5px 0 9px; color: var(--ink); font-size: 15px; line-height: 1.35; font-weight: 500; }
+.bp-phone-progress { height: 3px; border-radius: 4px; background: var(--hairline); overflow: hidden; }
+.bp-phone-progress span { display: block; height: 100%; background: #0EA5E9; border-radius: inherit; transition: width .2s linear; }
+.bp-phone-metrics { display: grid; grid-template-columns: .55fr .65fr 1.5fr; gap: 10px; }
+.bp-phone-metrics div { min-width: 0; }
+.bp-phone-metrics span { display: block; color: var(--muted); font-size: 10px; margin-bottom: 3px; }
+.bp-phone-metrics strong { display: block; color: var(--ink); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.bp-phone-zone strong { font-size: 11px !important; line-height: 1.35; }
+.bp-phone-alert { grid-column: 2 / -1; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; padding-top: 9px; border-top: 1px solid var(--hairline); font-size: 11px; }
+.bp-phone-alert strong { color: var(--green-text); font-weight: 500; }
+.bp-phone-alert.is-alert strong { color: var(--red-text); }
+.bp-phone-alert span { color: var(--muted); }
+@keyframes bp-live { 0%,100% { opacity: 1; box-shadow: 0 0 0 0 rgba(14,165,233,.35); } 50% { opacity: .65; box-shadow: 0 0 0 4px rgba(14,165,233,0); } }
+@keyframes bp-intro { 0%,100% { box-shadow: 0 0 0 0 color-mix(in srgb,var(--bp-color) 65%,transparent); } 50% { box-shadow: 0 0 0 5px color-mix(in srgb,var(--bp-color) 0%,transparent); } }
+@media (max-width: 719px) {
+  .bp-layer-controls { align-items: stretch; }
+  .bp-toolbar-actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+  html body .bp-toolbar-actions button { min-height: 40px; }
+  .bp-all-control { display: grid; grid-template-columns: 1fr 1fr; }
+  html body .bp-card .bp-all-control button { min-height: 36px; padding-inline: 4px; }
+  .bp-live-routes { padding: 6px 8px; font-size: 11px; text-align: left; }
+  .bp-phone { grid-template-columns: auto minmax(0,1fr); padding: 12px; gap: 10px; }
+  .bp-phone-icon { width: 32px; height: 32px; border-radius: 10px; align-self: start; }
+  .bp-phone-instruction { font-size: 14px; }
+  .bp-phone-metrics { grid-column: 1 / -1; }
+  .bp-phone-alert { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html body .bp-card .bp-pill.bp-intro { animation: none; }
+  .bp-live-routes i, .bp-phone-live i { animation: none; }
+  .bp-phone-progress span { transition: none; }
+}
+
+@media (min-width: 1200px) {
+  html body .bp-card .bp-pill { padding-left: 10px; padding-right: 6px; gap: 6px; }
+  .bp-live-routes { padding-inline: 10px; }
+  .bp-layer-controls { flex-wrap: nowrap; }
+  .bp-pills { gap: 5px; }
+}
+
+@media (min-width: 1200px) {
+  .bp-layer-controls { flex-wrap: wrap; }
+  .bp-toolbar-actions { flex-wrap: nowrap; margin-left: auto; }
+}
