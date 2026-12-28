@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-const HAS_DAYCARE_MEDIA = false;
+const HAS_DAYCARE_MEDIA = true;
 
 type ScenarioKey = "daycare" | "resort" | "ship";
 
@@ -970,11 +970,43 @@ export function CommandMultiPhoneDemo() {
             </div>
           </div>
 
-          {/* Daycare Hardware & Film Preview Slot (gated by HAS_DAYCARE_MEDIA = false) */}
+          {/* Daycare Hardware & Film Preview Slot (gated by HAS_DAYCARE_MEDIA) */}
           <div className="cmd-media-slot">
             {HAS_DAYCARE_MEDIA ? (
               <div className="cmd-media-ready">
-                {/* Hardware render & 4-Act custody demo video will mount here once copied to /public/ */}
+                <figure className="cmd-media-card">
+                  <div className="cmd-kicker mono">DAYCARE PASSIVE LIFE-SIGNS DETECTOR &middot; HARDWARE RENDER</div>
+                  <div className="cmd-media-frame">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/images/daycare-life-signs-detector.png"
+                      alt="Ceiling-mounted passive daycare life-signs detector: low-profile matte white and brushed aluminum enclosure with a single status LED, no camera lenses and no microphone grilles"
+                      width={1280}
+                      height={720}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </div>
+                  <figcaption className="cmd-media-note">
+                    Ceiling-mount passive life-signs sensor. No Camera &middot; No Microphone &middot; Zero Facial Recognition &middot; Local-First Mesh.
+                  </figcaption>
+                </figure>
+                <figure className="cmd-media-card">
+                  <div className="cmd-kicker mono">4-ACT DAYCARE EMERGENCY &amp; CUSTODY DEMO &middot; 56 SEC</div>
+                  <div className="cmd-media-frame">
+                    <video
+                      src="/media/daycare-custody-demo.mp4"
+                      controls
+                      playsInline
+                      preload="metadata"
+                      poster="/images/daycare-life-signs-detector.png"
+                      aria-label="4-Act Daycare Emergency and Custody Resolution demo video"
+                    />
+                  </div>
+                  <figcaption className="cmd-media-note">
+                    Drop-off check-in, hallway smoke incident with baseline alarms, Super Sky Command Red vs. Blue with synced phones, and offline Pierce Pass custody handoff.
+                  </figcaption>
+                </figure>
               </div>
             ) : (
               <div className="cmd-media-placeholder">
