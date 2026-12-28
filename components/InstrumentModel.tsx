@@ -4964,7 +4964,17 @@ export function InstrumentModel({
             />
           )}
 
-          {unified && <ScenarioEstimates envId={envId} metrics={route.metrics} group={groupSim} />}
+          {unified && (
+            <ScenarioEstimates
+              envId={envId}
+              env={env}
+              facilityConfig={facilityConfig}
+              metrics={route.metrics}
+              group={groupSim}
+              activeTray={trayItems}
+              emergencyType={emergencyType}
+            />
+          )}
 
           <div className="cam-chips" role="group" aria-label="Quick-focus areas">
             <button type="button" aria-pressed={!cameraFocus} onClick={(e) => { resetCamera(false); e.currentTarget.parentElement?.scrollTo({ left: 0, behavior: "auto" }); }}>Overview</button>
