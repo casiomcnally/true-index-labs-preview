@@ -3,6 +3,8 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cachedVenueEnvironment, sharedVenueAngle, useVenueState, type UnifiedStageProps } from "@/lib/venueStage";
 import { StablePanel } from "@/components/StablePanel";
+import { EmergencyTray, type ActiveTrayItem, type EmergencyDropTarget } from "@/components/EmergencyTray";
+import { defaultEmergencyNode, EMERGENCY_ICONS, emergencyLocation, type EmergencyIconId, type TrayScenario } from "@/lib/emergencyCatalog";
 import { isMobileViewport, isPageScrolling } from "@/lib/scrollActivity";
 import { registerWebGL, updateWebGL, type WebGLSlot } from "@/lib/webglPool";
 import { clockText, durationText, frameStore, getCommandState, setCommandState, subscribeCommand, telemetryStore, useCommand } from "@/lib/commandUi";
@@ -356,6 +358,7 @@ export function InstrumentModel({
   const zoomReadout = useRef<HTMLOutputElement>(null);
   const focusCallout = useRef<HTMLDivElement>(null);
   const focusCalloutText = useRef<HTMLSpanElement>(null);
+  const [trayMode, setTrayMode] = useVenueState<"replace" | "stack">(venueStore, venueKey, "trayMode", "replace");
   const [customHazard, setCustomHazard] = useVenueState<CustomHazardPoint | null>(venueStore, venueKey, "customHazard", null);
 
   const env = useMemo(() => {
@@ -651,7 +654,12 @@ export function InstrumentModel({
     const changed = previousAlertDeps.current.some((v, i) => !Object.is(v, current[i]));
     previousAlertDeps.current = current;
     if (restoredVenue.current && !changed) return;
+    if (changed && suiteEnabled && suiteOptions.tray && isEmergencyFunction(suiteFn)) {
+      setSuiteAlert({ state: "sent", time: 0 });
+      return;
+    }
     setSuiteAlert({ state: "idle", time: 0 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [env, startId, groupSelection, suiteFn, suiteEnabled]);
   const blueSnap = useMemo(() => deviceSnapshot(route, env, simTimeSec), [route, env, simTimeSec]);
   const redSnap = useMemo(() => redDeviceSnapshot(route, env, simTimeSec, activeHazard), [route, env, simTimeSec, activeHazard]);
@@ -886,7 +894,11 @@ export function InstrumentModel({
     },
   });
 
-  const api = useRef<{ zoom: (d: number) => void; reset: () => void; renderNow?: () => void } | null>(null);
+  const api = useRef<{
+    zoom: (d: number) => void; reset: () => void; renderNow?: () => void;
+    pickEmergency?: (x: number, y: number) => EmergencyDropTarget | null;
+    previewEmergency?: (target: EmergencyDropTarget | null, color?: string) => void;
+  } | null>(null);
 
   const focusCamera = (focus: CameraFocus, manual = true) => {
     const rig = cameraRig.current!;
@@ -3153,7 +3165,120 @@ export function InstrumentModel({
       }
     };
 
+    const dropMarker = new THREE.Group();
+    dropMarker.name = "emergency-drop-preview";
+    dropMarker.visible = false;
+    const dropMat = new THREE.MeshBasicMaterial({ color: 0xdc4a16, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+    const dropFillMat = new THREE.MeshBasicMaterial({ color: 0xdc4a16, transparent: true, opacity: 0.22, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+    const dropRing = new THREE.Mesh(new THREE.RingGeometry(0.38, 0.49, 48), dropMat);
+    const dropFill = new THREE.Mesh(new THREE.CircleGeometry(0.38, 48), dropFillMat);
+    dropRing.rotation.x = dropFill.rotation.x = -Math.PI / 2;
+    dropRing.renderOrder = dropFill.renderOrder = 60;
+    dropMarker.add(dropRing, dropFill);
+    root.add(dropMarker);
+
+    const pickEmergency = (clientX: number, clientY: number): EmergencyDropTarget | null => {
+      const st = stateRef.current;
+      const rect = renderer.domElement.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+      root.updateMatrixWorld(true);
+      camera.updateMatrixWorld(true);
+      const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+      raycaster.setFromCamera(ndc, camera);
+      const hits = raycaster.intersectObjects([facilityGroup], true);
+      const hit = hits.find((h) => {
+        if (!(h.object as THREE.Mesh).isMesh || !isShown(h.object)) return false;
+        if (architecture && !architecture.isPickVisible(h)) return false;
+        const mat = (h.object as THREE.Mesh).material;
+        const material = Array.isArray(mat) ? mat[0] : mat;
+        return !material || !material.transparent || material.opacity >= 0.15;
+      });
+      const nodes = st.env.nodes;
+      const result = (n: (typeof nodes)[number]): EmergencyDropTarget => ({ nodeId: n.id, label: emergencyLocation(st.env, n), level: n.level });
+      if (hit) {
+        const local = root.worldToLocal(hit.point.clone());
+        const ud = hit.object.userData;
+        let inGarage = Boolean(ud.isInstancedGarage || ud.isArchitecturalGarage);
+        for (let o: THREE.Object3D | null = hit.object; o && !inGarage; o = o.parent) {
+          if (o === garageRootGroup) inGarage = true;
+        }
+        let candidates = nodes;
+        if (st.envId === "building") {
+          candidates = nodes.filter((n) => inGarage ? n.zone === "garage" : n.zone !== "garage");
+        } else if (st.envId === "ship") {
+          const port = local.z > getShipScale(st.facilityConfig.shipDecks).baseBeam * 0.5 + 0.65;
+          candidates = nodes.filter((n) => port ? n.zone === "port" || n.zone === "exterior" : n.zone === "ship");
+        } else if (st.envId === "hospital") {
+          candidates = nodes.filter((n) => inGarage ? n.zone === "garage" : n.zone !== "garage");
+        }
+        if (!candidates.length) candidates = nodes;
+
+        const levels = Array.from(new Set(candidates.map((n) => n.level))).sort((a, b) => a - b);
+        const yOf = (lv: number) => getLevelY(st.envId, lv, st.explode, st.totalLevels);
+        let level = levels[0] ?? 0;
+        for (const lv of levels) {
+          if (yOf(lv) <= local.y + 0.045) level = lv;
+        }
+        // Prefer explicit floor metadata when the architectural instance identifies a floor.
+        let explicit: number | undefined;
+        if (ud.architectural && hit.instanceId !== undefined) explicit = (ud.archLevels as number[])[hit.instanceId];
+        else if (typeof ud.archLevel === "number") explicit = ud.archLevel;
+        if (explicit !== undefined && levels.includes(explicit)) {
+          const gap = Math.abs(yOf(explicit) - local.y);
+          const next = yOf(explicit + 1) - yOf(explicit);
+          if (gap <= Math.max(0.12, Math.abs(next) * 1.15)) level = explicit;
+        }
+        if (st.envId === "building" && level < 0 && local.y >= -0.12 && !(explicit !== undefined && explicit < 0 && local.y < 0)) {
+          level = 0;
+        }
+        if (ud.isInstancedGarage && hit.instanceId !== undefined) {
+          const gl = (ud.startLevel ?? 0) + hit.instanceId;
+          if (levels.includes(gl)) level = gl;
+        }
+
+        let onLevel = candidates.filter((n) => n.level === level);
+        if (!inGarage && st.envId !== "ship") {
+          const interior = onLevel.filter((n) => n.zone !== "exterior");
+          if (interior.length) {
+            const nearestInterior = Math.min(...interior.map((n) => Math.hypot(n.x - local.x, n.z - local.z)));
+            const nearestAny = Math.min(...onLevel.map((n) => Math.hypot(n.x - local.x, n.z - local.z)));
+            if (nearestInterior <= nearestAny + 0.65) onLevel = interior;
+          }
+        }
+        let best = onLevel[0] ?? candidates[0];
+        let bestScore = Infinity;
+        for (const n of onLevel) {
+          const score = Math.hypot(n.x - local.x, n.z - local.z) + (n.id.startsWith("amenity_") ? 1.2 : 0) + (/stair|elev/.test(n.id) ? 0.22 : 0);
+          if (score < bestScore) { bestScore = score; best = n; }
+        }
+        if (best) return result(best);
+      }
+
+      // Dropping beside the model snaps to the nearest projected venue location.
+      let best = nodes[0];
+      let bestScore = Infinity;
+      for (const n of nodes) {
+        const v = root.localToWorld(new THREE.Vector3(n.x, getLevelY(st.envId, n.level, st.explode, st.totalLevels), n.z)).project(camera);
+        const px = rect.left + (v.x * 0.5 + 0.5) * rect.width;
+        const py = rect.top + (-v.y * 0.5 + 0.5) * rect.height;
+        const score = Math.hypot(px - clientX, py - clientY) + (n.zone === "exterior" ? 12 : 0);
+        if (score < bestScore) { bestScore = score; best = n; }
+      }
+      return best ? result(best) : null;
+    };
+
     api.current = {
+      pickEmergency,
+      previewEmergency: (target, color) => {
+        const n = target ? stateRef.current.env.nodes.find((item) => item.id === target.nodeId) : undefined;
+        dropMarker.visible = Boolean(n);
+        if (n) {
+          const st = stateRef.current;
+          dropMarker.position.set(n.x, getLevelY(st.envId, n.level, st.explode, st.totalLevels) + 0.12, n.z);
+          dropMat.color.set(color ?? "#dc4a16");
+          dropFillMat.color.set(color ?? "#dc4a16");
+        }
+      },
       zoom: (d: number) => {
         rig.goalZoom = clampCam(rig.goalZoom * Math.exp(d * 1.8), 0.5, 8);
         rig.manual = true;
@@ -3754,6 +3879,7 @@ export function InstrumentModel({
     }
   };
   const selectSuite = (next: SuiteFunction) => {
+    if (suiteOptions.tray) setSuiteOptionState({ env, options: { ...suiteOptions, tray: undefined } });
     setSuiteEnabled(true);
     setSuiteFn(next);
     setScheduledEncounters([]);
@@ -3764,6 +3890,95 @@ export function InstrumentModel({
     setPlaying(!window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     clearSuiteFocus();
   };
+  const trayItems: ActiveTrayItem[] = (() => {
+    if (!suite || suite.mode !== "emergency") return [];
+    const primaryKind: EmergencyIconId = suite.tray?.primary ?? (isEmergencyFunction(suite.fn) ? suite.fn : "fire");
+    const list = [{ kind: primaryKind, nodeId: suite.incident }, ...(suite.tray?.stacked ?? [])];
+    return list.flatMap((item) => {
+      const n = env.nodes.find((x) => x.id === item.nodeId);
+      return n ? [{ ...item, label: emergencyLocation(env, n) }] : [];
+    });
+  })();
+
+  const runTrayScenario = (items: { kind: EmergencyIconId; nodeId: string }[]) => {
+    if (!items.length) {
+      setSuiteEnabled(true);
+      setSuiteFn("constellation");
+      setSuiteOptionState({ env, options: { ...suiteOptions, incident: "", tray: undefined } });
+      setScheduledEncounters([]);
+      setEncounterAlerts({});
+      setSuiteAlert({ state: "idle", time: 0 });
+      setCustomHazard(null);
+      setHazardId(env.defaultHazard);
+      setEmergencyType("none");
+      setCanvasTool("orbit");
+      setActiveStep(0);
+      resetSim();
+      clearSuiteFocus();
+      return;
+    }
+    const first = items[0];
+    const def = EMERGENCY_ICONS[first.kind];
+    const tray: TrayScenario = { primary: first.kind, stacked: items.slice(1).map(({ kind, nodeId }) => ({ kind, nodeId })) };
+    setSuiteEnabled(true);
+    setSuiteFn(def.base);
+    setSuiteOptionState({
+      env,
+      options: {
+        ...suiteOptions,
+        incident: first.nodeId,
+        medical: first.kind === "fall" ? "fall" : "cardiac",
+        tray,
+      },
+    });
+    setEncounterAlerts({});
+    setSuiteAlert({ state: "sent", time: 0 });
+    setCanvasTool("orbit");
+    setActiveStep(0);
+    resetSim();
+    setPlaying(true);
+    clearSuiteFocus();
+    const n = env.nodes.find((x) => x.id === items[items.length - 1].nodeId);
+    if (envId === "building" && n && n.level < 0) {
+      cutawayLevel.current = n.level;
+      focusCamera({ key: "cutaway-floor-" + n.level, kind: "point", label: floorName(envId, n.level), point: [n.x, getLevelY(envId, n.level, explodeUi, totalLevels) + 0.12, n.z], level: n.level });
+      changeCutawayMode("cutaway");
+    }
+  };
+
+  const placeTrayEmergency = (kind: EmergencyIconId, target: EmergencyDropTarget | null) => {
+    const current = trayItems.map(({ kind: k, nodeId }) => ({ kind: k, nodeId }));
+    const existing = current.findIndex((x) => x.kind === kind);
+    if (trayMode === "stack" && current.length) {
+      if (existing >= 0) {
+        if (target) current[existing] = { kind, nodeId: target.nodeId };
+        runTrayScenario(current);
+        return;
+      }
+      const node = target ? env.nodes.find((n) => n.id === target.nodeId) : defaultEmergencyNode(env, kind);
+      if (!node) return;
+      if (current.length >= 7) {
+        // Keep the scenario bounded; the newest emergency replaces the oldest stacked one.
+        current.splice(1, 1);
+      }
+      runTrayScenario([...current, { kind, nodeId: node.id }]);
+      return;
+    }
+    const node = target ? env.nodes.find((n) => n.id === target.nodeId) : defaultEmergencyNode(env, kind);
+    if (!node) return;
+    setScheduledEncounters([]);
+    runTrayScenario([{ kind, nodeId: node.id }]);
+  };
+
+  const traySyncKey = suite?.mode === "emergency" ? suite.fn + ":" + (suite.tray?.primary ?? "") : "";
+  useEffect(() => {
+    if (!unified || !suite || suite.mode !== "emergency" || !isEmergencyFunction(suite.fn)) return;
+    window.dispatchEvent(new CustomEvent("true-index-emergency-sync", {
+      detail: { fn: suite.fn, kind: suite.tray?.primary ?? suite.fn },
+    }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unified, traySyncKey]);
+
   const changeSuiteOptions = (patch: Partial<SuiteOptions>) => {
     setSuiteOptionState({ env, options: { ...suiteOptions, ...patch } });
     setSuiteAlert({ state: "idle", time: 0 });
@@ -3810,6 +4025,7 @@ export function InstrumentModel({
       const record = venueStore.record(venueKey);
       const values: Record<string, unknown> = {
         configOpen, configTab, fn, facilityConfig, canvasTool, cameraFocus, autoFocus, dragMode, cameraLocked, cutawayMode, customHazard, startId, destId, legacyEmergencyType, suiteFn, suiteEnabled, suiteOptionState, suiteAlert, hazardId, encounterType, draftEncounterType, draftEncounterTimeSec, scheduledEncounters, encounterAlerts, explodeUi, playing, activeStep, groupStored,
+        trayMode,
         simTimeSec: simClock.current,
         cameraRig: cameraRig.current,
         cutawayLevel: cutawayLevel.current,
@@ -3819,7 +4035,8 @@ export function InstrumentModel({
         env: envId, cfg: facilityConfig, total: totalLevels, explode: explodeUi,
         emergency: emergencyType, hazard: activeHazard, time: simClock.current,
         duration: Math.max(route.timeline.withoutPierceSec, route.timeline.withPierceSec),
-        fnLabel: suiteEnabled ? functionLabel(suiteFn) : (EMERGENCY_TYPES.find((e) => e.id === emergencyType)?.shortLabel ?? "Simulation"),
+        fnLabel: suiteEnabled ? (suite?.title ?? functionLabel(suiteFn)) : (EMERGENCY_TYPES.find((e) => e.id === emergencyType)?.shortLabel ?? "Simulation"),
+        trayBadge: suite?.tray ? EMERGENCY_ICONS[suite.tray.primary].short + (suite.tray.stacked.length ? "+" + suite.tray.stacked.length : "") : undefined,
         suiteFunction: suiteEnabled ? suiteFn : undefined,
       };
     };
@@ -3939,6 +4156,7 @@ export function InstrumentModel({
 
       {suite && (
         <SuiteControls
+          compactEmergencies={Boolean(unified)}
           sim={suite}
           time={simTimeSec}
           alert={suiteAlert}
@@ -4518,6 +4736,7 @@ export function InstrumentModel({
               </button>
               <button
                 type="button"
+                hidden={Boolean(unified)}
                 className={"tool-btn tool-btn-danger" + (canvasTool === "inject" ? " active" : "")}
                 onClick={() => setCanvasTool("inject")}
               >
@@ -4717,6 +4936,31 @@ export function InstrumentModel({
             </div>
           </div>
           </div>
+
+          {unified && (
+            <EmergencyTray
+              envId={envId}
+              mount={mount}
+              active={trayItems.length || !suiteEnabled && emergencyType !== "none" ? (
+                trayItems.length ? trayItems : [{
+                  kind: emergencyType === "fire" ? "fire" : emergencyType === "medical" ? "medical" : emergencyType === "threat" ? "security" : "blocked",
+                  nodeId: "",
+                  label: activeHazard.label,
+                }]
+              ) : []}
+              mode={trayMode}
+              onMode={setTrayMode}
+              pick={(x, y) => api.current?.pickEmergency?.(x, y) ?? null}
+              preview={(target, color) => api.current?.previewEmergency?.(target, color)}
+              onPlace={placeTrayEmergency}
+              onRemove={(index) => runTrayScenario(trayItems.filter((_, i) => i !== index))}
+              onReset={() => runTrayScenario([])}
+              basementTarget={(level) => {
+                const n = env.nodes.find((item) => item.level === level && item.zone === "building" && item.id.endsWith("_center"));
+                return n ? { nodeId: n.id, label: emergencyLocation(env, n), level } : null;
+              }}
+            />
+          )}
 
           <div className="cam-chips" role="group" aria-label="Quick-focus areas">
             <button type="button" aria-pressed={!cameraFocus} onClick={(e) => { resetCamera(false); e.currentTarget.parentElement?.scrollTo({ left: 0, behavior: "auto" }); }}>Overview</button>

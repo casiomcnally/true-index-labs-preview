@@ -311,12 +311,12 @@ export function VenueMiniatures({ active, title, venues, store, onSelect }: {
         const status = button.querySelector<HTMLElement>(".venue-mini-status");
         if (status) {
           const text = emergency
-            ? (preview.emergency === "fire" ? "Fire" : preview.emergency === "medical" ? "Medical" : preview.emergency === "structural" ? "Hazard" : "Alert")
+            ? (preview.trayBadge ?? (preview.emergency === "fire" ? "Fire" : preview.emergency === "medical" ? "Medical" : preview.emergency === "structural" ? "Hazard" : "Alert"))
             : "";
           if (status.textContent !== text) status.textContent = text;
           status.hidden = !emergency;
         }
-        const label = "Show " + v.label + (emergency ? " — " + (EMERGENCY_TYPES.find((e) => e.id === preview.emergency)?.label ?? "Emergency") : "");
+        const label = "Show " + v.label + (emergency ? " — " + (preview.trayBadge ? preview.fnLabel : (EMERGENCY_TYPES.find((e) => e.id === preview.emergency)?.label ?? "Emergency")) : "");
         if (button.getAttribute("aria-label") !== label) button.setAttribute("aria-label", label);
 
         renderer.setViewport(x, y, w, h);

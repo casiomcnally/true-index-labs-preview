@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { EmergencyFunction } from "@/lib/pierceEmergencyList";
+import { EMERGENCY_ICONS, type EmergencyIconId } from "@/lib/emergencyCatalog";
 import "@/app/pierce-suite.css";
 
 export function PierceLegalDisclaimer({ site = false }: { site?: boolean }) {
@@ -20,10 +21,10 @@ const EMERGENCY_WRITEUPS: Record<EmergencyFunction, string> = {
   shelter: "Pierce Thru guides visitors and their Constellations to designated interior shelter areas away from exterior windows and shows when to remain there. Venue staff and responders receive shelter locations and the group's check-in status. The local-first mesh keeps sharing these updates if severe weather disrupts cellular or internet service.",
 };
 
-export function EmergencyWriteup({ fn }: { fn: EmergencyFunction }) {
+export function EmergencyWriteup({ fn, variant }: { fn: EmergencyFunction; variant?: EmergencyIconId }) {
   return (
-    <div className="ps-writeup" data-testid="emergency-writeup" aria-live="polite">
-      <h5>How Pierce Handles This</h5>
+    <div className={"ps-writeup" + (variant ? " ps-writeup-active" : "")} data-testid="emergency-writeup" data-emergency={variant ?? fn} aria-live="polite">
+      <h5>{variant ? "How Pierce Handles This · " + EMERGENCY_ICONS[variant].label : "How Pierce Handles This"}</h5>
       <p>{EMERGENCY_WRITEUPS[fn]}</p>
       <p className="ps-writeup-more">Not an exhaustive list — we're prepared for just about anything your venue faces. Tell us your specific concerns and we can prepare for those too. <Link href="/contact">Contact us →</Link></p>
     </div>

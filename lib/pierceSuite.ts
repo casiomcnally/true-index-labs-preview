@@ -6,6 +6,7 @@ import {
 } from "@/lib/buildingGraph";
 import type { ResolvedEncounter } from "@/lib/simDevices";
 import { GROUP_COLORS } from "@/lib/groupSim";
+import { EMERGENCY_ICONS, emergencyLocation, type TrayScenario } from "@/lib/emergencyCatalog";
 
 export type SuiteMode = "normal" | "emergency";
 export type NormalFunction = "constellation" | "meetup" | "drop" | "custody" | "restroom" | "food" | "access" | "discover";
@@ -53,6 +54,7 @@ export type SuiteOptions = {
   poi: string;
   incident: string;
   medical: "cardiac" | "fall";
+  tray?: TrayScenario;
 };
 export const DEFAULT_SUITE_OPTIONS: SuiteOptions = {
   meetup: "", minutes: 5, drop: "", dropItem: "jacket", recipient: 1,
@@ -560,6 +562,7 @@ export type SuiteSim = {
   encounters: ResolvedEncounter[];
   primary: number;
   medicalCorridor: string[];
+  tray?: TrayScenario;
 };
 
 const COLORS = GROUP_COLORS;
@@ -1067,7 +1070,21 @@ function buildSuiteInternal(
 
     // Close every edge entering the primary muster area, leaving other exits available.
     let closedExit = "";
-    if (fn === "blocked") {
+    const tray = options.tray && EMERGENCY_ICONS[options.tray.primary]?.base === fn ? options.tray : undefined;
+    if (tray && options.incident && ix.nodes.has(options.incident)) {
+      const def = EMERGENCY_ICONS[tray.primary];
+      incident = options.incident;
+      if (tray.primary !== "fire") description = def.label + " at " + emergencyLocation(env, ix.nodes.get(incident)!) + ". " + def.guidance;
+      if (fn === "missing") {
+        target = incident;
+        targetLabel = "Last known location · " + ix.nodes.get(incident)!.label;
+      }
+    }
+    if (fn === "blocked" && tray && options.incident && ix.nodes.has(options.incident)) {
+      closedExit = options.incident;
+      incident = closedExit;
+      blocked.add(closedExit);
+    } else if (fn === "blocked") {
       const primaryExit = options.incident && exits.includes(options.incident)
         ? options.incident
         : userExit?.nodes[userExit.nodes.length - 1] ?? exits[0];
@@ -1080,6 +1097,22 @@ function buildSuiteInternal(
         // Keep the marker at the actual doorway.
       }
       blocked.add(primaryExit);
+    }
+
+    if (tray) {
+      for (const extra of tray.stacked) {
+        const def = EMERGENCY_ICONS[extra.kind];
+        if (!def?.hazard || !ix.nodes.has(extra.nodeId)) continue;
+        if (fn !== "medical" && fn !== "missing") {
+          const trial = new Set(blocked);
+          trial.add(extra.nodeId);
+          const goals = fn === "shelter" ? shelterNodes(env).filter((id) => !trial.has(id)) : exits.filter((id) => !trial.has(id));
+          // Keep the stacked hazard visible even when blocking it would leave no route.
+          if (stars.every((st) => st.nodeId === extra.nodeId || nearestPath(env, st.nodeId, goals, { ...restrictions, blocked: trial, blockedEdges }))) {
+            blocked.add(extra.nodeId);
+          }
+        }
+      }
     }
 
     restrictions = { ...restrictions, blocked, blockedEdges };
@@ -1147,7 +1180,7 @@ function buildSuiteInternal(
         let p = routePerson(s.nodeId, s, restrictions);
         if (fn === "fire" || fn === "blocked") {
           // Begin on the pre-change route, then reroute when conditions change.
-          const before = nearestPath(env, s.nodeId, exits, fn === "fire" ? { noElevators: true, blocked: new Set([incident]) } : noElev);
+          const before = nearestPath(env, s.nodeId, exits, tray ? restrictions : fn === "fire" ? { noElevators: true, blocked: new Set([incident]) } : noElev);
           if (before) p = before;
         }
         const dest = p?.nodes[p.nodes.length - 1] ?? s.nodeId;
@@ -1292,7 +1325,15 @@ function buildSuiteInternal(
       target = blue.get(0)!.target;
       targetLabel = blue.get(0)!.targetLabel;
     }
-    ev(0, functionLabel(fn), description, incident, "both");
+    ev(0, tray ? EMERGENCY_ICONS[tray.primary].label : functionLabel(fn), description, incident, "both");
+    if (tray) {
+      for (const extra of tray.stacked) {
+        const n = ix.nodes.get(extra.nodeId);
+        if (!n) continue;
+        const def = EMERGENCY_ICONS[extra.kind];
+        ev(0, "Stacked · " + def.label, def.label + " at " + emergencyLocation(env, n) + ". " + def.guidance, n.id, "both");
+      }
+    }
     void inc;
   }
 
@@ -1372,6 +1413,55 @@ function buildSuiteInternal(
     ev(last, fn === "medical" ? "Group cleared the medical corridor" : "Constellation accounted for", stars.length + " of " + stars.length + " Stars reached their assigned destinations.", target, "blue");
   }
 
+  const activeTray = emergency && options.tray && EMERGENCY_ICONS[options.tray.primary]?.base === fn ? options.tray : undefined;
+  if (activeTray) {
+    const primaryDef = EMERGENCY_ICONS[activeTray.primary];
+    for (const e of events) {
+      if (activeTray.primary !== "fire" && fn === "fire") {
+        e.title = e.title.replace("Fire detected", primaryDef.label + " detected");
+        e.detail = e.detail.replace("away from the fire", "away from the incident");
+      }
+      if (fn === "blocked" && activeTray.primary !== "blocked" && e.title === "Primary exit closed") {
+        e.title = primaryDef.label + " · reroute";
+      }
+    }
+    const stacked = activeTray.stacked.filter((x) => ix.nodes.has(x.nodeId));
+    if (stacked.length) {
+      const leadBlue = blue.get(primary)!;
+      const leadRed = red.get(primary)!;
+      // Apply a short coordination delay to the unassisted route; assisted routes remain direct.
+      const rd = insertDelays(leadRed, stacked.map((x, i) => ({
+        time: Math.max(1, Math.min(8 + i * 4, leadRed.arrived * 0.5)),
+        duration: 12,
+        title: EMERGENCY_ICONS[x.kind].label + " · delayed",
+        kind: "blockage" as TimelineEventKind,
+        id: "tray-" + i,
+      })));
+      red.set(primary, rd.track);
+      stacked.forEach((x, i) => {
+        const n = ix.nodes.get(x.nodeId)!;
+        const def = EMERGENCY_ICONS[x.kind];
+        const loc = emergencyLocation(env, n);
+        encounters.push({
+          id: "tray-stacked-" + i + "-" + x.kind, type: def.encounter,
+          dropdownLabel: def.label, shortLabel: def.label, pinLabel: def.short,
+          encounterTimeSec: 0, redEventTimeSec: rd.actual[i] ?? 0,
+          encounterFrac: 0, redFrac: 0,
+          position3D: [n.x, n.level, n.z], redPosition3D: [n.x, n.level, n.z],
+          floor: n.floorTag, redFloor: n.floorTag, venueSpot: loc,
+          redDelaySec: 12, blueDelaySec: 0,
+          redImpactTitle: def.label, redImpactDetail: "Additional incident without coordinated assistance.",
+          blueActionTitle: def.label, blueActionDetail: def.guidance,
+          phoneReport: def.label + " at " + loc, phoneGuidance: def.guidance,
+          responderIncidentType: def.label, responderTeam: "Venue Response Team",
+          etaText: "Local response", interceptRoute: loc,
+        });
+      });
+      void leadBlue;
+      description += " Additional emergencies: " + stacked.map((x) => EMERGENCY_ICONS[x.kind].label + " at " + emergencyLocation(env, ix.nodes.get(x.nodeId)!)).join("; ") + ".";
+    }
+  }
+
   const actors: SuiteActor[] = stars.map((s, i) => ({ id: s.id, name: s.name, blue: blue.get(s.id)!, red: red.get(s.id)!, color: COLORS[i % COLORS.length] }));
   const lead = actors.find((a) => a.id === primary) ?? actors[0];
   const blueEnd = Math.max(1, lead.blue.arrived);
@@ -1384,8 +1474,9 @@ function buildSuiteInternal(
   const redEvents = makeEvents(env, lead.red, "r", emergency);
   const saved = Math.max(0, Math.round(redEnd - blueEnd));
   const incNode = ix.nodes.get(!emergency && (fn === "meetup" || fn === "custody") ? target : incident)!;
+  const trayTitle = activeTray ? EMERGENCY_ICONS[activeTray.primary].label : functionLabel(fn);
   const hazard: HazardPlacement = {
-    id: "suite-" + fn, label: emergency ? functionLabel(fn) + " · " + incNode.label : functionLabel(fn),
+    id: "suite-" + fn, label: emergency ? trayTitle + " · " + incNode.label : functionLabel(fn),
     level: incNode.level, floorTag: incNode.floorTag, x: incNode.x, z: incNode.z,
     size: [0.8, 0.4, 0.8], blockedNodes: Array.from(blocked), wideStandOffNodes: Array.from(blocked), bottleneckPenaltyMin: 0,
   };
@@ -1426,7 +1517,7 @@ function buildSuiteInternal(
 
   events.sort((a, b) => a.time - b.time);
   return {
-    env, fn, mode, title: functionLabel(fn), description, options, stars, actors, responders,
+    env, fn, mode, title: trayTitle + (activeTray?.stacked.length ? " + " + activeTray.stacked.length + " more" : ""), tray: activeTray, description, options, stars, actors, responders,
     target, targetLabel, incident, hazard,
     blocked: Array.from(blocked), blockedEdges: Array.from(blockedEdges), changeTime,
     initialBlocked: Array.from(initialBlocked),

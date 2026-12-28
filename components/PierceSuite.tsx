@@ -142,6 +142,7 @@ export function SuiteControls(props: {
   encounters: ScheduledEncounter[];
   onEncounters: (e: ScheduledEncounter[]) => void;
   groupControls?: ReactNode;
+  compactEmergencies?: boolean;
 }) {
   const { sim, time: t, onOptions } = props;
   const { env, fn, stars } = sim;
@@ -187,11 +188,13 @@ export function SuiteControls(props: {
         </button>
       </div>
 
+      {!(props.compactEmergencies && emergency) && (
       <div className="ps-pills" role="group" aria-label={emergency ? "Emergency scenarios" : "Normal Pierce functions"}>
         {(emergency ? EMERGENCY_FUNCTIONS : NORMAL_FUNCTIONS).map((f) => (
           <button type="button" key={f.id} data-testid={"suite-fn-" + f.id} aria-pressed={fn === f.id} onClick={() => props.onSelect(f.id)}>{f.label}</button>
         ))}
       </div>
+      )}
 
       {groupOpen && props.groupControls ? <div className="ps-group ps-existing-group">{props.groupControls}</div> : null}
       {groupOpen && !props.groupControls ? (
@@ -282,6 +285,7 @@ export function SuiteControls(props: {
             </Field>
           )}
           {isEmergencyFunction(fn) && <>
+            {!props.compactEmergencies && <>
             <Field label="Emergency scenario">
               <select aria-label="Emergency scenario" value={fn} onChange={(e) => props.onSelect(e.target.value as SuiteFunction)}>
                 {EMERGENCY_FUNCTIONS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
@@ -297,6 +301,27 @@ export function SuiteControls(props: {
                 <option value="fall">Fall on stairs</option>
               </select>
             </Field>}
+            </>}
+            {props.compactEmergencies && (
+              <details className="et-advanced">
+                <summary>Adjust location or details</summary>
+                <div className="ps-fields">
+            <NodeSelect sim={sim}
+              label={fn === "blocked" ? "Affected location" : fn === "medical" ? "Patient location" : fn === "missing" ? "Last known location" : fn === "shelter" ? "Weather reference area" : "Incident location"}
+              value={sim.incident} includeExterior={fn === "blocked"} onlyExits={false}
+              onChange={(v) => set({ incident: v })} />
+            {fn === "medical" && <Field label="Medical incident">
+              <select aria-label="Medical incident" value={sim.options.medical} onChange={(e) => {
+                    const medical = e.target.value as "cardiac" | "fall";
+                    set({ medical, incident: sim.incident, ...(sim.options.tray ? { tray: { ...sim.options.tray, primary: medical === "fall" ? "fall" as const : "medical" as const } } : {}) });
+                  }}>
+                <option value="cardiac">Cardiac emergency</option>
+                <option value="fall">Fall on stairs</option>
+              </select>
+            </Field>}
+                </div>
+              </details>
+            )}
             {fn === "missing" && stars.length > 1 && <Field label="Missing child / dependent">
               <select aria-label="Missing child / dependent" value={sim.child} onChange={(e) => set({ child: Number(e.target.value), incident: "" })}>
                 {stars.filter((s) => s.id !== 0).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -305,7 +330,7 @@ export function SuiteControls(props: {
           </>}
         </div>
 
-        {isEmergencyFunction(fn) && <EmergencyWriteup fn={fn} />}
+        {isEmergencyFunction(fn) && <EmergencyWriteup fn={fn} variant={sim.tray?.primary} />}
 
         {fn === "custody" && custody.possible && (
           <div className="ps-custody">
@@ -394,7 +419,7 @@ export function SuitePhone({ sim, time: t, playing, alert, onAlert, onFocus }: S
           <div className={"ps-phone-banner " + (emergency ? "emergency" : "")}>
             <small>{emergency ? "PIERCE THRU · EMERGENCY" : "PIERCE PASS · NORMAL"}</small>
             <strong>{sim.title}</strong>
-            <span>{sim.fn === "security" ? "Silent guidance · visual directions only" : sim.description}</span>
+            <span>{sim.fn === "security" && (!sim.tray || sim.tray.primary === "security") ? "Silent guidance · visual directions only" : sim.description}</span>
           </div>
 
           {sim.fn === "meetup" && <div className="ps-card ps-blue">
@@ -500,7 +525,7 @@ export function SuiteResponder({ sim, time: t, playing, alert, onAcknowledge, on
         {alert.state === "sent" && <button type="button" className="ps-secondary" onClick={onAcknowledge}>Acknowledge alert</button>}
         {sim.fn === "missing" && <span>Perimeter doorlines monitored · sweeping last-known location</span>}
         {sim.fn === "medical" && <span>Medical access corridor cleared for the nearest responder</span>}
-        {sim.fn === "security" && <span>Silent routing active · avoid the threat zone</span>}
+        {sim.fn === "security" && <span>{sim.tray?.primary === "chemical" ? "Chemical spill isolated · avoid the affected area" : "Silent routing active · avoid the threat zone"}</span>}
       </div> : <div className="ps-card"><span>Venue staff monitoring normal Constellation activity.</span></div>}
 
       {sim.responders.length > 0 && <div className="ps-card">

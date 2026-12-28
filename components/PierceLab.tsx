@@ -1,6 +1,7 @@
 "use client";
 import { EmergencyWriteup, PierceLegalDisclaimer } from "@/components/PierceLegalDisclaimer";
 import { EMERGENCY_FUNCTIONS, type EmergencyFunction } from "@/lib/pierceEmergencyList";
+import type { EmergencyIconId } from "@/lib/emergencyCatalog";
 
 export { GroupSelector, GroupTimeline } from "@/components/GroupPanel";
 
@@ -132,18 +133,29 @@ function PlaybackBar({
 
 function LabEmergencyGuide() {
   const [selected, setSelected] = useState<EmergencyFunction>("fire");
+  const [variant, setVariant] = useState<EmergencyIconId | undefined>(undefined);
   const id = useId();
+  useEffect(() => {
+    const sync = (e: Event) => {
+      const detail = (e as CustomEvent<{ fn: EmergencyFunction; kind: EmergencyIconId }>).detail;
+      if (!detail) return;
+      setSelected(detail.fn);
+      setVariant(detail.kind);
+    };
+    window.addEventListener("true-index-emergency-sync", sync);
+    return () => window.removeEventListener("true-index-emergency-sync", sync);
+  }, []);
   return (
     <section className="ps-controls ps-lab-emergency" aria-label="Pierce Thru emergency guide">
       <div className="ps-fields">
         <label className="ps-field" htmlFor={id}>
           <span><strong>Pierce Thru · Emergency</strong></span>
-          <select id={id} value={selected} onChange={(e) => setSelected(e.target.value as EmergencyFunction)}>
+          <select id={id} value={selected} onChange={(e) => { setSelected(e.target.value as EmergencyFunction); setVariant(undefined); }}>
             {EMERGENCY_FUNCTIONS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
           </select>
         </label>
       </div>
-      <EmergencyWriteup fn={selected} />
+      <EmergencyWriteup fn={selected} variant={variant} />
       <PierceLegalDisclaimer />
     </section>
   );

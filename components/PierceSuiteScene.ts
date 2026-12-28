@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { getLevelY } from "@/lib/buildingGraph";
 import type { CameraFocus } from "@/lib/cameraFocus";
+import { EMERGENCY_ICONS, type EmergencyIconId } from "@/lib/emergencyCatalog";
 import {
   dropDistance, edgeKey, graphIndex, sampleTrack, shortLabel, trackVertices,
   type Position, type SuiteSim, type Track,
@@ -261,7 +262,9 @@ export function createSuiteScene(sim: SuiteSim, explode: number, totalLevels: nu
       const g = new THREE.Group();
       g.position.copy(node(id, 0.07));
       group.add(g);
-      const color = sim.fn === "medical" ? "#E11D48" : sim.fn === "missing" ? "#D97706" : sim.fn === "security" ? "#9333EA" : sim.fn === "shelter" ? "#475569" : "#DC2626";
+      const stackedHere = sim.tray?.stacked.find((x) => x.nodeId === id);
+      if (stackedHere && id !== sim.incident) continue;
+      const color = sim.tray ? EMERGENCY_ICONS[sim.tray.primary].color : sim.fn === "medical" ? "#E11D48" : sim.fn === "missing" ? "#D97706" : sim.fn === "security" ? "#9333EA" : sim.fn === "shelter" ? "#475569" : "#DC2626";
       const pulse = ring(color, 0.32, g, 0.95);
       if (sim.fn !== "shelter") {
         const fill = add(discGeo, mat(color, 0.2), g, 26);
@@ -269,7 +272,7 @@ export function createSuiteScene(sim: SuiteSim, explode: number, totalLevels: nu
         fill.scale.setScalar(0.32);
       }
       if (id === sim.incident && sim.fn !== "shelter") {
-        const text = sim.fn === "fire" ? "Fire & Smoke" : sim.fn === "medical" ? "Patient" : sim.fn === "missing" ? "Last known location" : sim.fn === "blocked" ? "Exit closed" : "Security threat · avoid";
+        const text = sim.tray ? EMERGENCY_ICONS[sim.tray.primary].label : sim.fn === "fire" ? "Fire & Smoke" : sim.fn === "medical" ? "Patient" : sim.fn === "missing" ? "Last known location" : sim.fn === "blocked" ? "Exit closed" : "Security threat · avoid";
         label(text, color, g, 0.5, 1.55);
       } else if (sim.fn === "fire" && id !== sim.incident) {
         label("Smoke spreading", "#475569", g, 0.4, 1.3);
@@ -315,7 +318,44 @@ export function createSuiteScene(sim: SuiteSim, explode: number, totalLevels: nu
     }
   }
 
-  const encounterViews = sim.encounters.map((e) => {
+  const trayEffects: { g: THREE.Group; kind: EmergencyIconId }[] = [];
+  if (emergency && sim.tray) {
+    const items = [{ kind: sim.tray.primary, nodeId: sim.incident }, ...sim.tray.stacked.filter((x) => ix.nodes.has(x.nodeId))];
+    items.forEach((item, index) => {
+      const def = EMERGENCY_ICONS[item.kind];
+      const g = new THREE.Group();
+      g.position.copy(node(item.nodeId, 0.1));
+      group.add(g);
+      if (index > 0) {
+        ring(def.color, 0.34, g, 0.95);
+        label(def.label, def.color, g, 0.85, 1.55);
+      } else if (sim.fn === "shelter") {
+        ring(def.color, 0.34, g, 0.95);
+        label(def.label, def.color, g, 0.85, 1.55);
+      }
+      if (item.kind === "explosion") {
+        const blast = add(sphere, mat("#F97316", 0.88), g, 36);
+        blast.position.y = 0.25;
+        blast.scale.set(0.3, 0.27, 0.3);
+        const core = add(sphere, mat("#FDE047", 0.95), g, 37);
+        core.position.y = 0.27;
+        core.scale.setScalar(0.17);
+        ring("#F59E0B", 0.65, g, 0.9);
+      } else if (item.kind === "fire" && index > 0) {
+        const flame = add(new THREE.ConeGeometry(0.16, 0.5, 12), mat("#F97316", 0.95), g, 36);
+        flame.position.y = 0.25;
+        const core = add(new THREE.ConeGeometry(0.08, 0.3, 10), mat("#FDE047", 0.95), g, 37);
+        core.position.y = 0.16;
+      } else if (index > 0) {
+        const marker = add(sphere, mat(def.color, 0.95), g, 36);
+        marker.position.y = 0.25;
+        marker.scale.setScalar(0.13);
+      }
+      trayEffects.push({ g, kind: item.kind });
+    });
+  }
+
+  const encounterViews = sim.encounters.filter((e) => !e.id.startsWith("tray-stacked-")).map((e) => {
     const g = new THREE.Group();
     g.position.copy(vec({ x: e.position3D[0], level: e.position3D[1], z: e.position3D[2] }, 0.12));
     group.add(g);
@@ -381,6 +421,9 @@ export function createSuiteScene(sim: SuiteSim, explode: number, totalLevels: nu
     for (const h of hazardViews) {
       h.g.visible = !h.delayed || (sim.changeTime !== null && t >= sim.changeTime);
       h.pulse.scale.setScalar(0.3 * (1 + phase * 0.35));
+    }
+    for (const fx of trayEffects) {
+      if (fx.kind === "explosion" || fx.kind === "fire") fx.g.scale.setScalar(1 + 0.08 * Math.sin(phase * Math.PI * 2));
     }
     sweeps.forEach((s, i) => s.scale.setScalar((i === sweeps.length - 1 ? 0.65 : 0.22) * (0.65 + phase * 0.8)));
     for (const e of encounterViews) e.g.visible = t >= e.e.encounterTimeSec - 2;

@@ -13,6 +13,7 @@ export type VenuePreview = {
   duration: number;
   fnLabel: string;
   suiteFunction?: string;
+  trayBadge?: string;
 };
 
 export type VenueRecord = {
