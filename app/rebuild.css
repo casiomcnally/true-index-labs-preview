@@ -135,18 +135,18 @@ html[data-theme="night"] .site-header {
 .btn-primary:hover { background: #262f3c; border-color: #262f3c; color: #ffffff; }
 html[data-theme="night"] .btn-primary { background: #fcfbf8; border-color: #fcfbf8; color: #12171f; }
 html[data-theme="night"] .btn-primary:hover { background: #e6e0d4; border-color: #e6e0d4; color: #12171f; }
-.btn-warm {
+html body .btn.btn-warm {
   background: var(--warm);
   border-color: var(--warm);
   color: #ffffff;
 }
-.btn-warm:hover { background: var(--warm-hover); border-color: var(--warm-hover); color: #ffffff; }
-.btn-cobalt {
+html body .btn.btn-warm:hover { background: var(--warm-hover); border-color: var(--warm-hover); color: #ffffff; }
+html body .btn.btn-cobalt {
   background: var(--accent);
   border-color: var(--accent);
   color: #ffffff;
 }
-.btn-cobalt:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: #ffffff; }
+html body .btn.btn-cobalt:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: #ffffff; }
 .btn-ghost { background: transparent; border-color: transparent; color: var(--ink-secondary); }
 .btn-ghost:hover { background: var(--surface-subtle); color: var(--ink); border-color: transparent; }
 
@@ -222,7 +222,7 @@ html[data-theme="night"] .btn-primary:hover { background: #e6e0d4; border-color:
 }
 .til-proof-num {
   font-family: var(--font-mono), "Geist Mono", ui-monospace, monospace;
-  font-size: clamp(1.25rem, 2.2vw, 1.65rem);
+  font-size: clamp(1.08rem, 1.65vw, 1.42rem);
   font-weight: 600;
   color: var(--ink);
   line-height: 1.15;
