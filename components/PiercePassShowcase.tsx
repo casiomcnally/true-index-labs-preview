@@ -1,6 +1,6 @@
 "use client";
 
-import { PierceBuild36Gallery } from "@/components/PierceBuild36Gallery";
+import { PierceLiveExperience } from "@/components/PierceLiveSimulator";
 
 export type PiercePassVariant = "overview" | "full";
 
@@ -99,7 +99,7 @@ export function PiercePassShowcase({ variant = "full" }: { variant?: PiercePassV
             ))}
           </div>
 
-          <PierceBuild36Gallery variant="overview" />
+          <PierceLiveExperience variant="overview" />
 
           <div className="disclaimer">
             <strong>Critical Alerts &amp; Safety Notice:</strong> Pending final Apple approval, the app will… deliver authorized critical alerts through Silent Mode and Do Not Disturb. All venues, itineraries, and screens shown are original demonstration data with no third-party affiliation or endorsement. Pierce Pass is a situational-awareness and group-coordination aid—not a guarantee of safety, never auto-dials 911, and uses human-triggered alerts by default.
@@ -174,15 +174,15 @@ export function PiercePassShowcase({ variant = "full" }: { variant?: PiercePassV
 
         <div style={{ marginTop: 48 }}>
           <div className="section-head" style={{ marginBottom: 20 }}>
-            <div className="kicker">Build 36 Demo Mode · 18 Screens</div>
+            <div className="kicker">Build 36 Demo Mode · Interactive App</div>
             <h2 style={{ fontSize: "clamp(1.5rem, 2.8vw, 2.2rem)" }}>
               Explore Pierce Pass across four venues and Constellation.
             </h2>
             <p className="lede">
-              Browse blueprints, 3D cutaways, emergency simulations, and group coordination screens.
+              Try blueprints, 3D cutaways, emergency simulations, and group coordination in the live app.
             </p>
           </div>
-          <PierceBuild36Gallery variant="full" />
+          <PierceLiveExperience variant="full" />
         </div>
 
         <div className="panel panel-pad pp-compliance" style={{ marginTop: 36 }}>
