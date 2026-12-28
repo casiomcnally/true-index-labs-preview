@@ -884,11 +884,25 @@ function buildSuiteInternal(
 
   const addResponders = (destination: string, r: Restrictions = {}, count = 1, delay = 4) => {
     const candidates = Array.from(new Set([...exits, center, ...interiorNodes(env).filter((_, i) => i % 4 === 0).map((n) => n.id)]));
-    const ranked = candidates
-      .filter((id) => id !== destination && !r.blocked?.has(id))
-      .map((id) => ({ id, p: findPath(env, id, destination, r) }))
-      .filter((x): x is { id: string; p: Path } => !!x.p)
-      .sort((a, b) => a.p.cost - b.p.cost);
+    const eligible = candidates.filter((id) => id !== destination && !r.blocked?.has(id));
+    let ranked: { id: string; p: Path }[];
+    if (env.id === "building") {
+      // The building graph is undirected: one reverse search replaces a search from every candidate.
+      const reverse = r.blocked?.has(destination) ? null : distances(env, destination, r);
+      ranked = [];
+      if (reverse) {
+        for (const id of eligible) {
+          const p = pathFrom(reverse, id);
+          if (p) ranked.push({ id, p: { nodes: p.nodes.reverse(), cost: p.cost } });
+        }
+      }
+      ranked.sort((a, b) => a.p.cost - b.p.cost);
+    } else {
+      ranked = eligible
+        .map((id) => ({ id, p: findPath(env, id, destination, r) }))
+        .filter((x): x is { id: string; p: Path } => !!x.p)
+        .sort((a, b) => a.p.cost - b.p.cost);
+    }
     const chosen = ranked.slice(0, count);
     chosen.forEach((c, i) => {
       const name = fn === "medical" ? "Medical Team " + (i + 1) : fn === "missing" ? "Venue Staff " + (i + 1) : "Response Team " + (i + 1);

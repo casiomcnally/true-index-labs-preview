@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { EmergencyWriteup, PierceLegalDisclaimer } from "@/components/PierceLegalDisclaimer";
 import QRCode from "qrcode";
-import { formatDuration, formatMinSec, MID_ROUTE_ENCOUNTERS, type ActiveEncounterType, type ScheduledEncounter } from "@/lib/buildingGraph";
+import { buildingFloorTag, formatDuration, formatMinSec, MID_ROUTE_ENCOUNTERS, type ActiveEncounterType, type ScheduledEncounter } from "@/lib/buildingGraph";
 import {
   DEFAULT_SUITE_OPTIONS, EMERGENCY_FUNCTIONS, NORMAL_FUNCTIONS, distances, dropDescription,
   dropDistance, graphIndex, interiorNodes, isEmergencyFunction, isPoiFunction, locationText,
@@ -45,6 +45,37 @@ function NodeSelect({ sim, value, onChange, label, includeExterior = false, only
 }) {
   const env = sim.env;
   const nodes = onlyExits ? env.nodes.filter((n) => env.musterNodeIds.includes(n.id)) : includeExterior ? env.nodes : interiorNodes(env);
+  const buildingFloors = useMemo(() => {
+    if (env.id !== "building") return [];
+    return [...new Set(nodes.filter((n) => n.zone !== "exterior").map((n) => n.level))].sort((a, b) => a - b);
+  }, [env, nodes.length]);
+
+  if (env.id === "building" && !onlyExits) {
+    const current = env.nodes.find((n) => n.id === value);
+    const key = current ? current.zone === "exterior" ? "outside" : String(current.level) : "";
+    const zones = nodes.filter((n) => (n.zone === "exterior" ? "outside" : String(n.level)) === key);
+    return (
+      <div className="ps-field building-location-field" role="group" aria-label={label}>
+        <span>{label}</span>
+        <div className="building-location-row">
+          <select aria-label={label + " floor"} value={key} onChange={(e) => {
+            const candidates = nodes.filter((n) => (n.zone === "exterior" ? "outside" : String(n.level)) === e.target.value);
+            const next = candidates.find((n) => n.zone === "building" && n.id.endsWith("_center")) ?? candidates[0];
+            if (next) onChange(next.id);
+          }}>
+            {!current && <option value="">Choose floor</option>}
+            {buildingFloors.map((lv) => <option key={lv} value={String(lv)}>{buildingFloorTag(lv)}{lv < 0 ? " · Basement" : ""}</option>)}
+            {includeExterior && <option value="outside">Outside</option>}
+          </select>
+          <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+            {!zones.some((n) => n.id === value) && <option value={value}>{locationText(env, value)}</option>}
+            {zones.map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}
+          </select>
+        </div>
+      </div>
+    );
+  }
+
   const groups = new Map<string, typeof nodes>();
   for (const n of [...nodes].sort((a, b) => a.level - b.level)) {
     const key = n.zone === "exterior" ? "Exterior" : n.floorTag;

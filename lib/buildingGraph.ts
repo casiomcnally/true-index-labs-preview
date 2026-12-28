@@ -83,7 +83,7 @@ export type GarageDockSide = "east" | "west" | "south" | "north";
 export type DaycareScale = "compact" | "standard" | "multiwing";
 
 export type FacilityConfig = {
-  buildingFloors: number; // 2..100
+  buildingFloors: number; // Discrete rendered story presets
   garageEnabled: boolean;
   garageDecks: number; // 1..8
   garageSide: GarageDockSide;
@@ -94,6 +94,22 @@ export type FacilityConfig = {
   museumFloors: number; // 2..5
   daycareScale: DaycareScale;
 };
+
+export const BUILDING_FLOOR_PRESETS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 25, 50, 75, 125] as const;
+
+export function normalizeBuildingFloors(value: number): number {
+  if (!Number.isFinite(value)) return 6;
+  let best: number = BUILDING_FLOOR_PRESETS[0];
+  for (const preset of BUILDING_FLOOR_PRESETS) {
+    if (Math.abs(preset - value) < Math.abs(best - value)) best = preset;
+  }
+  return best;
+}
+
+export function buildingFloorTag(level: number): string {
+  const lv = Math.round(level);
+  return lv < 0 ? "B" + Math.abs(lv) : (lv + 1) + "F";
+}
 
 export const DEFAULT_FACILITY_CONFIG: FacilityConfig = {
   buildingFloors: 6,
@@ -396,8 +412,9 @@ export function getLevelY(
       totalLevels <= 6 ? 0.28 : totalLevels <= 12 ? 0.18 : 0.11;
     return 0.22 + level * (baseStep + explode * expStep);
   }
-  // Building: Grand Resort Podium L1-L3 have generous height; upper tower floors scale cleanly up to 100F
+  // Building: Grand Resort Podium 1F-3F have generous height; upper tower floors scale cleanly up to 125F
   const podiumStep = 0.52 + explode * 0.22;
+  if (level < 0) return -0.64 + (level + 1) * (0.56 + explode * 0.12);
   if (level <= 2) {
     return 0.14 + level * podiumStep;
   }
@@ -409,15 +426,17 @@ export function getLevelY(
         ? 0.24 + explode * 0.12
         : totalLevels <= 65
           ? 0.135 + explode * 0.065
-          : 0.088 + explode * 0.042;
+          : totalLevels <= 100
+          ? 0.088 + explode * 0.042
+          : 0.072 + explode * 0.034;
   return podiumTop + (level - 2) * towerPitch;
 }
 
 // ============================================================================
-// GENERATOR 1: 2-TO-100-FLOOR VEGAS RESORT-CASINO HIGH-RISE + FULL SITE
+// GENERATOR 1: DISCRETE-PRESET RESORT-CASINO HIGH-RISE + BASEMENTS + FULL SITE
 // ============================================================================
 function buildBuildingEnvironment(cfg: FacilityConfig): EnvironmentConfig {
-  const floors = Math.max(2, Math.min(100, cfg.buildingFloors));
+  const floors = normalizeBuildingFloors(cfg.buildingFloors);
   const garageOn = cfg.garageEnabled;
   const gDecks = garageOn ? Math.max(1, Math.min(8, cfg.garageDecks)) : 0;
   const side = cfg.garageSide;
@@ -486,7 +505,9 @@ function buildBuildingEnvironment(cfg: FacilityConfig): EnvironmentConfig {
       );
     }
 
-    if (isTop) {
+    if (isTop && floors === 1) {
+      starts.unshift({ id: `l${k}_center`, label: centerLabel, group: "High-Rise Tower" });
+    } else if (isTop) {
       starts.unshift({ id: `l${k}_center`, label: `${tag} Penthouse / Sky Deck (Top)`, group: "High-Rise Tower" });
     } else if (isSkyLobby) {
       starts.push({ id: `l${k}_center`, label: `${tag} Sky-Lobby / Refuge Floor`, group: "High-Rise Tower" });
@@ -589,12 +610,72 @@ function buildBuildingEnvironment(cfg: FacilityConfig): EnvironmentConfig {
             : "l1_casino";
     edges.push({ from: bldgL1Anchor, to: "p1_entry", kind: "breezeway", distFt: 42, label: "Ground Covered Breezeway" });
 
-    if (gDecks >= 2) {
+    if (gDecks >= 2 && floors >= 2) {
       const bldgL2Anchor = side === "east" ? "l2_se_stair" : side === "west" ? "l2_sw_stair" : "l2_center";
       edges.push({ from: bldgL2Anchor, to: "p2_entry", kind: "skybridge", distFt: 44, label: "L2 Glass Skybridge" });
     }
 
     starts.push({ id: `p${gDecks}_ramp`, label: `Parking Garage P${gDecks} Top Deck`, group: "Parking Garage" });
+  }
+
+  // A single-story building keeps its youth wing on the ground floor.
+  if (floors === 1) {
+    const daycare = nodes.find((n) => n.id === "l2_daycare")!;
+    daycare.level = 0;
+    daycare.floorTag = "L1 Daycare";
+    daycare.label = "L1 In-Building Daycare & Youth Wing";
+    const start = starts.find((n) => n.id === "l2_daycare");
+    if (start) start.label = daycare.label;
+    for (let i = edges.length - 1; i >= 0; i--) {
+      if (edges[i].from === "l2_daycare" || edges[i].to === "l2_daycare") edges.splice(i, 1);
+    }
+    edges.push(
+      { from: "l2_daycare", to: "l1_se_stair", kind: "corridor", distFt: 38 },
+      { from: "l2_daycare", to: "l1_ne_stair", kind: "corridor", distFt: 48 },
+    );
+  }
+
+  // Three subterranean levels, appended so existing ground-floor defaults remain stable.
+  const basementRooms = [
+    { id: "parking", name: "Underground Parking", x: -0.45, z: 0.65 },
+    { id: "mechanical", name: "Mechanical & Utility Room", x: -1.55, z: -0.15 },
+    { id: "vault", name: "Secure Storage Vault", x: -1.55, z: 0.65 },
+  ];
+  for (let bi = 1; bi <= 3; bi++) {
+    const lv = -bi;
+    const tag = `B${bi}`;
+    const pre = `b${bi}`;
+    const main = basementRooms[bi - 1];
+    const upper = bi === 1 ? "l1" : `b${bi - 1}`;
+    nodes.push(
+      { id: `${pre}_center`, label: `${tag} ${main.name} Concourse`, zone: "building", level: lv, floorTag: tag, x: -1.0, z: 0.1 },
+      { id: `${pre}_nw_stair`, label: `NW Pressurized Stair (${tag})`, zone: "building", level: lv, floorTag: tag, x: -2.05, z: -0.65 },
+      { id: `${pre}_ne_stair`, label: `NE Pressurized Stair (${tag})`, zone: "building", level: lv, floorTag: tag, x: 0.05, z: -0.65 },
+      { id: `${pre}_sw_stair`, label: `SW Pressurized Stair (${tag})`, zone: "building", level: lv, floorTag: tag, x: -2.05, z: 0.85 },
+      { id: `${pre}_se_stair`, label: `SE Pressurized Stair (${tag})`, zone: "building", level: lv, floorTag: tag, x: 0.05, z: 0.85 },
+      { id: `${pre}_elev`, label: `Express Elevator Bank (${tag})`, zone: "building", level: lv, floorTag: tag, x: -1.0, z: -0.55 },
+    );
+    for (const suffix of ["nw_stair", "ne_stair", "sw_stair", "se_stair", "elev"]) {
+      edges.push({ from: `${pre}_center`, to: `${pre}_${suffix}`, kind: "corridor", distFt: suffix === "elev" ? 32 : 62 });
+      edges.push({
+        from: `${pre}_${suffix}`, to: `${upper}_${suffix}`,
+        kind: suffix === "elev" ? "elevator" : "stairs",
+        distFt: suffix === "elev" ? 18 : 26,
+        label: suffix === "elev" ? "Express Elevator Bank" : `${suffix.slice(0, 2).toUpperCase()} Pressurized Stair`,
+      });
+    }
+    edges.push(
+      { from: `${pre}_nw_stair`, to: `${pre}_sw_stair`, kind: "corridor", distFt: 74 },
+      { from: `${pre}_ne_stair`, to: `${pre}_se_stair`, kind: "corridor", distFt: 74 },
+    );
+    for (const room of basementRooms) {
+      nodes.push({ id: `${pre}_${room.id}`, label: `${tag} ${room.name}`, zone: "building", level: lv, floorTag: tag, x: room.x, z: room.z });
+      edges.push({ from: `${pre}_center`, to: `${pre}_${room.id}`, kind: "corridor", distFt: 28 });
+    }
+    starts.push({ id: `${pre}_center`, label: `${tag} ${main.name} Concourse`, group: "Basement Levels" });
+  }
+  if (garageOn && gDecks > 0) {
+    edges.push({ from: "b1_parking", to: "p1_entry", kind: "ramp", distFt: 110, label: "B1 Parking Garage Connector" });
   }
 
   const nwAll = keyLevels.map((lv) => `l${lv + 1}_nw_stair`);
@@ -629,7 +710,7 @@ function buildBuildingEnvironment(cfg: FacilityConfig): EnvironmentConfig {
     {
       id: "hz_ne_stair",
       label: `NE Pressurized Stair & Theater Wing`,
-      level: 1,
+      level: Math.min(1, floors - 1),
       floorTag: `L1–${topTag}`,
       x: 0.05,
       z: -0.65,
@@ -652,11 +733,11 @@ function buildBuildingEnvironment(cfg: FacilityConfig): EnvironmentConfig {
   const estOccupants = Math.round(420 + floors * 108 + (garageOn ? gDecks * 45 : 0));
   const baseClearMin = Number((8.5 + floors * 0.56 + (garageOn ? gDecks * 0.25 : 0)).toFixed(1));
 
-  return {
+  const result: EnvironmentConfig = {
     id: "building",
     label: "Resort High-Rise + Garage",
     shortLabel: "On Land",
-    subtitle: `${floors}-floor ${tierName} with Casino Podium, Convention & Theater Wings, Porte-Cochère, Loading Dock, Chiller Plant, ${garageOn ? `${gDecks}-deck garage docked ${side.toUpperCase()}` : "standalone site"}, and Rooftop Helipad.`,
+    subtitle: `${floors}-floor ${tierName} with three basement levels (B1–B3), Casino Podium, Convention & Theater Wings, Porte-Cochère, Loading Dock, Chiller Plant, ${garageOn ? `${gDecks}-deck garage docked ${side.toUpperCase()}` : "standalone site"}, and Rooftop Helipad.`,
     occupantLabel: `~${estOccupants.toLocaleString("en-US")} guests, staff & occupants (illustrative model)`,
     baseClearMin,
     benchmarkRef: "Audited 10,000-incident venue benchmark: 30.92 min mean clearance with Pierce vs. 33.9 min baseline; 60M-scenario mean CEP 4.00 m.",
@@ -673,8 +754,10 @@ function buildBuildingEnvironment(cfg: FacilityConfig): EnvironmentConfig {
       { id: "muster_north", label: "North Valet Plaza Muster", mode: "guidance", nodeId: "muster_north" },
       { id: "muster_south", label: garageOn ? "South Garage & Fire-Lane Muster" : "South Promenade Muster", mode: "guidance", nodeId: "muster_south" },
       { id: "nearest_exit", label: "Nearest Open Muster Plaza", mode: "guidance", nodeId: "nearest_exit" },
-      { id: "meet_alex", label: "Meet Alex — L2 Retail Promenade", mode: "meetup", nodeId: "l2_center", partnerName: "Alex", partnerLocationLabel: "L2 Retail Promenade" },
-      { id: "meet_daycare", label: "Reunite — L2 In-Building Daycare Wing", mode: "meetup", nodeId: "l2_daycare", partnerName: "Youth Care Lead", partnerLocationLabel: "L2 In-Building Daycare Wing" },
+      floors === 1
+        ? { id: "meet_alex", label: "Meet Alex — L1 Convention & Ballroom Wing", mode: "meetup", nodeId: "l1_convention", partnerName: "Alex", partnerLocationLabel: "L1 Convention & Ballroom Wing" }
+        : { id: "meet_alex", label: "Meet Alex — L2 Retail Promenade", mode: "meetup", nodeId: "l2_center", partnerName: "Alex", partnerLocationLabel: "L2 Retail Promenade" },
+      { id: "meet_daycare", label: floors === 1 ? "Reunite — L1 In-Building Daycare Wing" : "Reunite — L2 In-Building Daycare Wing", mode: "meetup", nodeId: "l2_daycare", partnerName: "Youth Care Lead", partnerLocationLabel: "L2 In-Building Daycare Wing" },
       { id: "meet_team", label: "Meet Group — North Valet Muster", mode: "meetup", nodeId: "muster_north", partnerName: "Floor Warden", partnerLocationLabel: "North Valet Plaza Muster" },
       {
         id: "pass_land_muster",
@@ -706,6 +789,40 @@ function buildBuildingEnvironment(cfg: FacilityConfig): EnvironmentConfig {
     ],
     hazards,
   };
+
+  for (let bi = 1; bi <= 3; bi++) {
+    const pre = `b${bi}`;
+    result.hazards.push({
+      id: `hz_${pre}`,
+      label: `B${bi} ${basementRooms[bi - 1].name}`,
+      level: -bi,
+      floorTag: `B${bi}`,
+      x: -1,
+      z: 0.1,
+      size: [1.2, 0.4, 1.0],
+      blockedNodes: [`${pre}_center`],
+      wideStandOffNodes: [`${pre}_center`],
+      bottleneckPenaltyMin: 3.2 + bi * 0.4,
+    });
+  }
+
+  // Consistent public floor names throughout routes, timelines, and devices.
+  const rename = (text: string) => text.replace(/\bL(\d+)\b/g, "$1F");
+  for (const n of result.nodes) { n.label = rename(n.label); n.floorTag = rename(n.floorTag); }
+  for (const e of result.edges) { if (e.label) e.label = rename(e.label); }
+  for (const st of result.starts) st.label = rename(st.label);
+  for (const h of result.hazards) { h.label = rename(h.label); h.floorTag = rename(h.floorTag); }
+  for (const d of result.destinations) {
+    d.label = rename(d.label);
+    if (d.partnerLocationLabel) d.partnerLocationLabel = rename(d.partnerLocationLabel);
+    if (d.passDetail) d.passDetail = rename(d.passDetail);
+    if (floors === 1 && d.id === "meet_daycare") d.partnerLocationLabel = "1F In-Building Daycare & Youth Wing";
+    if (floors === 1 && d.id === "pass_inbldg_daycare") {
+      d.label = d.label.replace("2F", "1F");
+      d.passDetail = d.passDetail?.replace("2F", "1F");
+    }
+  }
+  return result;
 }
 
 // ============================================================================
@@ -1354,8 +1471,10 @@ export const ENVIRONMENTS: Record<EnvironmentId, EnvironmentConfig> = {
 };
 
 export function buildCustomHazard(env: EnvironmentConfig, pt: CustomHazardPoint): HazardPlacement {
-  // Snap to closest modeled level in the smart graph if user clicked an intermediate floor (e.g. L42 on a 100F tower)
-  const interior = env.nodes.filter((n) => n.zone !== "exterior");
+  // High-rise incidents affect only the exact selected floor, including basements.
+  const allInterior = env.nodes.filter((n) => n.zone !== "exterior");
+  const sameFloor = env.id === "building" ? allInterior.filter((n) => n.level === pt.level) : [];
+  const interior = sameFloor.length ? sameFloor : allInterior;
   const near = interior
     .map((n) => ({
       n,
@@ -1601,6 +1720,26 @@ export function interpolateFloorLabel(startLabel: string, endLabel: string, frac
   if (!startLabel) return endLabel || "";
   if (!endLabel || startLabel === endLabel || f <= 0.001) return startLabel;
   if (f >= 0.999) return endLabel;
+
+  const buildingIndex = (label: string): number | null => {
+    const t = label.trim();
+    const above = t.match(/^(\d+)F$/);
+    if (above) return parseInt(above[1], 10) - 1;
+    const below = t.match(/^B(\d+)$/);
+    if (below) return -parseInt(below[1], 10);
+    return null;
+  };
+  const ba = buildingIndex(startLabel);
+  const bb = buildingIndex(endLabel);
+  if (ba !== null && bb !== null) return buildingFloorTag(Math.round(ba + (bb - ba) * f));
+  if (ba !== null) {
+    if (f > 0.88) return endLabel;
+    return buildingFloorTag(Math.round(ba + (0 - ba) * (f / 0.88)));
+  }
+  if (bb !== null) {
+    if (f < 0.12) return startLabel;
+    return buildingFloorTag(Math.round(bb * ((f - 0.12) / 0.88)));
+  }
 
   const a = parseFloorNum(startLabel);
   const b = parseFloorNum(endLabel);
@@ -1953,7 +2092,7 @@ export function buildEvacuationTimeline(params: {
   const hazardPointFloorTag = /[–-]/.test(hazard.floorTag)
     ? env.id === "ship"
       ? `Deck ${hazard.level + 1}`
-      : `L${hazard.level + 1}`
+      : env.id === "building" ? buildingFloorTag(hazard.level) : `L${hazard.level + 1}`
     : hazard.floorTag;
 
   // Derive exact waypoint fractions from the real solved graph polylines

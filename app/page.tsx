@@ -30,7 +30,10 @@ export default async function HomePage() {
             <Link className="btn btn-ghost" href="/pierce">Pierce overview</Link>
           </div>
         </div>
-        <HeroSim />
+      </section>
+
+      <section className="shell unified-home-stage" id="venue-builds" aria-label="Interactive 3D venues">
+        <VenueBuildsShowcase />
       </section>
 
       <div className="benchmark-band" style={{ borderTop: "1px solid var(--hairline)", borderBottom: "1px solid var(--hairline)", background: "var(--surface)" }}>
@@ -74,16 +77,14 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="section" id="venue-builds">
+      <section className="section" id="museum-blueprint" aria-label="Horizon Science Museum Architectural Blueprint">
         <div className="shell">
           <div className="section-head">
-            <div className="kicker">6 Separate Configurable 3D Venue Builds + Dynamic Event Timelines</div>
-            <h2>Configure any venue. Inject an emergency. Compare Red vs. Blue min:sec timelines.</h2>
-            <p className="lede">
-              Explore all six configurable 3D builds independently — High-Rise &amp; Resort-Casino, Sporting Stadium, Hospital Campus, Ship &amp; Port Dock, Horizon Science Museum, and Daycare Center — complete with crowd-flood bottleneck modeling, event-by-event evacuation timelines, and synced virtual phone guidance.
-            </p>
+            <div className="kicker">Pierce reference venue</div>
+            <h2>Horizon Science Museum Architectural Blueprint</h2>
+            <p className="lede">Explore the museum floor plan, building systems, and evacuation routes.</p>
           </div>
-          <VenueBuildsShowcase />
+          <HeroSim />
         </div>
       </section>
 

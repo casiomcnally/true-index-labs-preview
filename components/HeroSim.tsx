@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { StableText } from "@/components/StableText";
-import { InstrumentGate } from "@/components/InstrumentGate";
+
 import { SimCanvas } from "@/components/SimCanvas";
 import { useSimClock } from "@/components/useSimClock";
 import { loadSim } from "@/lib/load";
@@ -35,17 +35,9 @@ function HeroMap() {
 }
 
 export function HeroSim() {
-  const [view, setView] = useState<"3d" | "map">("3d");
   return (
-    <div className="hero-visual">
-      {view === "3d" ? <InstrumentGate hero /> : <HeroMap />}
-      <div className="hero-view-switch">
-        <div className="hero-view-segment" role="group" aria-label="Hero visualization">
-          <button type="button" aria-pressed={view === "3d"} onClick={() => setView("3d")}>3D view</button>
-          <button type="button" aria-pressed={view === "map"} onClick={() => setView("map")}>Museum blueprint</button>
-        </div>
-        <span>{view === "3d" ? "Drag to orbit" : "Tap to explore"} · Illustrative simulation</span>
-      </div>
+    <div className="hero-visual museum-blueprint-preserved">
+      <HeroMap />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { cachedVenueEnvironment, sharedVenueAngle, useVenueState, type UnifiedStageProps } from "@/lib/venueStage";
 import { StablePanel } from "@/components/StablePanel";
 import { isMobileViewport, isPageScrolling } from "@/lib/scrollActivity";
 import { registerWebGL, updateWebGL, type WebGLSlot } from "@/lib/webglPool";
@@ -8,6 +9,7 @@ import { clockText, durationText, frameStore, getCommandState, setCommandState, 
 import * as THREE from "three";
 import { createArchitecturalVenues, floorName, hazardIntensity, type ArchitecturalVenues, type CutawayMode } from "@/components/ArchitecturalVenues";
 import "@/app/architecture.css";
+import "@/app/building-stories.css";
 import { buildGroupSimulation, sampleGroup, scatterLocations, type GroupSelection } from "@/lib/groupSim";
 import { createGroupLayer, type createGroupLayer as GroupLayerFactory } from "@/components/GroupLayer";
 import { GroupSelector, GroupTimeline } from "@/components/GroupPanel";
@@ -19,8 +21,8 @@ import {
 } from "@/lib/cameraFocus";
 import { VirtualPhone } from "@/components/VirtualPhone";
 import {
-  buildSuite, defaultStars, DEFAULT_SUITE_OPTIONS, isEmergencyFunction, sampleTrack,
-  suiteEnvironment, positionDistance,
+  buildSuite, defaultStars, DEFAULT_SUITE_OPTIONS, graphIndex, isEmergencyFunction, sampleTrack,
+  suiteEnvironment, positionDistance, functionLabel,
   type SuiteFunction, type SuiteOptions, type SuiteMode,
 } from "@/lib/pierceSuite";
 import { createSuiteScene, type SuiteScene } from "@/components/PierceSuiteScene";
@@ -43,6 +45,9 @@ import {
 import {
   buildCustomHazard,
   buildEnvironmentConfig,
+  BUILDING_FLOOR_PRESETS,
+  buildingFloorTag,
+  normalizeBuildingFloors,
   DEFAULT_FACILITY_CONFIG,
   EMERGENCY_TYPES,
   MID_ROUTE_ENCOUNTERS,
@@ -114,6 +119,7 @@ function addEdges(mesh: THREE.Mesh, color = 0x475569, opacity = 0.5) {
     edges,
     new THREE.LineBasicMaterial({ color, transparent: true, opacity }),
   );
+  line.material.userData.facilityOwned = true;
   mesh.add(line);
 }
 
@@ -144,6 +150,7 @@ function makePad(x: number, y: number, z: number, labelColor: number) {
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.025;
   g.add(disk, ring);
+  ownFacilityMaterials(g);
   return g;
 }
 
@@ -168,6 +175,7 @@ function makeHelipad(x: number, y: number, z: number, radius = 0.42) {
   const barM = new THREE.Mesh(new THREE.BoxGeometry(radius * 0.46, 0.01, 0.05), hMat);
   barM.position.set(0, 0.026, 0);
   g.add(pad, ring, barL, barR, barM);
+  ownFacilityMaterials(g);
   return g;
 }
 
@@ -177,13 +185,30 @@ function formatWalk(sec: number) {
   return m > 0 ? `${m}m ${s}s` : `${s}s`;
 }
 
+function ownFacilityMaterials(group: THREE.Object3D) {
+  group.traverse((o) => {
+    const material = (o as THREE.Mesh).material;
+    if (material) (Array.isArray(material) ? material : [material]).forEach((m) => {
+      if (m) m.userData.facilityOwned = true;
+    });
+  });
+}
+
 function disposeGroup(group: THREE.Group) {
+  const disposed = new Set<THREE.Material>();
   while (group.children.length > 0) {
     const child = group.children[0];
     group.remove(child);
     child.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.geometry) m.geometry.dispose();
+      if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose();
+      if (m.material) (Array.isArray(m.material) ? m.material : [m.material]).forEach((mat) => {
+        if (mat?.userData.facilityOwned && !disposed.has(mat)) {
+          disposed.add(mat);
+          mat.dispose();
+        }
+      });
     });
   }
 }
@@ -280,6 +305,7 @@ export type InstrumentModelProps = {
   venueTitle?: string;
   venueSubtitle?: string;
   hero?: boolean;
+  unified?: UnifiedStageProps;
 };
 
 export function InstrumentModel({
@@ -288,30 +314,40 @@ export function InstrumentModel({
   venueTitle,
   venueSubtitle,
   hero = false,
+  unified,
 }: InstrumentModelProps = {}) {
+  const venueStore = unified?.store;
+  const venueKey = lockedEnvId ?? "building";
+  const restoredVenue = useRef(Boolean(venueStore?.record(venueKey).values.size));
   const command = useCommand();
   const commandId = "cmd-" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
-  const [configOpen, setConfigOpen] = useState(false);
-  const [configTab, setConfigTab] = useState<"facility" | "scenario" | "events" | "group">(hero ? "events" : "facility");
+  const [configOpen, setConfigOpen] = useVenueState(venueStore, venueKey, "configOpen", false);
+  const [configTab, setConfigTab] = useVenueState<"facility" | "scenario" | "events" | "group">(venueStore, venueKey, "configTab", hero ? "events" : "facility");
   const mount = useRef<HTMLDivElement>(null);
-  const [isNearViewport, setIsNearViewport] = useState<boolean>(!lockedEnvId);
+  const [isNearViewport, setIsNearViewport] = useState<boolean>(!lockedEnvId || Boolean(unified));
 
   const [envId, setEnvId] = useState<EnvironmentId>(lockedEnvId ?? "building");
-  const [fn, setFn] = useState<PierceFunction>("guidance");
-  const [facilityConfig, setFacilityConfig] = useState<FacilityConfig>(DEFAULT_FACILITY_CONFIG);
-  const [canvasTool, setCanvasTool] = useState<CanvasTool>("orbit");
+  const [fn, setFn] = useVenueState<PierceFunction>(venueStore, venueKey, "fn", "guidance");
+  const [facilityConfig, setFacilityConfig] = useVenueState<FacilityConfig>(venueStore, venueKey, "facilityConfig", DEFAULT_FACILITY_CONFIG);
+  const [canvasTool, setCanvasTool] = useVenueState<CanvasTool>(venueStore, venueKey, "canvasTool", "orbit");
   const cameraRig = useRef<CameraRig | null>(null);
-  if (!cameraRig.current) cameraRig.current = createCameraRig(lockedEnvId ?? "building");
-  const [cameraFocus, setCameraFocus] = useState<CameraFocus | null>(null);
-  const [autoFocus, setAutoFocus] = useState(false);
-  const [dragMode, setDragMode] = useState<"orbit" | "pan">("orbit");
-  const [cameraLocked, setCameraLocked] = useState(false);
+  if (!cameraRig.current) {
+    const saved = venueStore?.record(venueKey).values.get("cameraRig") as CameraRig | undefined;
+    cameraRig.current = saved ?? createCameraRig(lockedEnvId ?? "building");
+    if (!saved && unified) {
+      cameraRig.current.rotY = cameraRig.current.goalY = sharedVenueAngle();
+    }
+  }
+  const [cameraFocus, setCameraFocus] = useVenueState<CameraFocus | null>(venueStore, venueKey, "cameraFocus", null);
+  const [autoFocus, setAutoFocus] = useVenueState(venueStore, venueKey, "autoFocus", false);
+  const [dragMode, setDragMode] = useVenueState<"orbit" | "pan">(venueStore, venueKey, "dragMode", "orbit");
+  const [cameraLocked, setCameraLocked] = useVenueState(venueStore, venueKey, "cameraLocked", false);
   const [closeUp, setCloseUp] = useState(false);
-  const [cutawayMode, setCutawayMode] = useState<CutawayMode>("auto");
+  const [cutawayMode, setCutawayMode] = useVenueState<CutawayMode>(venueStore, venueKey, "cutawayMode", "auto");
   const cutawayModeRef = useRef<CutawayMode>("auto");
   cutawayModeRef.current = cutawayMode;
   const cutawayStatus = useRef<HTMLSpanElement>(null);
-  const cutawayLevel = useRef(0);
+  const cutawayLevel = useRef<number>((venueStore?.record(venueKey).values.get("cutawayLevel") as number | undefined) ?? 0);
   const [cutawayVisible, setCutawayVisible] = useState(false);
   const changeCutawayMode = (mode: CutawayMode) => {
     cutawayModeRef.current = mode;
@@ -320,38 +356,49 @@ export function InstrumentModel({
   const zoomReadout = useRef<HTMLOutputElement>(null);
   const focusCallout = useRef<HTMLDivElement>(null);
   const focusCalloutText = useRef<HTMLSpanElement>(null);
-  const [customHazard, setCustomHazard] = useState<CustomHazardPoint | null>(null);
+  const [customHazard, setCustomHazard] = useVenueState<CustomHazardPoint | null>(venueStore, venueKey, "customHazard", null);
 
   const env = useMemo(() => {
-    const base = buildEnvironmentConfig(envId, facilityConfig);
-    return hero ? base : suiteEnvironment(base);
-  }, [envId, facilityConfig, hero]);
+    const create = () => {
+      const base = buildEnvironmentConfig(envId, facilityConfig);
+      return hero ? base : suiteEnvironment(base);
+    };
+    return venueStore ? cachedVenueEnvironment(facilityConfig, envId + ":" + hero, create) : create();
+  }, [envId, facilityConfig, hero, venueStore]);
 
-  const [startId, setStartId] = useState<string>(env.defaultStart);
-  const [destId, setDestId] = useState<string>(env.defaultGuidanceDest);
-  const [legacyEmergencyType, setEmergencyType] = useState<EmergencyType>("fire");
-  const [suiteFn, setSuiteFn] = useState<SuiteFunction>("meetup");
-  const [suiteEnabled, setSuiteEnabled] = useState(!hero);
-  const [suiteOptionState, setSuiteOptionState] = useState<{ env: EnvironmentConfig; options: SuiteOptions } | null>(null);
-  const [suiteAlert, setSuiteAlert] = useState<SuiteAlert>({ state: "idle", time: 0 });
-  const suiteOptions = suiteOptionState?.env === env ? suiteOptionState.options : DEFAULT_SUITE_OPTIONS;
+  const [startId, setStartId] = useVenueState<string>(venueStore, venueKey, "startId", env.defaultStart);
+  const [destId, setDestId] = useVenueState<string>(venueStore, venueKey, "destId", env.defaultGuidanceDest);
+  const [legacyEmergencyType, setEmergencyType] = useVenueState<EmergencyType>(venueStore, venueKey, "legacyEmergencyType", "fire");
+  const [suiteFn, setSuiteFn] = useVenueState<SuiteFunction>(venueStore, venueKey, "suiteFn", "meetup");
+  const [suiteEnabled, setSuiteEnabled] = useVenueState(venueStore, venueKey, "suiteEnabled", !hero);
+  const [suiteOptionState, setSuiteOptionState] = useVenueState<{ env: EnvironmentConfig; options: SuiteOptions } | null>(venueStore, venueKey, "suiteOptionState", null);
+  const [suiteAlert, setSuiteAlert] = useVenueState<SuiteAlert>(venueStore, venueKey, "suiteAlert", { state: "idle", time: 0 });
+  const suiteOptions = useMemo<SuiteOptions>(() => {
+    if (!suiteOptionState) return DEFAULT_SUITE_OPTIONS;
+    if (suiteOptionState.env === env) return suiteOptionState.options;
+    if (suiteOptionState.env.id !== "building" || env.id !== "building") return DEFAULT_SUITE_OPTIONS;
+    const ids = new Set(env.nodes.map((n) => n.id));
+    const keep = (id: string) => id && !id.startsWith("amenity_") && ids.has(id) ? id : "";
+    const o = suiteOptionState.options;
+    return { ...o, meetup: keep(o.meetup), drop: keep(o.drop), handoff: keep(o.handoff), incident: keep(o.incident), poi: "" };
+  }, [suiteOptionState, env]);
   const emergencyType: EmergencyType = !suiteEnabled ? legacyEmergencyType :
     suiteFn === "fire" ? "fire" :
     suiteFn === "medical" ? "medical" :
     suiteFn === "security" || suiteFn === "missing" ? "threat" :
     suiteFn === "blocked" || suiteFn === "shelter" ? "structural" : "none";
-  const [hazardId, setHazardId] = useState<string>(env.defaultHazard);
-  const [encounterType, setEncounterType] = useState<EncounterType>("none");
-  const [draftEncounterType, setDraftEncounterType] = useState<ActiveEncounterType>("twisted-ankle");
-  const [draftEncounterTimeSec, setDraftEncounterTimeSec] = useState<number>(45);
-  const [scheduledEncounters, setScheduledEncounters] = useState<ScheduledEncounter[]>([]);
-  const [encounterAlerts, setEncounterAlerts] = useState<Record<string, { state: EncounterAlertState; timeSec: number }>>({});
+  const [hazardId, setHazardId] = useVenueState<string>(venueStore, venueKey, "hazardId", env.defaultHazard);
+  const [encounterType, setEncounterType] = useVenueState<EncounterType>(venueStore, venueKey, "encounterType", "none");
+  const [draftEncounterType, setDraftEncounterType] = useVenueState<ActiveEncounterType>(venueStore, venueKey, "draftEncounterType", "twisted-ankle");
+  const [draftEncounterTimeSec, setDraftEncounterTimeSec] = useVenueState<number>(venueStore, venueKey, "draftEncounterTimeSec", 45);
+  const [scheduledEncounters, setScheduledEncounters] = useVenueState<ScheduledEncounter[]>(venueStore, venueKey, "scheduledEncounters", []);
+  const [encounterAlerts, setEncounterAlerts] = useVenueState<Record<string, { state: EncounterAlertState; timeSec: number }>>(venueStore, venueKey, "encounterAlerts", {});
 
-  const [explodeUi, setExplodeUi] = useState(0.2);
-  const [playing, setPlaying] = useState(true);
-  const [activeStep, setActiveStep] = useState(0);
-  const [simTimeSec, setSimTimeSec] = useState(0);
-  const simClock = useRef(0);
+  const [explodeUi, setExplodeUi] = useVenueState(venueStore, venueKey, "explodeUi", 0.2);
+  const [playing, setPlaying] = useVenueState(venueStore, venueKey, "playing", true);
+  const [activeStep, setActiveStep] = useVenueState(venueStore, venueKey, "activeStep", 0);
+  const [simTimeSec, setSimTimeSec] = useVenueState(venueStore, venueKey, "simTimeSec", 0);
+  const simClock = useRef(simTimeSec);
   const simEndHold = useRef(0);
   const panelRef = useRef<HTMLDivElement>(null);
   const [panelVisible, setPanelVisible] = useState(false);
@@ -376,10 +423,15 @@ export function InstrumentModel({
     if (hazardId !== "__custom__" && !env.hazards.some((h) => h.id === hazardId)) {
       setHazardId(env.defaultHazard);
     }
+    if (hazardId === "__custom__" && customHazard && envId === "building" &&
+        !env.nodes.some((n) => n.level === customHazard.level && n.zone !== "exterior")) {
+      setCustomHazard(null);
+      setHazardId(env.defaultHazard);
+    }
     if (envId !== "building" && canvasTool === "drag-garage") {
       setCanvasTool("orbit");
     }
-  }, [env, fn, startId, destId, hazardId, envId, canvasTool]);
+  }, [env, fn, startId, destId, hazardId, customHazard, envId, canvasTool]);
 
   const resetSim = () => {
     simClock.current = 0;
@@ -456,10 +508,18 @@ export function InstrumentModel({
                 ? 2
                 : 1;
 
-  const [groupStored, setGroupStored] = useState<{ env: EnvironmentConfig; selection: GroupSelection; seed: number } | null>(null);
+  const [groupStored, setGroupStored] = useVenueState<{ env: EnvironmentConfig; selection: GroupSelection; seed: number } | null>(venueStore, venueKey, "groupStored", null);
   const groupSelection = useMemo<GroupSelection>(() => {
     if (groupStored && groupStored.env === env) return groupStored.selection;
-    return { count: groupStored?.selection.count ?? 3, friends: scatterLocations(env, env.defaultStart) };
+    const defaults = scatterLocations(env, env.defaultStart);
+    if (groupStored && env.id === "building" && groupStored.env.id === "building") {
+      const validIds = new Set(env.nodes.map((n) => n.id));
+      return {
+        count: groupStored.selection.count,
+        friends: groupStored.selection.friends.map((id, i) => validIds.has(id) ? id : (defaults[i] ?? env.defaultStart)),
+      };
+    }
+    return { count: groupStored?.selection.count ?? 3, friends: defaults };
   }, [groupStored, env]);
   const suiteStars = useMemo(() => Array.from({ length: Math.min(10, groupSelection.count) }, (_, i) => ({
     id: i,
@@ -510,15 +570,28 @@ export function InstrumentModel({
     setDraftEncounterTimeSec((prev) => Math.max(5, Math.min(maxScheduleSec, prev)));
   }, [maxScheduleSec]);
 
+  const scenarioSignature = [envId, fn, startId, destId, emergencyType, hazardId, customHazard, facilityConfig];
+  const previousEncounterReset = useRef(scenarioSignature);
+  const previousTimeReset = useRef(scenarioSignature);
+  const changedSignature = (previous: unknown[]) => previous.some((v, i) => !Object.is(v, scenarioSignature[i]));
+
   useEffect(() => {
+    const changed = changedSignature(previousEncounterReset.current);
+    previousEncounterReset.current = scenarioSignature;
+    if (restoredVenue.current && !changed) return;
     setScheduledEncounters([]);
     setEncounterAlerts({});
     setEncounterType("none");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [envId, fn, startId, destId, emergencyType, hazardId, customHazard, facilityConfig]);
 
   useEffect(() => {
+    const changed = changedSignature(previousTimeReset.current);
+    previousTimeReset.current = scenarioSignature;
+    if (restoredVenue.current && !changed) return;
     setActiveStep(0);
     resetSim();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [envId, fn, startId, destId, emergencyType, hazardId, customHazard, facilityConfig]);
 
   const webglSlot = useRef<WebGLSlot | null>(null);
@@ -531,7 +604,7 @@ export function InstrumentModel({
     const slot: WebGLSlot = {
       el,
       near: false,
-      active: !lockedEnvId,
+      active: !lockedEnvId || Boolean(unified),
       used: performance.now(),
       set: setIsNearViewport,
     };
@@ -572,7 +645,12 @@ export function InstrumentModel({
   const groupBlue = useMemo(() => suiteGroupSamples("blue"), [groupSim, simTimeSec, explodeUi, totalLevels, suite]);
   const groupRed = useMemo(() => suiteGroupSamples("red"), [groupSim, simTimeSec, explodeUi, totalLevels, suite]);
 
+  const previousAlertDeps = useRef<unknown[]>([env, startId, groupSelection, suiteFn, suiteEnabled]);
   useEffect(() => {
+    const current = [env, startId, groupSelection, suiteFn, suiteEnabled];
+    const changed = previousAlertDeps.current.some((v, i) => !Object.is(v, current[i]));
+    previousAlertDeps.current = current;
+    if (restoredVenue.current && !changed) return;
     setSuiteAlert({ state: "idle", time: 0 });
   }, [env, startId, groupSelection, suiteFn, suiteEnabled]);
   const blueSnap = useMemo(() => deviceSnapshot(route, env, simTimeSec), [route, env, simTimeSec]);
@@ -852,7 +930,7 @@ export function InstrumentModel({
   };
 
   const stepCutawayFloor = (delta: number) => {
-    const next = Math.max(0, Math.min(totalLevels - 1, cutawayLevel.current + delta));
+    const next = Math.max(envId === "building" ? -3 : 0, Math.min(totalLevels - 1, cutawayLevel.current + delta));
     const nodes = env.nodes.filter((n) => n.level === next && n.zone !== "exterior");
     const node = nodes.find((n) => n.id.endsWith("_center")) ?? nodes[0];
     const y = getLevelY(envId, next, explodeUi, totalLevels) + 0.12;
@@ -953,6 +1031,7 @@ export function InstrumentModel({
       const body = new THREE.Mesh(new THREE.BoxGeometry(0.28, h, len), mat);
       body.position.y = h / 2;
       addEdges(body, 0x334155, 0.35);
+      mat.userData.facilityOwned = true;
       vg.add(body);
       return vg;
     };
@@ -1011,6 +1090,7 @@ export function InstrumentModel({
       if (sig === lastFacilitySig) return;
       lastFacilitySig = sig;
 
+      architecture?.releaseFacility(facilityGroup);
       architecture?.clear();
       disposeGroup(facilityGroup);
       clickableMeshes = [];
@@ -1020,7 +1100,7 @@ export function InstrumentModel({
       // 1. HIGH-RISE & VEGAS RESORT-CASINO (2 TO 100 FLOORS, INSTANCEDMESH)
       // =======================================================================
       if (curEnvId === "building") {
-        const floors = Math.max(2, Math.min(100, cfg.buildingFloors));
+        const floors = normalizeBuildingFloors(cfg.buildingFloors);
         const garageOn = cfg.garageEnabled;
         const gDecks = garageOn ? Math.max(1, Math.min(8, cfg.garageDecks)) : 0;
         const side = cfg.garageSide;
@@ -1061,7 +1141,7 @@ export function InstrumentModel({
         const podiumCount = Math.min(3, floors);
         for (let i = 0; i < podiumCount; i++) {
           const y = getLevelY("building", i, explode, totL);
-          const tag = `L${i + 1}`;
+          const tag = buildingFloorTag(i);
           // Main Casino / Podium Slab
           const pSlab = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.09, 3.0), slabMat);
           pSlab.position.set(-1.0, y, 0.1);
@@ -1108,7 +1188,15 @@ export function InstrumentModel({
           }
         }
 
-        // HIGH-RISE TOWER (L4..L100) using Three.js InstancedMesh for silky-smooth 60 FPS!
+        for (let lv = -3; lv <= -1; lv++) {
+          const basement = new THREE.Mesh(new THREE.BoxGeometry(4.84, 0.09, 3.04), slabMat);
+          basement.position.set(-1, getLevelY("building", lv, explode, totL), 0.1);
+          basement.userData = { clickableFloor: true, level: lv, floorTag: buildingFloorTag(lv), zoneLabel: "Basement" };
+          facilityGroup.add(basement);
+          clickableMeshes.push(basement);
+        }
+
+        // HIGH-RISE TOWER using Three.js InstancedMesh for silky-smooth 60 FPS!
         if (floors > 3) {
           const towerCount = floors - 3;
           const slabGeo = new THREE.BoxGeometry(2.75, 0.065, 1.95);
@@ -1214,7 +1302,7 @@ export function InstrumentModel({
             bw.position.set(cx, y1, 0.1);
             addEdges(bw, 0x475569, 0.5);
             facilityGroup.add(bw);
-            if (gDecks >= 2) {
+            if (gDecks >= 2 && floors >= 2) {
               const sb = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.36, 0.48), glassMat);
               sb.position.set(cx, y2 + 0.18, 0.1);
               addEdges(sb, 0x1d4ed8, 0.7);
@@ -1226,7 +1314,7 @@ export function InstrumentModel({
             bw.position.set(-1.0, y1, cz);
             addEdges(bw, 0x475569, 0.5);
             facilityGroup.add(bw);
-            if (gDecks >= 2) {
+            if (gDecks >= 2 && floors >= 2) {
               const sb = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.36, 0.95), glassMat);
               sb.position.set(-1.0, y2 + 0.18, cz);
               addEdges(sb, 0x1d4ed8, 0.7);
@@ -2574,6 +2662,7 @@ export function InstrumentModel({
 
 
     const raycaster = new THREE.Raycaster();
+    raycaster.layers.enable(1);
     const pointerNdc = new THREE.Vector2();
     const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
@@ -2683,9 +2772,16 @@ export function InstrumentModel({
       const k = reduced ? 1 : 1 - Math.exp(-dt / 145);
       const fastK = reduced ? 1 : 1 - Math.exp(-dt / 65);
 
-      if (allowSpin && !draggingOrbit && !draggingGarage && tool === "orbit" && !reduced && !rig.focus && !rig.manual) {
+      if (unified && !draggingOrbit && !draggingGarage && !reduced && !rig.focus && !rig.manual) {
+        rig.goalY = sharedVenueAngle();
+        rig.rotY = rig.goalY;
+      } else if (allowSpin && !draggingOrbit && !draggingGarage && tool === "orbit" && !reduced && !rig.focus && !rig.manual) {
         rig.goalY += 0.0012;
         rig.rotY = rig.goalY;
+      }
+      if (unified) {
+        el.dataset.rotation = rig.rotY.toFixed(4);
+        el.dataset.manual = String(rig.manual);
       }
 
       const angle = Math.atan2(Math.sin(rig.goalY - rig.rotY), Math.cos(rig.goalY - rig.rotY));
@@ -2721,7 +2817,7 @@ export function InstrumentModel({
       root.updateMatrixWorld(true);
 
       const topHeight = getLevelY(curEnvId, Math.max(0, totL - 1), explode, totL);
-      const targetY = curEnvId === "daycare" ? 0.35 : Math.max(0.7, topHeight * 0.48);
+      const targetY = curEnvId === "daycare" ? 0.35 : curEnvId === "building" ? Math.max(-0.15, topHeight * 0.48 - 0.55) : Math.max(0.7, topHeight * 0.48);
       const baseDist = venueCameraFactor(curEnvId, totL, explode);
       const narrowFit = camera.aspect < 1.4 ? Math.min(1.65, Math.sqrt(1.4 / Math.max(0.3, camera.aspect)) * 1.12) : 0.9;
       const overview = new THREE.Vector3(0, targetY, 0);
@@ -2878,15 +2974,15 @@ export function InstrumentModel({
         const f = rig.focus;
         if (f.kind === "group" && stArch.suite) {
           const actor = stArch.suite.actors[f.memberIndex ?? 0] ?? stArch.suite.actors[0];
-          exactFocusLevel = Math.max(0, Math.round(sampleTrack(stArch.env, actor[f.track ?? "blue"], t).level));
+          exactFocusLevel = Math.max(curEnvId === "building" ? -3 : 0, Math.round(sampleTrack(stArch.env, actor[f.track ?? "blue"], t).level));
         } else if (f.kind === "group") {
           const samples = sampleGroup(stArch.groupSim, t, explode, totL, f.track ?? "blue");
-          exactFocusLevel = Math.max(0, (samples[f.memberIndex ?? 0] ?? samples[0]).level);
+          exactFocusLevel = Math.max(curEnvId === "building" ? -3 : 0, (samples[f.memberIndex ?? 0] ?? samples[0]).level);
         } else if (f.kind === "incident" && stArch.emergencyType !== "none") {
           exactFocusLevel = stArch.activeHazard.level;
         } else if (f.kind === "node" || f.kind === "exit") {
           const n = f.nodeId ? stArch.env.nodes.find((node) => node.id === f.nodeId) : undefined;
-          if (n) exactFocusLevel = Math.max(0, n.level);
+          if (n) exactFocusLevel = Math.max(curEnvId === "building" ? -3 : 0, n.level);
         } else if (totL > 30 && f.kind !== "point") {
           // Tall towers compress floor spacing below the height of the markers.
           let best = 0;
@@ -2898,11 +2994,35 @@ export function InstrumentModel({
           exactFocusLevel = best;
         }
       }
+      let activeLevels: number[] | undefined;
+      if (curEnvId === "building" && architecture &&
+          (cutawayModeRef.current === "cutaway" || (cutawayModeRef.current === "auto" && rig.zoom > 1.35) || architecture.getPeel() > 0.001)) {
+        activeLevels = [];
+        const ix = graphIndex(stArch.env).nodes;
+        if (stArch.suite) {
+          for (const actor of stArch.suite.actors) {
+            const start = ix.get(actor.blue.start);
+            if (start) activeLevels.push(start.level);
+          }
+          for (const actor of stArch.suite.actors) {
+            activeLevels.push(Math.round(sampleTrack(stArch.env, actor.blue, t).level));
+          }
+          const target = ix.get(stArch.suite.target);
+          if (target) activeLevels.push(target.level);
+        } else {
+          for (const member of stArch.groupSim.members) {
+            const start = member.blue.nodes[0];
+            if (start) activeLevels.push(start.level);
+          }
+          for (const member of sampleGroup(stArch.groupSim, t, explode, totL, "blue")) activeLevels.push(member.level);
+        }
+      }
       const arch = architecture?.update({
         zoom: rig.zoom,
         mode: cutawayModeRef.current,
         focus: archFocus,
         focusLevel: exactFocusLevel,
+        activeLevels,
         time: t,
         now,
         dt,
@@ -3011,6 +3131,17 @@ export function InstrumentModel({
       else simScene?.layoutLabels();
       applySceneTheme();
       renderer.render(scene, camera);
+      if (curEnvId === "building" && architecture) {
+        const stats = architecture.getStats();
+        const value = JSON.stringify({
+          ...stats,
+          calls: renderer.info.render.calls,
+          frameTriangles: renderer.info.render.triangles,
+          geometries: renderer.info.memory.geometries,
+          textures: renderer.info.memory.textures,
+        });
+        if (el.dataset.renderStats !== value) el.dataset.renderStats = value;
+      }
       if (allowSpin) {
         frameCount++;
         const elapsed = now - frameStart;
@@ -3160,7 +3291,7 @@ export function InstrumentModel({
       if (ud.zoneLabel) {
         const nearNode = nearest && Math.hypot(nearest.x - local.x, nearest.z - local.z) < 1.1;
         const floor = level !== undefined
-          ? ud.isInstancedShip ? "Deck " + (level + 1) : ud.isInstancedGarage ? "P" + (level + 1) : ud.floorTag ?? "L" + (level + 1)
+          ? ud.isInstancedShip ? "Deck " + (level + 1) : ud.isInstancedGarage ? "P" + (level + 1) : st.envId === "building" ? buildingFloorTag(level) : ud.floorTag ?? "L" + (level + 1)
           : "";
         label = nearNode && nearest && (level === undefined || nearest.level === level)
           ? nearest.label
@@ -3201,7 +3332,7 @@ export function InstrumentModel({
               ? "Deck " + (level + 1)
               : ud.isInstancedGarage
                 ? "P" + (level + 1)
-                : "L" + (level + 1);
+                : curEnvId === "building" ? buildingFloorTag(level) : "L" + (level + 1);
           }
           callbacksRef.current.onInjectHazard({
             x: Number(localPt.x.toFixed(2)),
@@ -3673,6 +3804,37 @@ export function InstrumentModel({
     return [0, ...Array.from({ length: limit }, (_, i) => valid[Math.round((i * (valid.length - 1)) / (limit - 1))])];
   };
 
+  const saveVenue = useRef<(() => void) | null>(null);
+  if (venueStore) {
+    saveVenue.current = () => {
+      const record = venueStore.record(venueKey);
+      const values: Record<string, unknown> = {
+        configOpen, configTab, fn, facilityConfig, canvasTool, cameraFocus, autoFocus, dragMode, cameraLocked, cutawayMode, customHazard, startId, destId, legacyEmergencyType, suiteFn, suiteEnabled, suiteOptionState, suiteAlert, hazardId, encounterType, draftEncounterType, draftEncounterTimeSec, scheduledEncounters, encounterAlerts, explodeUi, playing, activeStep, groupStored,
+        simTimeSec: simClock.current,
+        cameraRig: cameraRig.current,
+        cutawayLevel: cutawayLevel.current,
+      };
+      for (const [key, value] of Object.entries(values)) record.values.set(key, value);
+      record.preview = {
+        env: envId, cfg: facilityConfig, total: totalLevels, explode: explodeUi,
+        emergency: emergencyType, hazard: activeHazard, time: simClock.current,
+        duration: Math.max(route.timeline.withoutPierceSec, route.timeline.withPierceSec),
+        fnLabel: suiteEnabled ? functionLabel(suiteFn) : (EMERGENCY_TYPES.find((e) => e.id === emergencyType)?.shortLabel ?? "Simulation"),
+        suiteFunction: suiteEnabled ? suiteFn : undefined,
+      };
+    };
+  }
+  useLayoutEffect(() => { saveVenue.current?.(); });
+  useLayoutEffect(() => {
+    if (!venueStore) return;
+    const flush = () => saveVenue.current?.();
+    venueStore.flush = flush;
+    return () => {
+      flush();
+      if (venueStore.flush === flush) venueStore.flush = null;
+    };
+  }, [venueStore]);
+
   const suiteDevice = suite ? {
     sim: suite, time: simTimeSec, playing, alert: suiteAlert,
     onAlert: sendSuiteAlert,
@@ -3681,7 +3843,7 @@ export function InstrumentModel({
   } : undefined;
 
   return (
-    <div className={"panel command-venue" + (hero ? " command-hero-venue" : "")} ref={panelRef} data-command-id={commandId}>
+    <div className={"panel command-venue" + (hero ? " command-hero-venue" : "") + (unified ? " unified-venue" : "")} ref={panelRef} data-command-id={commandId} data-venue={envId}>
       {/* Top Header: Dedicated Venue Build or Multi-World Sandbox + 3 Pierce Capabilities */}
       <div className="panel-pad demo-top">
         <div>
@@ -3692,7 +3854,7 @@ export function InstrumentModel({
           </span>
           <h3 style={{ marginTop: 10 }}>
             {venueTitle ||
-              "Configure any facility up to 100 floors or 20 ship decks, inject an emergency anywhere, and run it"}
+              "Configure buildings from 1 to 125 stories, including basements, or ships up to 20 decks, inject an emergency anywhere, and run it"}
           </h3>
           <p className="muted" style={{ margin: "6px 0 0", maxWidth: "52rem" }}>
             {venueSubtitle || env.subtitle}
@@ -3850,50 +4012,53 @@ export function InstrumentModel({
       <div className="cfg-bar" aria-label="Parametric Facility Configurator">
         {envId === "building" && (
           <>
-            <div className="cfg-group">
-              <span className="cfg-label">Tower Scale</span>
-              <div className="cfg-dock-row">
-                {[
-                  { label: "Office · 6F", f: 6 },
-                  { label: "Hotel · 25F", f: 25 },
-                  { label: "Vegas Resort · 60F", f: 60 },
-                  { label: "Supertall · 100F", f: 100 },
-                ].map((p) => (
-                  <button
-                    key={p.f}
-                    type="button"
-                    className={"cfg-pill" + (facilityConfig.buildingFloors === p.f ? " active" : "")}
-                    onClick={() => setFacilityConfig((c) => ({ ...c, buildingFloors: p.f }))}
-                  >
-                    {p.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="cfg-group">
-              <span className="cfg-label">Floors (2–100)</span>
-              <div className="cfg-stepper">
+            <div className="cfg-group building-story-control">
+              <span className="cfg-label">Building Stories</span>
+              <div className="building-story-row">
                 <button
                   type="button"
                   className="cfg-btn"
-                  aria-label="Remove building floor"
-                  disabled={facilityConfig.buildingFloors <= 2}
-                  onClick={() => setFacilityConfig((c) => ({ ...c, buildingFloors: Math.max(2, c.buildingFloors - 1) }))}
+                  aria-label="Previous building story preset"
+                  disabled={facilityConfig.buildingFloors <= 1}
+                  onClick={() => setFacilityConfig((c) => {
+                    const i = BUILDING_FLOOR_PRESETS.indexOf(normalizeBuildingFloors(c.buildingFloors) as typeof BUILDING_FLOOR_PRESETS[number]);
+                    return { ...c, buildingFloors: BUILDING_FLOOR_PRESETS[Math.max(0, i - 1)] };
+                  })}
+                >−</button>
+                <select
+                  aria-label="Building stories"
+                  data-testid="building-stories"
+                  value={facilityConfig.buildingFloors}
+                  onChange={(e) => {
+                    const value = Number(e.target.value);
+                    if ((BUILDING_FLOOR_PRESETS as readonly number[]).includes(value)) {
+                      setFacilityConfig((c) => ({ ...c, buildingFloors: value }));
+                    }
+                  }}
                 >
-                  −
-                </button>
-                <span className="cfg-val mono">{facilityConfig.buildingFloors}</span>
+                  <optgroup label="Low- and mid-rise">
+                    {BUILDING_FLOOR_PRESETS.filter((f) => f <= 12).map((f) => (
+                      <option key={f} value={f}>{f} {f === 1 ? "story" : "stories"}</option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="High-rise">
+                    {BUILDING_FLOOR_PRESETS.filter((f) => f > 12).map((f) => (
+                      <option key={f} value={f}>{f} stories</option>
+                    ))}
+                  </optgroup>
+                </select>
                 <button
                   type="button"
                   className="cfg-btn"
-                  aria-label="Add building floor"
-                  disabled={facilityConfig.buildingFloors >= 100}
-                  onClick={() => setFacilityConfig((c) => ({ ...c, buildingFloors: Math.min(100, c.buildingFloors + 1) }))}
-                >
-                  +
-                </button>
+                  aria-label="Next building story preset"
+                  disabled={facilityConfig.buildingFloors >= 125}
+                  onClick={() => setFacilityConfig((c) => {
+                    const i = BUILDING_FLOOR_PRESETS.indexOf(normalizeBuildingFloors(c.buildingFloors) as typeof BUILDING_FLOOR_PRESETS[number]);
+                    return { ...c, buildingFloors: BUILDING_FLOOR_PRESETS[Math.min(BUILDING_FLOOR_PRESETS.length - 1, i + 1)] };
+                  })}
+                >+</button>
               </div>
+              <span className="building-basement-note">Includes basements B1, B2 &amp; B3</span>
             </div>
 
             <div className="cfg-group">
@@ -4135,6 +4300,34 @@ export function InstrumentModel({
             ))}
           </select>
         </label>
+
+        {envId === "building" && (
+          <label className="demo-field">
+            <span>Emergency Floor</span>
+            <select
+              aria-label="Emergency floor"
+              disabled={emergencyType === "none"}
+              value={hazardId === "__custom__" && customHazard ? String(customHazard.level) : ""}
+              onChange={(e) => {
+                if (e.target.value === "") {
+                  setCustomHazard(null);
+                  setHazardId(env.defaultHazard);
+                  return;
+                }
+                const level = Number(e.target.value);
+                const node = env.nodes.find((n) => n.level === level && n.zone === "building" && n.id.endsWith("_center"));
+                if (!node) return;
+                setCustomHazard({ x: node.x, z: node.z, level, floorTag: buildingFloorTag(level), zoneLabel: node.label });
+                setHazardId("__custom__");
+              }}
+            >
+              <option value="">Use selected emergency location</option>
+              {[...new Set(env.nodes.filter((n) => n.zone === "building").map((n) => n.level))].sort((a, b) => a - b).map((lv) => (
+                <option key={lv} value={String(lv)}>{buildingFloorTag(lv)}</option>
+              ))}
+            </select>
+          </label>
+        )}
 
         <label className="demo-field">
           <span>5. Mid-Route Encounter</span>

@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import {
-  getLevelY, getShipScale,
+  getLevelY, getShipScale, buildingFloorTag,
   type EnvironmentId, type FacilityConfig, type HazardPlacement,
   type EmergencyType, type PierceFunction,
 } from "@/lib/buildingGraph";
@@ -16,6 +16,9 @@ const ROOF = 2;
 const INT = 3;
 const HIDE = 4;
 const ANNEX = 5;
+const BAND = 6;
+const SUB = 7;
+const GROUND_COVER = 8;
 
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const smooth = (a: number, b: number, v: number) => {
@@ -29,6 +32,7 @@ export function hazardIntensity(t: number, duration: number) {
 }
 
 export function floorName(env: EnvironmentId, level: number, short = false) {
+  if (env === "building") return buildingFloorTag(level);
   const n = String(level + 1).padStart(2, "0");
   if (short) return (env === "ship" ? "DK " : "FL ") + n;
   return (env === "ship" ? "Deck " : env === "arena" ? "Level " : "Floor ") + (level + 1);
@@ -89,6 +93,11 @@ const SPECS: Record<string, MatSpec> = {
   lamp: { color: 0xfff4d8, night: 0xffedc4, rough: 0.4, emissive: 0xffe6b0 },
   play: { color: 0xc9a77d, night: 0x806b53, rough: 0.95 },
   playGreen: { color: 0x8eaa91, night: 0x526f59, rough: 0.95 },
+  subFloor: { color: 0x59636a, night: 0x343d46, rough: 0.9 },
+  subWall: { color: 0x46515a, night: 0x2b343d, rough: 0.88 },
+  subAccent: { color: 0xd6ad55, night: 0xa88a49, rough: 0.65 },
+  vault: { color: 0x71818b, night: 0x4b5963, rough: 0.35, metal: 0.65 },
+  towerGlass: { color: 0xffffff, map: "glass", rough: 0.2, metal: 0.38, emissive: 0xffffff, emissiveMap: "glassLit", double: true },
 };
 
 const textureCache = new Map<string, THREE.CanvasTexture>();
@@ -323,6 +332,7 @@ export type ArchitectureFrame = {
   mode: CutawayMode;
   focus: THREE.Vector3 | null;
   focusLevel?: number;
+  activeLevels?: number[];
   time: number;
   now: number;
   dt: number;
@@ -377,6 +387,8 @@ function hullHalf(x: number, length: number, beam: number) {
   return (1 - t) * (1 - t) * b + 2 * (1 - t) * t * b;
 }
 
+const environmentMaps = new WeakMap<THREE.WebGLRenderer, { target: THREE.WebGLRenderTarget; users: number }>();
+
 export function createArchitecturalVenues(scene: THREE.Scene, renderer: THREE.WebGLRenderer, reduced: boolean) {
   const group = new THREE.Group();
   group.name = "architectural-venues";
@@ -392,15 +404,25 @@ export function createArchitecturalVenues(scene: THREE.Scene, renderer: THREE.We
     uArchPeel: { value: 0 },
     uArchFloors: { value: floorTexture },
     uArchMotion: { value: reduced ? 0 : 1 },
+    uArchCut: { value: 1000 },
+    uArchBasementCut: { value: 0 },
+    uArchPitch: { value: new THREE.Vector2(0.52, 0.46) },
   };
 
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const room = new RoomEnvironment();
-  const envTarget = pmrem.fromScene(room, 0.04);
+  let sharedEnvironment = environmentMaps.get(renderer);
+  if (!sharedEnvironment) {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const room = new RoomEnvironment();
+    sharedEnvironment = { target: pmrem.fromScene(room, 0.04), users: 0 };
+    room.dispose();
+    pmrem.dispose();
+    environmentMaps.set(renderer, sharedEnvironment);
+  }
+  const ownedEnvironment = sharedEnvironment;
+  ownedEnvironment.users++;
+  const envTarget = ownedEnvironment.target;
   scene.environment = envTarget.texture;
   scene.environmentIntensity = 0.48;
-  room.dispose();
-  pmrem.dispose();
 
   const mobile = window.innerWidth < 800 || (navigator.hardwareConcurrency || 8) <= 4;
   let quality = mobile ? 0.6 : 1;
@@ -414,6 +436,8 @@ export function createArchitecturalVenues(scene: THREE.Scene, renderer: THREE.We
   baseGeometries.set("sphere", new THREE.SphereGeometry(0.5, 16, 12));
   baseGeometries.set("dome", new THREE.SphereGeometry(0.5, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2));
   baseGeometries.set("cone", new THREE.ConeGeometry(0.5, 1, 20));
+  baseGeometries.set("cylLow", new THREE.CylinderGeometry(0.5, 0.5, 1, 12));
+  baseGeometries.set("sphereLow", new THREE.SphereGeometry(0.5, 8, 6));
 
   let batches = new Map<string, Batch>();
   let customId = 0;
@@ -436,7 +460,10 @@ attribute vec2 aArchUv;
 uniform float uArchPeel;
 uniform sampler2D uArchFloors;
 uniform float uArchMotion;
+uniform float uArchBasementCut;
 varying float vArchAlpha;
+varying float vArchY;
+varying float vArchBand;
 `)
         .replace("#include <uv_vertex>", `#include <uv_vertex>
 #ifdef USE_MAP
@@ -469,28 +496,48 @@ if (archRole > 0.5 && archRole < 1.5) {
   archAlpha = 1.0 - smoothstep(0.0, 1.0, uArchPeel) * 0.88;
   archMove = vec3(aArch.z * 0.35, 0.35, aArch.w * 0.35) * uArchPeel * uArchMotion;
 }
+if (archRole > 5.5 && archRole < 6.5) {
+  float front = (aArch.z + aArch.w) > 0.0 ? 1.0 : 0.0;
+  float localPeel = front > 0.5 ? smoothstep(0.0, 0.82, uArchPeel) : smoothstep(0.12, 1.0, uArchPeel);
+  archAlpha = 1.0 - localPeel;
+  archMove = vec3(aArch.z * 0.65, 0.12 + 0.18 * front, aArch.w * 0.65) * localPeel * uArchMotion;
+} else if (archRole > 6.5 && archRole < 7.5) {
+  archAlpha = archFloor;
+} else if (archRole > 7.5 && archRole < 8.5) {
+  archAlpha = 1.0 - uArchBasementCut;
+}
 vArchAlpha = archAlpha;
 vec4 mvPosition = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
 mvPosition = instanceMatrix * mvPosition;
 #endif
+vArchY = mvPosition.y;
+vArchBand = archRole > 5.5 && archRole < 6.5 ? 1.0 : 0.0;
 mvPosition.xyz += archMove;
 mvPosition = modelViewMatrix * mvPosition;
 gl_Position = projectionMatrix * mvPosition;
 `);
       shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", "#include <common>\nvarying float vArchAlpha;")
+        .replace("#include <common>", "#include <common>\nvarying float vArchAlpha;\nvarying float vArchY;\nvarying float vArchBand;\nuniform float uArchCut;\nuniform float uArchPeel;\nuniform vec2 uArchPitch;")
         .replace("#include <color_fragment>", `#include <color_fragment>
-if (vArchAlpha < 0.008) discard;
-diffuseColor.a *= vArchAlpha;
+float archFragmentAlpha = vArchAlpha;
+if (vArchBand > 0.5 && uArchCut < 999.0) {
+  float podiumTop = 0.14 + 2.0 * uArchPitch.x;
+  float bandFloor = vArchY < podiumTop
+    ? floor((vArchY - 0.14 + 0.004) / uArchPitch.x)
+    : 2.0 + floor((vArchY - podiumTop + 0.004) / uArchPitch.y);
+  if (bandFloor > uArchCut + 0.5) archFragmentAlpha *= 1.0 - uArchPeel;
+}
+if (archFragmentAlpha < 0.008) discard;
+diffuseColor.a *= archFragmentAlpha;
 `);
     };
-    material.customProgramCacheKey = () => "architectural-cutaway-v1";
+    material.customProgramCacheKey = () => "architectural-cutaway-v2";
     material.needsUpdate = true;
   };
 
   const materialFor = (name: string, role: number) => {
-    const category = role === SITE ? "site" : role === INT ? "int" : "ext";
+    const category = role === SITE ? "site" : role === INT ? "int" : role === SUB ? "sub" : role === GROUND_COVER ? "groundcut" : "ext";
     const key = name + ":" + category;
     const existing = materials.get(key);
     if (existing) return existing;
@@ -518,6 +565,11 @@ diffuseColor.a *= vArchAlpha;
   };
 
   const dummy = new THREE.Object3D();
+  // 125 above-ground floors use indices 0–124; the last three indices store B1–B3.
+  const archIndex = (level: number) => build?.env === "building" && level < 0
+    ? clamp(124 - Math.round(level), 125, 127)
+    : clamp(Math.round(level), 0, 127);
+  const visibilityAt = (level: number) => floorVis[archIndex(level)] ?? 1;
 
   const add = (
     geoKey: string, mat: string, role: number, level: number,
@@ -544,7 +596,7 @@ diffuseColor.a *= vArchAlpha;
     dummy.scale.set(sx, sy, sz);
     dummy.updateMatrix();
     batch.matrices.push(dummy.matrix.clone());
-    batch.arch.push(Math.max(0, level), role, dir?.[0] ?? 0, dir?.[1] ?? 0);
+    batch.arch.push(archIndex(level), role, dir?.[0] ?? 0, dir?.[1] ?? 0);
     batch.uvs.push(uv?.[0] ?? 1, uv?.[1] ?? 1);
     batch.levels.push(level);
   };
@@ -616,6 +668,13 @@ diffuseColor.a *= vArchAlpha;
   };
 
   const tree = (x: number, z: number, scale = 1, y = 0.04) => {
+    if (build?.env === "building") {
+      add("cylLow", "concrete", SITE, 0, x, y + 0.035, z, 0.38 * scale, 0.07, 0.38 * scale);
+      add("cylLow", "bark", SITE, 0, x, y + 0.22 * scale, z, 0.07 * scale, 0.4 * scale, 0.07 * scale);
+      add("sphereLow", "leaf", SITE, 0, x, y + 0.52 * scale, z, 0.43 * scale, 0.55 * scale, 0.43 * scale);
+      add("sphereLow", "leaf2", SITE, 0, x + 0.1 * scale, y + 0.66 * scale, z - 0.04 * scale, 0.29 * scale, 0.36 * scale, 0.3 * scale);
+      return;
+    }
     cyl("concrete", SITE, 0, x, y + 0.035, z, 0.19 * scale, 0.07);
     cyl("bark", SITE, 0, x, y + 0.22 * scale, z, 0.035 * scale, 0.4 * scale);
     add("sphere", "leaf", SITE, 0, x, y + 0.52 * scale, z, 0.43 * scale, 0.55 * scale, 0.43 * scale);
@@ -631,9 +690,28 @@ diffuseColor.a *= vArchAlpha;
     }
   };
 
-  const site = (cx: number, cz: number, w: number, d: number) => {
-    box("base", SITE, 0, cx, -0.075, cz, w, 0.15, d);
-    box("plaza", SITE, 0, cx, 0.012, cz, w - 0.08, 0.035, d - 0.08, undefined, 0, [w / 1.5, d / 1.5]);
+  const site = (cx: number, cz: number, w: number, d: number, hole?: Footprint) => {
+    const ground = (mat: string, y: number, gw: number, gd: number, gh: number) => {
+      if (!hole) {
+        box(mat, SITE, 0, cx, y, cz, gw, gh, gd, undefined, 0, mat === "plaza" ? [w / 1.5, d / 1.5] : undefined);
+        return;
+      }
+      const x0 = cx - gw / 2, x1 = cx + gw / 2, z0 = cz - gd / 2, z1 = cz + gd / 2;
+      const hx0 = hole.x - hole.w / 2, hx1 = hole.x + hole.w / 2;
+      const hz0 = hole.z - hole.d / 2, hz1 = hole.z + hole.d / 2;
+      const piece = (a: number, b: number, c: number, e: number, role = SITE) => {
+        if (b - a < 0.001 || e - c < 0.001) return;
+        box(mat, role, 0, (a + b) / 2, y, (c + e) / 2, b - a, gh, e - c, undefined, 0,
+          mat === "plaza" ? [(b - a) / 1.5, (e - c) / 1.5] : undefined);
+      };
+      piece(x0, hx0, z0, z1);
+      piece(hx1, x1, z0, z1);
+      piece(hx0, hx1, z0, hz0);
+      piece(hx0, hx1, hz1, z1);
+      piece(hx0, hx1, hz0, hz1, GROUND_COVER);
+    };
+    ground("base", -0.075, w, d, 0.15);
+    ground("plaza", 0.012, w - 0.08, d - 0.08, 0.035);
     const front = cz + d / 2 - 0.43;
     box("asphalt", SITE, 0, cx, 0.038, front, w - 0.08, 0.025, 0.68);
     for (let x = cx - w / 2 + 0.3; x < cx + w / 2 - 0.2; x += 0.55) {
@@ -768,6 +846,111 @@ diffuseColor.a *= vArchAlpha;
     }
   };
 
+  let garageConnector: THREE.Mesh | null = null;
+  const connectorA = new THREE.Vector3();
+  const connectorB = new THREE.Vector3();
+  const connectorDir = new THREE.Vector3();
+  const connectorUp = new THREE.Vector3(0, 1, 0);
+
+  const updateGarageConnector = () => {
+    if (!garageConnector || !build?.garage) return;
+    const g = build.garage.position;
+    connectorA.set(0.55, Y(-1) + 0.08, 0.65);
+    // Choose the building edge facing the garage.
+    const dx = g.x + 1, dz = g.z - 0.1;
+    if (Math.abs(dx) / 2.42 > Math.abs(dz) / 1.52) {
+      connectorA.set(-1 + Math.sign(dx || 1) * 2.35, Y(-1) + 0.08, 0.65);
+    } else {
+      connectorA.set(-0.45, Y(-1) + 0.08, 0.1 + Math.sign(dz || 1) * 1.45);
+    }
+    connectorB.set(g.x, 0.16, g.z);
+    connectorDir.subVectors(connectorB, connectorA);
+    const len = Math.max(0.001, connectorDir.length());
+    garageConnector.position.copy(connectorA).add(connectorB).multiplyScalar(0.5);
+    garageConnector.quaternion.setFromUnitVectors(connectorUp, connectorDir.normalize());
+    garageConnector.scale.set(0.48, len, 0.09);
+  };
+
+  const buildBasements = () => {
+    const b = build!;
+    const f = footprint(0);
+    const back = f.z - f.d / 2;
+    const left = f.x - f.w / 2;
+    for (let lv = -3; lv <= -1; lv++) {
+      const y = Y(lv);
+      const h = lv === -1 ? -0.15 - y : Y(lv + 1) - y;
+      box("subFloor", SUB, lv, f.x, y, f.z, f.w, 0.09, f.d);
+      box("subAccent", SUB, lv, f.x, y + 0.005, f.z + f.d / 2 + 0.012, f.w + 0.03, 0.035, 0.025);
+      box("subWall", SUB, lv, f.x, y + h / 2, back + 0.035, f.w, h, 0.07);
+      box("subWall", SUB, lv, left + 0.035, y + h / 2, f.z, 0.07, h, f.d);
+      for (const sx of [-1, 0, 1]) for (const sz of [-1, 1]) {
+        box("subWall", SUB, lv, f.x + sx * (f.w / 2 - 0.08), y + h / 2, f.z + sz * (f.d / 2 - 0.08), 0.1, h, 0.1);
+      }
+      box("corridor", SUB, lv, f.x, y + 0.052, f.z + 0.05, f.w - 0.2, 0.015, 0.42);
+      box("lamp", SUB, lv, f.x, y + h - 0.07, back + 0.08, f.w - 0.5, 0.025, 0.025);
+
+      // Continuous stair and elevator cores connect every basement to 1F.
+      const coreH = Y(lv + 1) - y;
+      for (const [sx, sz] of [[-2.05, -0.65], [0.05, -0.65]]) {
+        for (let k = 0; k < 5; k++) {
+          box("concrete", SUB, lv, sx, y + 0.07 + (k + 0.5) * coreH / 6, sz - 0.18 + k * 0.09,
+            0.32, 0.045, 0.1);
+        }
+        beam("bronze", SUB, lv, V(sx + 0.18, y + 0.15, sz - 0.23), V(sx + 0.18, y + coreH, sz + 0.23), 0.025);
+      }
+      box("metal", SUB, lv, -1, y + coreH / 2, -0.55, 0.42, coreH, 0.3);
+      box("vault", SUB, lv, -1, y + Math.min(h, coreH) * 0.43, -0.39, 0.3, Math.min(h, coreH) * 0.72, 0.025);
+      box("subAccent", SUB, lv, -1, y + Math.min(h, coreH) * 0.85, -0.37, 0.36, 0.025, 0.025);
+
+      if (lv === -1) {
+        for (let k = 0; k < 7; k++) {
+          const x = -3.05 + k * 0.65;
+          box("marking", SUB, lv, x - 0.3, y + 0.052, 1.12, 0.018, 0.008, 0.65);
+          if (k !== 3) car(x, 1.12, ["navy", "white", "red", "white", "copper", "navy", "white"][k], 0, y + 0.05, SUB, lv);
+        }
+        for (const x of [0.65, 1.05]) car(x, -0.65, "navy", 0, y + 0.05, SUB, lv);
+      } else if (lv === -2) {
+        for (let k = 0; k < 3; k++) {
+          const x = -2.85 + k * 0.72;
+          box("copper", SUB, lv, x, y + 0.17, 0.95, 0.52, 0.25, 0.48);
+          add("cylLow", "dark", SUB, lv, x, y + 0.305, 0.95, 0.3, 0.025, 0.3);
+          add("cylLow", "metal", SUB, lv, x, y + 0.325, 0.95, 0.08, 0.025, 0.08);
+        }
+        for (const x of [0.55, 1.05]) {
+          add("cylLow", "vault", SUB, lv, x, y + h * 0.43, -0.65, 0.34, h * 0.7, 0.34);
+        }
+        beam("copper", SUB, lv, V(-3.2, y + h * 0.72, -1.25), V(1.25, y + h * 0.72, -1.25), 0.09);
+        beam("metal", SUB, lv, V(-3.2, y + h * 0.52, -1.25), V(1.25, y + h * 0.52, -1.25), 0.06);
+        beam("copper", SUB, lv, V(1.2, y + h * 0.72, -1.25), V(1.2, y + h * 0.72, 1.25), 0.09);
+      } else {
+        for (const x of [-2.65, 0.75]) {
+          box("vault", SUB, lv, x, y + h * 0.43, 0.95, 1.05, h * 0.76, 0.85);
+          box("dark", SUB, lv, x, y + h * 0.43, 1.385, 0.65, h * 0.6, 0.025);
+          add("cylLow", "bronze", SUB, lv, x, y + h * 0.43, 1.41, 0.25, 0.035, 0.25, [Math.PI / 2, 0, 0]);
+          box("subAccent", SUB, lv, x, y + h * 0.43, 1.435, 0.3, 0.025, 0.025);
+        }
+        for (let k = 0; k < 4; k++) {
+          box("wood", SUB, lv, -2.9 + k * 0.48, y + 0.16, -1.1, 0.38, 0.23, 0.4);
+          if (k % 2 === 0) box("bronze", SUB, lv, -2.9 + k * 0.48, y + 0.34, -1.1, 0.3, 0.13, 0.32);
+        }
+        for (let k = 0; k < 8; k++) {
+          box(k % 2 ? "dark" : "subAccent", SUB, lv, -2.2 + k * 0.3, y + 0.055, 0.4, 0.3, 0.012, 0.08);
+        }
+      }
+    }
+    box("subWall", SUB, -3, f.x, Y(-3) - 0.1, f.z, f.w + 0.12, 0.12, f.d + 0.12);
+
+    if (b.garage && b.cfg.garageEnabled) {
+      const geometry = new THREE.BoxGeometry(1, 1, 1);
+      geometry.setAttribute("aArch", new THREE.BufferAttribute(new Float32Array(Array.from({ length: geometry.getAttribute("position").count }, () => [archIndex(-1), SUB, 0, 0]).flat()), 4));
+      geometry.setAttribute("aArchUv", new THREE.BufferAttribute(new Float32Array(geometry.getAttribute("position").count * 2).fill(1), 2));
+      garageConnector = new THREE.Mesh(geometry, materialFor("subAccent", SUB));
+      garageConnector.name = "basement-garage-connector";
+      group.add(garageConnector);
+      updateGarageConnector();
+    }
+  };
+
   const ambulanceLights: THREE.Mesh[] = [];
 
   const buildHighRise = () => {
@@ -778,13 +961,60 @@ diffuseColor.a *= vArchAlpha;
     const maxX = 4.9;
     const minZ = side === "north" && b.cfg.garageEnabled ? -5.2 : -3.25;
     const maxZ = side === "south" && b.cfg.garageEnabled ? 5.5 : 3.35;
-    site((minX + maxX) / 2, (minZ + maxZ) / 2, maxX - minX, maxZ - minZ);
+    site((minX + maxX) / 2, (minZ + maxZ) / 2, maxX - minX, maxZ - minZ, footprint(0));
+    buildBasements();
 
     for (let i = 0; i < n; i++) {
       const f = footprint(i);
       const podium = i < 3;
-      shellFloor(f, i, podium ? "hospital" : "glass", podium ? "limestone" : "white");
-      interior(f, i, "building");
+      let bandEnd = i;
+      if (podium) {
+        shellFloor(f, i, "hospital", "limestone", Y(i), H(i), EXT, n <= 12);
+        if (n > 12) {
+          for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+            box("limestone", EXT, i, f.x + sx * f.w / 2, Y(i) + H(i) / 2, f.z + sz * f.d / 2, 0.07, H(i), 0.07, [sx, sz]);
+          }
+        }
+      } else {
+        const limit = n <= 12 ? 1 : n <= 25 ? 3 : n <= 50 ? 5 : 10;
+        let end = i;
+        while (end + 1 < n && end - i + 1 < limit && Math.abs(footprint(end + 1).w - f.w) < 0.01) end++;
+        bandEnd = end;
+        const y = Y(i);
+        const height = Y(end) + H(end) - y;
+        const count = end - i + 1;
+        const sides: { x: number; z: number; len: number; rot: number; dir: [number, number] }[] = [
+          { x: f.x, z: f.z + f.d / 2, len: f.w, rot: 0, dir: [0, 1] },
+          { x: f.x, z: f.z - f.d / 2, len: f.w, rot: Math.PI, dir: [0, -1] },
+          { x: f.x + f.w / 2, z: f.z, len: f.d, rot: Math.PI / 2, dir: [1, 0] },
+          { x: f.x - f.w / 2, z: f.z, len: f.d, rot: -Math.PI / 2, dir: [-1, 0] },
+        ];
+        for (const s of sides) {
+          const bays = Math.max(1, Math.round(s.len / 0.28));
+          add("plane", "towerGlass", BAND, i, s.x, y + height / 2, s.z, s.len, height, 1,
+            [0, s.rot, 0], s.dir, [bays / 4, count]);
+          const alongX = s.dir[1] !== 0;
+          const fins = n <= 12 ? Math.max(2, Math.round(s.len / 0.56)) : 2;
+          for (let j = 0; j <= fins; j++) {
+            const o = -s.len / 2 + (j / fins) * s.len;
+            box("white", BAND, i,
+              s.x + (alongX ? o : 0) + s.dir[0] * 0.022,
+              y + height / 2,
+              s.z + (alongX ? 0 : o) + s.dir[1] * 0.022,
+              alongX ? 0.025 : 0.045, height, alongX ? 0.045 : 0.025, s.dir);
+          }
+          if (n <= 12) {
+            for (let k = i; k <= end; k++) {
+              box("white", EXT, k, s.x + s.dir[0] * 0.018, Y(k) + 0.025, s.z + s.dir[1] * 0.018,
+                alongX ? s.len + 0.06 : 0.055, Math.min(0.065, H(k) * 0.2), alongX ? 0.055 : s.len + 0.06, s.dir);
+            }
+          } else {
+            box("white", BAND, i, s.x + s.dir[0] * 0.018, y + 0.012, s.z + s.dir[1] * 0.018,
+              alongX ? s.len + 0.06 : 0.055, Math.min(0.035, H(i) * 0.25), alongX ? 0.055 : s.len + 0.06, s.dir);
+          }
+        }
+      }
+      i = bandEnd;
       if (i < n - 1) {
         const next = footprint(i + 1);
         if (Math.abs(next.w - f.w) > 0.01) {
@@ -1555,7 +1785,53 @@ void main() {
     ambulanceLights.push(m);
   }
 
+  let interiorMeshes: THREE.InstancedMesh[] = [];
+  let interiorKey = "";
+
+  const flushBatches = (target: THREE.InstancedMesh[]) => {
+    for (const batch of batches.values()) {
+      const geometry = batch.geometry.clone();
+      geometry.setAttribute("aArch", new THREE.InstancedBufferAttribute(new Float32Array(batch.arch), 4));
+      geometry.setAttribute("aArchUv", new THREE.InstancedBufferAttribute(new Float32Array(batch.uvs), 2));
+      const mesh = new THREE.InstancedMesh(geometry, batch.material, batch.matrices.length);
+      batch.matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
+      mesh.computeBoundingBox();
+      mesh.userData = {
+        architectural: true,
+        archLevels: batch.levels,
+        archRoles: batch.arch.filter((_, i) => i % 4 === 1),
+        zoneLabel: batch.parent === build?.garage ? "Parking Garage" : "Venue",
+      };
+      if (batch.parent === build?.garage) mesh.userData.isArchitecturalGarage = true;
+      mesh.receiveShadow = false;
+      batch.parent.add(mesh);
+      target.push(mesh);
+      if (![...baseGeometries.values()].includes(batch.geometry)) {
+        batch.geometry.dispose();
+      }
+    }
+    batches.clear();
+  };
+
+  const clearInteriors = () => {
+    for (const mesh of interiorMeshes) {
+      mesh.parent?.remove(mesh);
+      mesh.geometry.dispose();
+      mesh.dispose();
+    }
+    interiorMeshes = [];
+    interiorKey = "";
+  };
+
   const clearBuild = () => {
+    clearInteriors();
+    if (garageConnector) {
+      garageConnector.parent?.remove(garageConnector);
+      garageConnector.geometry.dispose();
+      garageConnector = null;
+    }
     for (const mesh of builtMeshes) {
       mesh.parent?.remove(mesh);
       mesh.geometry.dispose();
@@ -1575,7 +1851,7 @@ void main() {
     if (!build) return 0;
     let best = 0;
     let distance = Infinity;
-    for (let i = 0; i < build.total; i++) {
+    for (let i = build.env === "building" ? -3 : 0; i < build.total; i++) {
       const d = Math.abs(Y(i) - y);
       if (d < distance) { distance = d; best = i; }
     }
@@ -1584,8 +1860,8 @@ void main() {
 
   const floorBelow = (y: number) => {
     if (!build) return 0;
-    let level = 0;
-    for (let i = 0; i < build.total; i++) {
+    let level = build.env === "building" ? -3 : 0;
+    for (let i = level; i < build.total; i++) {
       if (Y(i) <= y + 0.09) level = i;
     }
     return level;
@@ -1681,7 +1957,7 @@ void main() {
             inst.getMatrixAt(i, m);
             m.decompose(pos, q, sc);
             const lv = typeof ud.startLevel === "number" ? ud.startLevel + i : floorBelow(pos.y);
-            arr.set([clamp(lv, 0, 127), role, 0, 0], i * 4);
+            arr.set([archIndex(lv), role, 0, 0], i * 4);
           }
           g.setAttribute("aArch", new THREE.InstancedBufferAttribute(arr, 4));
           g.setAttribute("aArchUv", new THREE.InstancedBufferAttribute(uv, 2));
@@ -1689,11 +1965,13 @@ void main() {
           const count = g.getAttribute("position").count;
           const arr = new Float32Array(count * 4);
           const uv = new Float32Array(count * 2).fill(1);
-          for (let i = 0; i < count; i++) arr.set([clamp(level, 0, 127), role, 0, 0], i * 4);
+          for (let i = 0; i < count; i++) arr.set([archIndex(level), role, 0, 0], i * 4);
           g.setAttribute("aArch", new THREE.BufferAttribute(arr, 4));
           g.setAttribute("aArchUv", new THREE.BufferAttribute(uv, 2));
         }
         if (role === HIDE && !ud.clickableFloor) obj.visible = false;
+        // Keep invisible legacy floor slabs available for picking without drawing them.
+        if (b.env === "building" && role === HIDE && ud.clickableFloor) obj.layers.set(1);
         obj.userData.archRole = role;
         obj.userData.archLevel = level;
         const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
@@ -1740,37 +2018,14 @@ void main() {
     else if (next.env === "museum") buildMuseum();
     else buildDaycare();
 
-    for (const batch of batches.values()) {
-      const geometry = batch.geometry.clone();
-      geometry.setAttribute("aArch", new THREE.InstancedBufferAttribute(new Float32Array(batch.arch), 4));
-      geometry.setAttribute("aArchUv", new THREE.InstancedBufferAttribute(new Float32Array(batch.uvs), 2));
-      const mesh = new THREE.InstancedMesh(geometry, batch.material, batch.matrices.length);
-      batch.matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
-      mesh.instanceMatrix.needsUpdate = true;
-      mesh.computeBoundingSphere();
-      mesh.computeBoundingBox();
-      mesh.userData = {
-        architectural: true,
-        archLevels: batch.levels,
-        archRoles: batch.arch.filter((_, i) => i % 4 === 1),
-        zoneLabel: batch.parent === next.garage ? "Parking Garage" : "Venue",
-      };
-      if (batch.parent === next.garage) mesh.userData.isArchitecturalGarage = true;
-      mesh.receiveShadow = false;
-      batch.parent.add(mesh);
-      builtMeshes.push(mesh);
-      if (batch.geometry !== baseGeometries.get("box") && ![...baseGeometries.values()].includes(batch.geometry)) {
-        batch.geometry.dispose();
-      }
-    }
-    batches.clear();
+    flushBatches(builtMeshes);
     ambulanceLights.forEach((m) => { m.visible = next.env === "hospital"; });
     initialized = false;
   };
 
   const anchorFor = (hazard: HazardPlacement): Anchor => {
     const b = build!;
-    const lv = clamp(Math.round(hazard.level), 0, b.total - 1);
+    const lv = clamp(Math.round(hazard.level), b.env === "building" ? -3 : 0, b.total - 1);
     let f = footprint(lv);
     let y = Y(lv);
     let h = H(lv);
@@ -1782,7 +2037,7 @@ void main() {
         f = { x: 1.28, z: 0.55, w: 1.26, d: 1.34 };
       }
     }
-    if (b.env === "building" && b.garage && b.cfg.garageEnabled) {
+    if (b.env === "building" && lv >= 0 && b.garage && b.cfg.garageEnabled) {
       const g = b.garage.position;
       if (Math.abs(hazard.x - g.x) < 1.05 && Math.abs(hazard.z - g.z) < 1.05) {
         f = { x: g.x, z: g.z, w: 2.16, d: 2.16 };
@@ -1893,7 +2148,7 @@ void main() {
     let desired = b.total - 1;
     let sliced = false;
     if (fr.focusLevel !== undefined) {
-      desired = clamp(Math.round(fr.focusLevel), 0, b.total - 1);
+      desired = clamp(Math.round(fr.focusLevel), b.env === "building" ? -3 : 0, b.total - 1);
       sliced = true;
     } else if (fr.focus) {
       desired = floorBelow(fr.focus.y);
@@ -1903,7 +2158,8 @@ void main() {
 
     let changed = false;
     for (let i = 0; i < 128; i++) {
-      const target = sliced && i > desired ? 0 : 1;
+      const logical = b.env === "building" && i >= 125 ? 124 - i : i;
+      const target = sliced && logical > desired ? 0 : 1;
       const prev = floorVis[i];
       let value = prev + (target - prev) * k;
       if (Math.abs(target - value) < 0.002) value = target;
@@ -1915,6 +2171,47 @@ void main() {
     }
     if (changed) floorTexture.needsUpdate = true;
     initialized = true;
+
+    if (b.env === "building") {
+      uniforms.uArchCut.value = sliced ? desired : 1000;
+      uniforms.uArchBasementCut.value = sliced && desired < 0 ? smooth(0, 0.65, peel) : 0;
+      uniforms.uArchPitch.value.set(
+        0.52 + b.explode * 0.22,
+        b.total > 3 ? Y(3) - Y(2) : 0.46,
+      );
+      updateGarageConnector();
+      if (peel > 0.001 || targetPeel > 0.001) {
+        const levels = new Set<number>([0]);
+        const include = (lv: number) => {
+          const rounded = Math.round(lv);
+          if (rounded >= 0 && rounded < b.total) levels.add(rounded);
+        };
+        const occupants = fr.activeLevels ?? [];
+        for (const lv of occupants) include(lv);
+        if (fr.emergency !== "none") include(fr.hazard.level);
+        if (sliced) {
+          include(desired);
+          include(desired - 1);
+          include(desired + 1);
+        } else {
+          const primary = occupants.length ? Math.round(occupants[0]) : b.total - 1;
+          include(primary - 1);
+          include(primary);
+          include(primary + 1);
+        }
+        const sorted = [...levels].sort((x, y) => x - y);
+        const key = sorted.join(",");
+        if (key !== interiorKey) {
+          clearInteriors();
+          for (const lv of sorted) interior(footprint(lv), lv, "building");
+          flushBatches(interiorMeshes);
+          interiorKey = key;
+        }
+      }
+    } else {
+      uniforms.uArchCut.value = 1000;
+      uniforms.uArchBasementCut.value = 0;
+    }
 
     if (lastNight !== fr.night) {
       lastNight = fr.night;
@@ -1933,12 +2230,15 @@ void main() {
 
     // Opaque rendering at rest keeps edges crisp; transparency is enabled only
     // while a layer is actually fading.
-    const slicing = floorVis.some((v, i) => i < b.total && v > 0.002 && v < 0.998);
+    const slicing = floorVis.some((v, i) => (i < b.total || (b.env === "building" && i >= 125)) && v > 0.002 && v < 0.998);
     for (const m of materials.values()) {
       const category = m.userData.category as string;
       if (category === "site") continue;
       const base = m.userData.baseOpacity as number;
-      const fading = (peel > 0.001 && peel < 0.999) || slicing || base < 1;
+      const groundCut = uniforms.uArchBasementCut.value;
+      const fading = category === "groundcut" ? (groundCut > 0.001 && groundCut < 0.999)
+        : category === "sub" ? slicing || base < 1
+        : (peel > 0.001 && peel < 0.999) || slicing || base < 1;
       if (m.transparent !== fading) {
         m.transparent = fading;
         m.needsUpdate = true;
@@ -1954,8 +2254,29 @@ void main() {
     }
     for (const mesh of builtMeshes) {
       const cat = mesh.material instanceof THREE.Material ? mesh.material.userData.category : "";
-      mesh.visible = cat === "ext" ? peel < 0.999 : cat === "int" ? peel > 0.001 : true;
+      mesh.visible = cat === "ext" ? peel < 0.999 : cat === "int" ? peel > 0.001
+        : cat === "groundcut" ? uniforms.uArchBasementCut.value < 0.999 : true;
     }
+    for (const mesh of interiorMeshes) mesh.visible = peel > 0.001;
+    const basementView = b.env === "building" && uniforms.uArchBasementCut.value > 0.5;
+    for (const mesh of builtMeshes) {
+      const cat = mesh.material instanceof THREE.Material ? mesh.material.userData.category : "";
+      if (cat === "site") mesh.visible = !basementView;
+    }
+    for (const child of b.facility.children) {
+      if (child === group || child === b.garage) continue;
+      child.traverse((o) => {
+        if (o.userData.archRole !== SITE) return;
+        if (basementView) {
+          if (o.userData.basementHidden === undefined) o.userData.basementHidden = o.visible;
+          o.visible = false;
+        } else if (o.userData.basementHidden !== undefined) {
+          o.visible = o.userData.basementHidden;
+          delete o.userData.basementHidden;
+        }
+      });
+    }
+    if (garageConnector) garageConnector.visible = visibilityAt(-1) > 0.01;
 
     const anim = reduced ? 0.8 : fr.now / 1000;
     const intensity = hazardIntensity(fr.time, fr.duration);
@@ -1963,7 +2284,7 @@ void main() {
     const isFire = fr.emergency === "fire";
     const tangent = V(anchor.normal.z, 0, -anchor.normal.x);
     const scale = b.env === "building" ? Math.max(0.8, Math.min(1.65, 0.85 + Y(b.total - 1) * 0.09)) : 1;
-    const hazardFloorVis = floorVis[anchor.level] ?? 1;
+    const hazardFloorVis = visibilityAt(anchor.level);
 
     inverse.copy(fr.root.getWorldQuaternion(new THREE.Quaternion())).invert();
     billboard.copy(inverse).multiply(fr.camera.getWorldQuaternion(new THREE.Quaternion()));
@@ -2104,16 +2425,23 @@ void main() {
     const wanted = new Set<number>();
     if (peel > 0.35) {
       if (sliced) {
-        for (let i = Math.max(0, cutLevel - 2); i <= cutLevel; i++) wanted.add(i);
+        for (let i = Math.max(b.env === "building" ? -3 : 0, cutLevel - 2); i <= cutLevel; i++) wanted.add(i);
+      } else if (b.env === "building") {
+        wanted.add(0);
+        for (const lv of fr.activeLevels ?? []) if (lv >= 0 && lv < b.total) wanted.add(Math.round(lv));
+        wanted.add(b.total - 1);
       } else {
         const step = Math.max(1, Math.ceil(b.total / 6));
         for (let i = 0; i < b.total; i += step) wanted.add(i);
         wanted.add(b.total - 1);
       }
     }
+    if (b.env === "building" && peel > 0.35 && (!sliced || cutLevel < 0)) {
+      for (let lv = -3; lv <= -1; lv++) if (!sliced || lv <= cutLevel) wanted.add(lv);
+    }
     for (const lv of wanted) getFloorLabel(lv);
     for (const [lv, sprite] of floorLabels) {
-      sprite.visible = wanted.has(lv) && floorVis[lv] > 0.05;
+      sprite.visible = wanted.has(lv) && visibilityAt(lv) > 0.05;
       if (!sprite.visible) continue;
       const f = footprint(lv);
       if (b.env === "arena") sprite.position.set(f.w * 0.5, Y(lv) + 0.12, f.d * 0.12);
@@ -2136,7 +2464,7 @@ void main() {
           sprite.position.copy(sprite.parent!.worldToLocal(adjusted));
         }
       }
-      sprite.material.opacity = smooth(0.35, 0.9, peel) * floorVis[lv];
+      sprite.material.opacity = smooth(0.35, 0.9, peel) * visibilityAt(lv);
     }
 
     return { peel, level: cutLevel, intensity };
@@ -2148,7 +2476,10 @@ void main() {
       const role = (ud.archRoles as number[])[hit.instanceId];
       const lv = (ud.archLevels as number[])[hit.instanceId];
       if (role === SITE) return false;
-      if (role === INT) return peel > 0.5 && floorVis[clamp(lv, 0, 127)] > 0.5;
+      if (role === INT) return peel > 0.5 && visibilityAt(lv) > 0.5;
+      if (role === SUB) return visibilityAt(lv) > 0.5;
+      if (role === GROUND_COVER) return uniforms.uArchBasementCut.value < 0.5;
+      if (role === BAND) return peel < 0.5;
       return peel < 0.5;
     }
     if (ud.archRole === HIDE) return false;
@@ -2156,9 +2487,18 @@ void main() {
       let lv = ud.archLevel as number;
       const inst = hit.object as THREE.InstancedMesh;
       if (inst.isInstancedMesh && hit.instanceId !== undefined && typeof ud.startLevel === "number") lv = ud.startLevel + hit.instanceId;
-      return peel > 0.5 && floorVis[clamp(lv, 0, 127)] > 0.5;
+      return peel > 0.5 && visibilityAt(lv) > 0.5;
     }
     return true;
+  };
+
+  const releaseFacility = (facility: THREE.Object3D) => {
+    facility.traverse((o) => {
+      const material = (o as THREE.Mesh).material;
+      if (material) (Array.isArray(material) ? material : [material]).forEach((m) => {
+        if (m?.userData.facilityOwned) legacyMaterials.delete(m);
+      });
+    });
   };
 
   const dispose = () => {
@@ -2168,7 +2508,13 @@ void main() {
     for (const t of labelTextures.values()) t.dispose();
     for (const t of indicatorTextures.values()) t.dispose();
     floorTexture.dispose();
-    envTarget.dispose();
+    if (ownedEnvironment.users > 0) {
+      ownedEnvironment.users--;
+      if (ownedEnvironment.users === 0) {
+        envTarget.dispose();
+        environmentMaps.delete(renderer);
+      }
+    }
     scene.environment = null;
     fx.traverse((o) => {
       const m = (o as THREE.Mesh).material;
@@ -2178,10 +2524,22 @@ void main() {
   };
 
   return {
-    group, rebuild, update, dispose, clear: clearBuild, isPickVisible, nearestLevel, floorBelow,
+    group, rebuild, update, dispose, releaseFacility, clear: clearBuild, isPickVisible, nearestLevel, floorBelow,
     getPeel: () => peel,
     getCutLevel: () => cutLevel,
-    floorVisibility: (lv: number) => floorVis[clamp(lv, 0, 127)] ?? 1,
+    floorVisibility: (lv: number) => visibilityAt(lv),
+    getStats: () => {
+      let instances = 0, triangles = 0;
+      for (const m of [...builtMeshes, ...interiorMeshes]) {
+        instances += m.count;
+        triangles += ((m.geometry.index?.count ?? m.geometry.getAttribute("position").count) / 3) * m.count;
+      }
+      return {
+        meshes: builtMeshes.length + interiorMeshes.length + (garageConnector ? 1 : 0),
+        instances, triangles,
+        interiorLevels: interiorKey,
+      };
+    },
   };
 }
 

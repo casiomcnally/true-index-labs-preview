@@ -91,14 +91,30 @@ export function createSuiteScene(sim: SuiteSim, explode: number, totalLevels: nu
     if (pts.length < 2) return g;
     const m = mat(color, opacity);
     const lengths = [0];
+    const batched = env.id === "building";
+    const segments: THREE.Matrix4[] = [];
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i];
       const len = a.distanceTo(b);
       lengths.push(lengths[i - 1] + len);
       if (len < 1e-6) continue;
-      const tube = add(new THREE.CylinderGeometry(radius, radius, len, 6), m, g, 28);
-      tube.position.copy(a).add(b).multiplyScalar(0.5);
-      tube.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+      if (batched) {
+        const position = a.clone().add(b).multiplyScalar(0.5);
+        const rotation = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+        segments.push(new THREE.Matrix4().compose(position, rotation, new THREE.Vector3(1, len, 1)));
+      } else {
+        const tube = add(new THREE.CylinderGeometry(radius, radius, len, 6), m, g, 28);
+        tube.position.copy(a).add(b).multiplyScalar(0.5);
+        tube.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+      }
+    }
+    if (segments.length) {
+      const tubes = new THREE.InstancedMesh(new THREE.CylinderGeometry(radius, radius, 1, 6), m, segments.length);
+      segments.forEach((matrix, i) => tubes.setMatrixAt(i, matrix));
+      tubes.instanceMatrix.needsUpdate = true;
+      tubes.renderOrder = 28;
+      tubes.frustumCulled = false;
+      g.add(tubes);
     }
     const total = lengths[lengths.length - 1];
     for (let j = 0; j < 2; j++) {
@@ -475,6 +491,7 @@ export function createSuiteScene(sim: SuiteSim, explode: number, totalLevels: nu
     group.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.geometry) geometries.add(m.geometry);
+      if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose();
     });
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());

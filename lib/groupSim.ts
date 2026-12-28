@@ -1,6 +1,6 @@
 
 import {
-  findVenuePath, getLevelY,
+  buildingFloorTag, findVenuePath, getLevelY,
   type EmergencyType, type EnvironmentConfig, type GraphNode,
   type HazardPlacement, type SolvedRoute,
 } from "@/lib/buildingGraph";
@@ -23,6 +23,7 @@ export function memberName(i: number) {
 
 export function nodeFloor(env: EnvironmentConfig, n: GraphNode) {
   if (n.zone === "exterior") return "Outside";
+  if (env.id === "building") return buildingFloorTag(n.level);
   if (env.id === "ship") return "Deck " + (n.level + 1);
   if (env.id === "arena") return "Level " + (n.level + 1);
   return "Floor " + (n.level + 1);

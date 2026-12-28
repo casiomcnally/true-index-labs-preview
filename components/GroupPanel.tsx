@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { formatMinSec, type EnvironmentConfig } from "@/lib/buildingGraph";
+import { useMemo, useState } from "react";
+import { buildingFloorTag, formatMinSec, type EnvironmentConfig } from "@/lib/buildingGraph";
 import {
   GROUP_COLORS, MAX_GROUP_SIZE, clampGroupSize, memberName, nodeFloor,
   type GroupSample, type GroupSelection, type GroupSimulation,
@@ -12,24 +12,33 @@ function LocationSelect({
   env, value, onChange, label,
 }: { env: EnvironmentConfig; value: string; onChange: (id: string) => void; label: string }) {
   const current = env.nodes.find((n) => n.id === value) ?? env.nodes[0];
-  const levels = [...new Set(env.nodes.map((n) => n.level))].sort((a, b) => a - b);
+  const levels = useMemo(() => [...new Set(env.nodes.map((n) => n.level))].sort((a, b) => a - b), [env]);
   const floorKey = (n: typeof current) => n.zone === "exterior" ? "outside" : String(n.level);
   const key = floorKey(current);
   const zones = env.nodes.filter((n) => floorKey(n) === key);
+  const options = useMemo(() => levels.map((lv) => {
+    const n = env.nodes.find((x) => x.level === lv && x.zone === "building")
+      ?? env.nodes.find((x) => x.level === lv && x.zone !== "exterior");
+    if (!n) return null;
+    const text = env.id === "building"
+      ? buildingFloorTag(lv) + (lv < 0 ? " · Basement" : "")
+      : nodeFloor(env, n);
+    return <option key={lv} value={String(lv)}>{text}</option>;
+  }), [env, levels]);
   return (
     <div className="group-location">
       <select
         aria-label={label + " floor"}
         value={key}
         onChange={(e) => {
-          const next = env.nodes.find((n) => floorKey(n) === e.target.value);
+          const candidates = env.nodes.filter((n) => floorKey(n) === e.target.value);
+          const next = env.id === "building"
+            ? candidates.find((n) => n.zone === "building" && n.id.endsWith("_center")) ?? candidates.find((n) => n.zone === "building") ?? candidates[0]
+            : candidates[0];
           if (next) onChange(next.id);
         }}
       >
-        {levels.map((lv) => {
-          const n = env.nodes.find((x) => x.level === lv && x.zone !== "exterior");
-          return n ? <option key={lv} value={String(lv)}>{nodeFloor(env, n)}</option> : null;
-        })}
+        {options}
         {env.nodes.some((n) => n.zone === "exterior") ? <option value="outside">Outside</option> : null}
       </select>
       <select aria-label={label + " zone"} value={current.id} onChange={(e) => onChange(e.target.value)}>
