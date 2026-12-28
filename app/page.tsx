@@ -4,11 +4,12 @@ import { CommandMultiPhoneDemo } from "@/components/CommandMultiPhoneDemo";
 import { HeroSim } from "@/components/HeroSim";
 import { PatentStrip } from "@/components/PatentStrip";
 import { PierceLab } from "@/components/PierceLab";
-import { PierceBuild36Architecture, SimulatedDataNotice } from "@/components/PierceBuild36Gallery";
+import { PierceBuild36Architecture } from "@/components/PierceBuild36Gallery";
 import { PierceBuild36Validation } from "@/components/PierceBuild36Validation";
 import { PiercePassShowcase } from "@/components/PiercePassShowcase";
 import { PricingEstimator, QrKit } from "@/components/StudioPanels";
 import { VenueBuildsShowcase } from "@/components/VenueBuildsShowcase";
+import type { StageBenchmarkData } from "@/components/VenueBenchmark";
 import { DISCLAIMERS } from "@/lib/copy";
 import venue from "@/public/data/venue-cep-evac.json";
 import { loadServerSim } from "@/lib/serverSim";
@@ -17,6 +18,22 @@ export default async function HomePage() {
   const initialVenue = await loadServerSim("venue-cep-evac.json");
   const overall = venue.benchmarks.flagship.scenarios.overall.metrics;
   const six = venue.benchmarks.multi_venue.venues.six_venue_aggregate.configurations.v5;
+  const multi = venue.benchmarks.multi_venue;
+  const multiData = (key: "stadium" | "hospital_unseen_venue_with_additional_stress" | "six_venue_aggregate", note: string) => {
+    const v = multi.venues[key];
+    return {
+      label: v.label,
+      totalScenarios: multi.total_scenarios.value,
+      configuration: multi.default_configuration,
+      metrics: Object.entries(v.configurations.v5).map(([k, m]) => ({ key: k, label: m.label, value: m.value, unit: m.unit })),
+      note,
+    };
+  };
+  const benchmarks: StageBenchmarkData = {
+    building: multiData("six_venue_aggregate", "No dedicated High-Rise benchmark is available. These general reference results aggregate all six venues in this separate simulation and are not High-Rise results."),
+    arena: multiData("stadium", multi.metadata.limitations[0] + " CEP: " + multi.metadata.definitions.cep),
+    hospital: multiData("hospital_unseen_venue_with_additional_stress", multi.metadata.limitations[0] + " " + multi.metadata.limitations[1] + " CEP: " + multi.metadata.definitions.cep),
+  };
   return (
     <>
       <section className="shell hero">
@@ -35,8 +52,7 @@ export default async function HomePage() {
       </section>
 
       <section className="shell unified-home-stage" id="venue-builds" aria-label="Interactive 3D venues">
-        <VenueBuildsShowcase />
-        <SimulatedDataNotice />
+        <VenueBuildsShowcase benchmarks={benchmarks} />
       </section>
 
       <div className="benchmark-band" style={{ borderTop: "1px solid var(--hairline)", borderBottom: "1px solid var(--hairline)", background: "var(--surface)" }}>

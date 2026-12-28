@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { VenueBenchmark, type StageBenchmarkData } from "@/components/VenueBenchmark";
 import { VenueMiniatures } from "@/components/VenueMiniatures";
 import { VenueStore } from "@/lib/venueStage";
 import "@/app/unified-stage.css";
@@ -74,8 +75,9 @@ const SIX_VENUES: VenueSpec[] = [
   },
 ];
 
-export function VenueBuildsShowcase() {
+export function VenueBuildsShowcase({ benchmarks }: { benchmarks: StageBenchmarkData }) {
   const [active, setActive] = useState<EnvironmentId>("building");
+  const [revision, setRevision] = useState(0);
   const [store] = useState(() => new VenueStore());
   const section = useRef<HTMLDivElement>(null);
   const current = SIX_VENUES.find((v) => v.id === active) ?? SIX_VENUES[0];
@@ -88,6 +90,7 @@ export function VenueBuildsShowcase() {
       if (match) {
         store.flush?.();
         setActive(match.id);
+        setRevision((n) => n + 1);
         section.current?.scrollIntoView({ block: "start" });
       }
     };
@@ -103,6 +106,7 @@ export function VenueBuildsShowcase() {
       if (match) {
         store.flush?.();
         setActive(match.id);
+        setRevision((n) => n + 1);
       }
     };
     window.addEventListener("hashchange", selectHash);
@@ -116,6 +120,7 @@ export function VenueBuildsShowcase() {
   const select = (id: EnvironmentId) => {
     store.flush?.();
     setActive(id);
+    setRevision((n) => n + 1);
   };
 
   return (
@@ -130,6 +135,7 @@ export function VenueBuildsShowcase() {
           unified={{ store }}
         />
       </div>
+      <VenueBenchmark active={active} data={benchmarks} revision={revision} onSelect={select} />
     </div>
   );
 }

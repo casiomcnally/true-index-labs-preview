@@ -71,3 +71,48 @@ html body .cam-viewport.is-locked .instrument-wrap canvas { touch-action: none; 
 .sim-devices-grid > .stable-panel { display: flex; flex-direction: column; }
 .sim-devices-grid > .stable-panel > .stable-panel-content:first-child { flex: 1 0 auto; display: flex; flex-direction: column; }
 .sim-devices-grid > .stable-panel > .stable-panel-content:first-child > .responder-device { flex: 1 0 auto; }
+
+/* Compact mobile dock, flush with the bottom edge. */
+@media (max-width: 979px) {
+  html body .command-dock {
+    left: 0; right: 0; bottom: 0; top: auto;
+    transform: none;
+    width: 100%; max-width: none;
+    box-sizing: border-box;
+    display: block;
+    margin: 0;
+    padding: 3px calc(6px + env(safe-area-inset-right, 0px)) calc(3px + env(safe-area-inset-bottom, 0px)) calc(6px + env(safe-area-inset-left, 0px));
+    border: 0; border-top: 1px solid var(--hairline);
+    border-radius: 0;
+    background: var(--surface);
+    box-shadow: 0 -4px 16px rgba(0,0,0,.04);
+  }
+  html body .command-dock .dock-main { display: grid; grid-template-columns: minmax(0, 1fr) 56px; align-items: center; gap: 4px; }
+  html body .command-dock .dock-venues { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; }
+  html body .command-dock .dock-venue { width: 100%; min-width: 0; min-height: 44px; height: 44px; padding: 2px 0; border-radius: 10px; }
+  html body .command-dock .dock-venue.active { box-shadow: none; }
+  html body .command-dock .dock-more {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 44px; padding: 0 4px; border: 0; border-left: 1px solid var(--hairline);
+    border-radius: 0; background: transparent; color: var(--ink-secondary);
+    font-size: 12px; font-weight: 500; cursor: pointer; touch-action: manipulation;
+  }
+  html body .command-dock .dock-actions {
+    position: absolute; left: 0; right: 0; bottom: 100%;
+    display: none;
+    grid-template-columns: 1.2fr 1fr .8fr;
+    gap: 4px;
+    padding: 8px calc(10px + env(safe-area-inset-right, 0px)) 8px calc(10px + env(safe-area-inset-left, 0px));
+    background: var(--surface);
+    border-top: 1px solid var(--hairline);
+    box-shadow: 0 -4px 16px rgba(0,0,0,.04);
+  }
+  html body .command-dock[data-expanded="true"] .dock-actions { display: grid; }
+  html body .command-dock .dock-action { min-height: 44px; }
+  html body .site-footer { padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+  .floating-telemetry { bottom: calc(60px + env(safe-area-inset-bottom, 0px)); }
+}
+.dock-more { display: none; }
+@media (min-width: 980px) {
+  .dock-main { display: contents; }
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 type Entry = {
   pierce_route: string[];
@@ -35,14 +35,18 @@ function load() {
 const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 10 });
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export function PierceBuild36Lookup({ venues, total }: { venues: { id: string; name: string; count: number }[]; total: number }) {
-  const [open, setOpen] = useState(false);
+export function PierceBuild36Lookup({ venues, total, initialOpen = false }: { venues: { id: string; name: string; count: number }[]; total: number; initialOpen?: boolean }) {
+  const [open, setOpen] = useState(initialOpen);
   const [data, setData] = useState<{ lookup: Lookup; zones: Zones } | null>(null);
   const [error, setError] = useState(false);
   const [venue, setVenue] = useState(venues[0].id);
   const [hazard, setHazard] = useState("");
   const [tier, setTier] = useState("low");
   const id = useId();
+
+  useEffect(() => {
+    if (initialOpen) load().then(setData).catch(() => setError(true));
+  }, [initialOpen]);
 
   function start() {
     setError(false);
@@ -68,9 +72,9 @@ export function PierceBuild36Lookup({ venues, total }: { venues: { id: string; n
           <h3>Explore {fmt(total)} precomputed response scenarios.</h3>
           <p className="b36-muted">Choose a simulated venue, hazard location, and crowd level. Once loaded, each selection reads the stored result directly in your browser.</p>
         </div>
-        <button type="button" className="b36-button b36-button-primary" aria-expanded={open} aria-controls={id} onClick={toggle}>
+{!initialOpen && (<button type="button" className="b36-button b36-button-primary" aria-expanded={open} aria-controls={id} onClick={toggle}>
           {open ? "Close route explorer" : "Explore precomputed routes"}
-        </button>
+        </button>)}
       </div>
       <div id={id} hidden={!open}>
         {open && !data && (

@@ -75,6 +75,7 @@ export function CommandDock() {
   const path = usePathname();
   const router = useRouter();
   const [active, setActive] = useState<string>("");
+  const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
     if (path !== "/") {
@@ -125,7 +126,8 @@ export function CommandDock() {
   return (
     <>
       {cmd.telemetry && <FloatingTelemetry />}
-      <nav className="command-dock" aria-label="Command dock">
+      <nav className="command-dock" aria-label="Command dock" data-expanded={expanded}>
+        <div className="dock-main">
         <div className="dock-venues">
           {DOCK_VENUES.map((v) => (
             <a
@@ -142,8 +144,12 @@ export function CommandDock() {
             </a>
           ))}
         </div>
+          <button type="button" className="dock-more" aria-expanded={expanded} aria-controls="command-dock-actions" onClick={() => setExpanded((v) => !v)}>
+            {expanded ? "Close" : "Tools"}
+          </button>
+        </div>
         <div className="dock-divider" aria-hidden="true" />
-        <div className="dock-actions">
+        <div className="dock-actions" id="command-dock-actions" onClick={() => setExpanded(false)}>
           <button type="button" className="dock-action dock-toy" onClick={() => openToybox()} aria-haspopup="dialog" aria-expanded={cmd.toybox}>
             <ToyboxIcon /><span>Lab Toybox</span>
           </button>
