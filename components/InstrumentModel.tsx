@@ -3,6 +3,11 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { clockText, durationText, frameStore, getCommandState, setCommandState, subscribeCommand, telemetryStore, useCommand } from "@/lib/commandUi";
 import * as THREE from "three";
+import { createArchitecturalVenues, floorName, hazardIntensity, type ArchitecturalVenues, type CutawayMode } from "@/components/ArchitecturalVenues";
+import "@/app/architecture.css";
+import { buildGroupSimulation, sampleGroup, scatterLocations, type GroupSelection } from "@/lib/groupSim";
+import { createGroupLayer, type createGroupLayer as GroupLayerFactory } from "@/components/GroupLayer";
+import { GroupSelector, GroupTimeline } from "@/components/GroupPanel";
 import "@/app/camera-focus.css";
 import {
   autoFocusAt, clampCam, encounterFocus, extraTimelineEvents, focusText,
@@ -276,7 +281,7 @@ export function InstrumentModel({
   const command = useCommand();
   const commandId = "cmd-" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const [configOpen, setConfigOpen] = useState(false);
-  const [configTab, setConfigTab] = useState<"facility" | "scenario" | "events">("events");
+  const [configTab, setConfigTab] = useState<"facility" | "scenario" | "events" | "group">("events");
   const mount = useRef<HTMLDivElement>(null);
   const [isNearViewport, setIsNearViewport] = useState<boolean>(!lockedEnvId);
 
@@ -291,6 +296,16 @@ export function InstrumentModel({
   const [dragMode, setDragMode] = useState<"orbit" | "pan">("orbit");
   const [cameraLocked, setCameraLocked] = useState(false);
   const [closeUp, setCloseUp] = useState(false);
+  const [cutawayMode, setCutawayMode] = useState<CutawayMode>("auto");
+  const cutawayModeRef = useRef<CutawayMode>("auto");
+  cutawayModeRef.current = cutawayMode;
+  const cutawayStatus = useRef<HTMLSpanElement>(null);
+  const cutawayLevel = useRef(0);
+  const [cutawayVisible, setCutawayVisible] = useState(false);
+  const changeCutawayMode = (mode: CutawayMode) => {
+    cutawayModeRef.current = mode;
+    setCutawayMode(mode);
+  };
   const zoomReadout = useRef<HTMLOutputElement>(null);
   const focusCallout = useRef<HTMLDivElement>(null);
   const focusCalloutText = useRef<HTMLSpanElement>(null);
@@ -324,7 +339,7 @@ export function InstrumentModel({
 
   // Sync valid IDs whenever facility config changes
   useEffect(() => {
-    if (!env.starts.some((s) => s.id === startId)) setStartId(env.defaultStart);
+    if (!env.nodes.some((n) => n.id === startId)) setStartId(env.defaultStart);
     if (!env.destinations.some((d) => d.id === destId && d.mode === fn)) {
       setDestId(
         fn === "guidance"
@@ -417,6 +432,27 @@ export function InstrumentModel({
                 ? 2
                 : 1;
 
+  const [groupStored, setGroupStored] = useState<{ env: EnvironmentConfig; selection: GroupSelection; seed: number } | null>(null);
+  const groupSelection = useMemo<GroupSelection>(() => {
+    if (groupStored && groupStored.env === env) return groupStored.selection;
+    return { count: groupStored?.selection.count ?? 3, friends: scatterLocations(env, env.defaultStart) };
+  }, [groupStored, env]);
+  const groupSim = useMemo(
+    () => buildGroupSimulation(env, route, startId, groupSelection, emergencyType, activeHazard),
+    [env, route, startId, groupSelection, emergencyType, activeHazard],
+  );
+  const setGroupSelection = (selection: GroupSelection) => {
+    setGroupStored((prev) => ({ env, selection, seed: prev?.seed ?? 0 }));
+    resetSim();
+  };
+  const scatterGroup = () => {
+    setGroupStored((prev) => {
+      const seed = (prev?.seed ?? 0) + 1;
+      return { env, seed, selection: { count: groupSelection.count, friends: scatterLocations(env, startId, seed) } };
+    });
+    resetSim();
+  };
+
   const maxScheduleSec = Math.max(20, Math.round(baseRoute.timeline.withPierceSec - 5));
 
   useEffect(() => {
@@ -451,6 +487,8 @@ export function InstrumentModel({
   }, []);
 
   const maxSimSec = Math.max(1, route.timeline.withoutPierceSec, route.timeline.withPierceSec);
+  const groupBlue = useMemo(() => sampleGroup(groupSim, simTimeSec, explodeUi, totalLevels, "blue"), [groupSim, simTimeSec, explodeUi, totalLevels]);
+  const groupRed = useMemo(() => sampleGroup(groupSim, simTimeSec, explodeUi, totalLevels, "red"), [groupSim, simTimeSec, explodeUi, totalLevels]);
   const blueSnap = useMemo(() => deviceSnapshot(route, env, simTimeSec), [route, env, simTimeSec]);
   const redSnap = useMemo(() => redDeviceSnapshot(route, env, simTimeSec, activeHazard), [route, env, simTimeSec, activeHazard]);
   const walkProgress = blueSnap.tracedPolylineFrac;
@@ -629,6 +667,7 @@ export function InstrumentModel({
     dragMode,
     cameraLocked,
     autoFocus,
+    groupSim,
   });
   stateRef.current = {
     envId,
@@ -646,6 +685,7 @@ export function InstrumentModel({
     dragMode,
     cameraLocked,
     autoFocus,
+    groupSim,
   };
 
   const callbacksRef = useRef({
@@ -666,13 +706,14 @@ export function InstrumentModel({
 
   const focusCamera = (focus: CameraFocus, manual = true) => {
     const rig = cameraRig.current!;
+    if (cutawayModeRef.current === "exterior") changeCutawayMode("auto");
     if (manual) setAutoFocus(false);
     const changed = !rig.focus || rig.focus.key !== focus.key;
     rig.focus = focus;
     rig.manual = true;
     if (changed || manual) {
       rig.goalPan.set(0, 0, 0);
-      rig.goalZoom = focus.kind === "point" || focus.kind === "node" ? 3.0 : 3.5;
+      rig.goalZoom = focus.kind === "group" ? 2.6 : focus.kind === "point" || focus.kind === "node" ? 2.7 : 2.8;
     }
     setCameraFocus(focus);
   };
@@ -700,7 +741,25 @@ export function InstrumentModel({
     rig.manual = false;
     setCameraFocus(null);
     setAutoFocus(false);
+    changeCutawayMode("auto");
     if (resetExplode) setExplodeUi(0.2);
+  };
+
+  const stepCutawayFloor = (delta: number) => {
+    const next = Math.max(0, Math.min(totalLevels - 1, cutawayLevel.current + delta));
+    const nodes = env.nodes.filter((n) => n.level === next && n.zone !== "exterior");
+    const node = nodes.find((n) => n.id.endsWith("_center")) ?? nodes[0];
+    const y = getLevelY(envId, next, explodeUi, totalLevels) + 0.12;
+    const x = node?.x ?? (envId === "building" ? -1 : 0);
+    const z = node?.z ?? 0;
+    focusCamera({
+      key: "cutaway-floor-" + next,
+      kind: "point",
+      label: floorName(envId, next),
+      point: [x, y, z],
+      level: next,
+    });
+    changeCutawayMode("cutaway");
   };
 
   const focusCallbacks = useRef({ focusCamera, resetCamera });
@@ -811,6 +870,7 @@ export function InstrumentModel({
 
     const overlayGroup = new THREE.Group();
     root.add(overlayGroup);
+    const groupLayer: ReturnType<typeof GroupLayerFactory> = createGroupLayer(root);
 
     const userGroup = new THREE.Group();
     const userDot = new THREE.Mesh(new THREE.SphereGeometry(0.13, 18, 18), userMat);
@@ -832,6 +892,7 @@ export function InstrumentModel({
     let clickableMeshes: THREE.Object3D[] = [];
     let garageRootGroup: THREE.Group | null = null;
     let lastFacilitySig = "";
+    let architecture: ArchitecturalVenues | null = null;
 
     const dummy = new THREE.Object3D();
 
@@ -841,6 +902,7 @@ export function InstrumentModel({
       if (sig === lastFacilitySig) return;
       lastFacilitySig = sig;
 
+      architecture?.clear();
       disposeGroup(facilityGroup);
       clickableMeshes = [];
       garageRootGroup = null;
@@ -1374,6 +1436,8 @@ export function InstrumentModel({
 
         facilityGroup.add(makePad(0.0, 0.06, -1.95, 0x059669), makePad(1.55, 0.06, 1.95, 0x059669));
       }
+      if (!architecture) architecture = createArchitecturalVenues(scene, renderer, reduced);
+      architecture.rebuild({ env: curEnvId, cfg, explode, total: totL, facility: facilityGroup, garage: garageRootGroup });
     };
 
     let lastOverlaySig = "";
@@ -1538,6 +1602,7 @@ export function InstrumentModel({
               const geo = new THREE.ConeGeometry(r * layer.r, h * layer.h, 12, 3);
               geo.translate(0, (h * layer.h) / 2, 0);
               const flame = addMesh(hazardFx, geo, basic(layer.color, 0.96), x, 0.02, z + layer.z, 21 + li);
+              flame.visible = false;
               flames.push({ mesh: flame, phase: i * 1.7 + li * 0.4, height: h });
             });
           });
@@ -1549,6 +1614,7 @@ export function InstrumentModel({
               basic(i % 3 === 0 ? 0x374151 : i % 3 === 1 ? 0x4b5563 : 0x6b7280, 0.72),
               0, 1, 0, 20,
             );
+            puff.visible = false;
             smoke.push({ mesh: puff, phase: i / 11, index: i });
           }
 
@@ -2025,6 +2091,11 @@ export function InstrumentModel({
           }
           case "finish":
             return track === "red" ? simPoint(redFullPoly, 1) : muster.position.clone();
+          case "group": {
+            const samples = sampleGroup(stateRef.current.groupSim, t, explode, totL, focus.track ?? "blue");
+            const sample = samples[focus.memberIndex ?? 0] ?? samples[0];
+            return new THREE.Vector3(...sample.position);
+          }
           case "point": {
             const pt = focus.point ?? [0, 0, 0];
             return new THREE.Vector3(pt[0], focus.level !== undefined ? getLevelY(curEnvId, focus.level, explode, totL) + 0.12 : pt[1], pt[2]);
@@ -2249,6 +2320,11 @@ export function InstrumentModel({
         blueWalker.group.scale.setScalar(markerScale);
         responderGroup.scale.setScalar(markerScale);
         hazardFx.scale.setScalar(S * 0.88 * (closeDetail ? Math.max(0.45, 1.5 / cameraRig.current!.zoom) : 1));
+        if (curEm === "fire") {
+          const intensity = hazardIntensity(t, Math.max(timeline.withoutPierceSec, timeline.withPierceSec));
+          for (const f of flames) f.mesh.scale.multiplyScalar(0.3 + intensity * 0.7);
+          for (const p of smoke) (p.mesh.material as THREE.MeshBasicMaterial).opacity *= 0.25 + intensity * 0.75;
+        }
         blueBeacons.forEach((bb, i) => {
           bb.g.scale.setScalar(markerScale);
           redStallMarkers[i].g.scale.setScalar(markerScale);
@@ -2472,6 +2548,18 @@ export function InstrumentModel({
       return true;
     };
 
+    const overlayFade = new Map<THREE.Material, { base: number; applied: number }>();
+    const restoreOverlayFade = () => {
+      for (const [m, v] of overlayFade) {
+        if (m.opacity === v.applied) m.opacity = v.base;
+      }
+      overlayFade.clear();
+    };
+    const upperCutPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1000);
+    renderer.localClippingEnabled = true;
+    let lastCutawayText = "";
+    let lastCutawayVisible = false;
+
     const renderFrame = (now: number, allowSpin: boolean) => {
       if (renderer.getContext().isContextLost()) return;
       const { envId: curEnvId, explode, totalLevels: totL, canvasTool: tool } = stateRef.current;
@@ -2496,10 +2584,12 @@ export function InstrumentModel({
       rebuildOverlays();
 
       const t = stateRef.current.simClock.current;
+      restoreOverlayFade();
       simScene?.update(t, now);
 
       root.rotation.y = rig.rotY;
-      root.rotation.x = rig.rotX;
+      // Keep buildings upright; vertical orbiting changes the camera elevation.
+      root.rotation.x = 0;
       root.updateMatrixWorld(true);
 
       const topHeight = getLevelY(curEnvId, Math.max(0, totL - 1), explode, totL);
@@ -2509,6 +2599,14 @@ export function InstrumentModel({
       const overview = new THREE.Vector3(0, targetY, 0);
       const baseCamera = new THREE.Vector3(6.0 * baseDist * narrowFit, 4.1 * baseDist * narrowFit, 6.4 * baseDist * narrowFit);
       const offset = baseCamera.clone().sub(overview);
+      {
+        const horizontal = Math.hypot(offset.x, offset.z);
+        const length = offset.length();
+        const elevation = Math.max(0.12, Math.min(1.35, Math.atan2(offset.y, horizontal) + rig.rotX));
+        offset.x = offset.x / horizontal * length * Math.cos(elevation);
+        offset.z = offset.z / horizontal * length * Math.cos(elevation);
+        offset.y = length * Math.sin(elevation);
+      }
 
       let focusPoint: THREE.Vector3 | null = null;
       if (rig.focus && simScene) {
@@ -2645,6 +2743,126 @@ export function InstrumentModel({
         el.dataset.cameraPicks = JSON.stringify(projectedPicks);
       }
 
+      const stArch = stateRef.current;
+      const archFocus = rig.focus && focusPoint ? focusPoint : null;
+      let exactFocusLevel = rig.focus?.kind === "point" ? rig.focus.level : undefined;
+      if (rig.focus && focusPoint) {
+        const f = rig.focus;
+        if (f.kind === "group") {
+          const samples = sampleGroup(stArch.groupSim, t, explode, totL, f.track ?? "blue");
+          exactFocusLevel = Math.max(0, (samples[f.memberIndex ?? 0] ?? samples[0]).level);
+        } else if (f.kind === "incident" && stArch.emergencyType !== "none") {
+          exactFocusLevel = stArch.activeHazard.level;
+        } else if (f.kind === "node" || f.kind === "exit") {
+          const n = f.nodeId ? stArch.env.nodes.find((node) => node.id === f.nodeId) : undefined;
+          if (n) exactFocusLevel = Math.max(0, n.level);
+        } else if (totL > 30 && f.kind !== "point") {
+          // Tall towers compress floor spacing below the height of the markers.
+          let best = 0;
+          let bestDistance = Infinity;
+          for (let i = 0; i < totL; i++) {
+            const d = Math.abs(getLevelY(curEnvId, i, explode, totL) + 0.12 - focusPoint.y);
+            if (d < bestDistance) { bestDistance = d; best = i; }
+          }
+          exactFocusLevel = best;
+        }
+      }
+      const arch = architecture?.update({
+        zoom: rig.zoom,
+        mode: cutawayModeRef.current,
+        focus: archFocus,
+        focusLevel: exactFocusLevel,
+        time: t,
+        now,
+        dt,
+        night: getCommandState().theme === "night",
+        emergency: stArch.emergencyType,
+        hazard: stArch.activeHazard,
+        fn: stArch.route.fn,
+        duration: Math.max(stArch.route.timeline.withoutPierceSec, stArch.route.timeline.withPierceSec),
+        camera, root, width: cw, height: ch,
+      });
+      const archPeel = arch?.peel ?? 1;
+      if (arch) cutawayLevel.current = arch.level;
+      grid.visible = false;
+      const overlayAlpha = THREE.MathUtils.smoothstep(archPeel, 0.15, 0.85);
+      overlayGroup.visible = overlayAlpha > 0.005;
+
+      const slicing = !!archFocus && archPeel > 0.5;
+      if (slicing && arch) {
+        const lv = arch.level;
+        const floorY = getLevelY(curEnvId, lv, explode, totL);
+        const nextY = lv + 1 < totL ? getLevelY(curEnvId, lv + 1, explode, totL) : floorY + 100;
+        const cutY = lv + 1 < totL ? nextY - 0.015 : 1000;
+        root.updateMatrixWorld(true);
+        const coplanar = root.localToWorld(new THREE.Vector3(0, cutY, 0));
+        const normal = new THREE.Vector3(0, -1, 0).transformDirection(root.matrixWorld);
+        upperCutPlane.setFromNormalAndCoplanarPoint(normal, coplanar);
+      }
+      overlayGroup.traverse((obj) => {
+        const material = (obj as THREE.Mesh).material;
+        if (!material) return;
+        const mats = Array.isArray(material) ? material : [material];
+        for (const m of mats) {
+          if (!overlayFade.has(m)) {
+            const base = m.opacity;
+            m.opacity = base * overlayAlpha;
+            overlayFade.set(m, { base, applied: m.opacity });
+          }
+          if (!(obj as THREE.Sprite).isSprite) {
+            const want = slicing && arch!.level < totL - 1;
+            if (want && (!m.clippingPlanes || m.clippingPlanes.length === 0)) {
+              m.clippingPlanes = [upperCutPlane];
+              m.needsUpdate = true;
+            } else if (!want && m.clippingPlanes && m.clippingPlanes.length) {
+              m.clippingPlanes = null;
+              m.needsUpdate = true;
+            }
+          }
+        }
+      });
+      detailGroup.visible = detailGroup.visible && archPeel > 0.5;
+      if (callout && archPeel < 0.5) callout.hidden = true;
+
+      groupLayer.update({
+        sim: stArch.groupSim,
+        time: t,
+        explode,
+        total: totL,
+        camera,
+        height: ch,
+        width: cw,
+        alpha: overlayAlpha,
+        cutLevel: slicing && arch ? arch.level : null,
+        clip: slicing && arch && arch.level < totL - 1 ? upperCutPlane : null,
+      });
+      el.dataset.groupCount = String(stArch.groupSim.members.length);
+      el.dataset.groupPositions = JSON.stringify(groupLayer.blue().map((m) => m.position.map((v) => +v.toFixed(3))));
+      el.dataset.groupPicks = JSON.stringify(groupLayer.blue().filter((m) => groupLayer.visible(m.index)).map((m) => {
+        const v = root.localToWorld(groupLayer.position(m.index).clone()).project(camera);
+        return { index: m.index, x: Math.round((v.x * 0.5 + 0.5) * cw), y: Math.round((-v.y * 0.5 + 0.5) * ch) };
+      }));
+
+      const cutText = archPeel < 0.015 ? "Exterior"
+        : archPeel < 0.985 ? "Peeling " + Math.round(archPeel * 100) + "%"
+        : archFocus ? floorName(curEnvId, arch?.level ?? 0) + " Cutaway" : "Interior Cutaway";
+      if (cutText !== lastCutawayText) {
+        lastCutawayText = cutText;
+        if (cutawayStatus.current) cutawayStatus.current.textContent = cutText;
+      }
+      const showCut = archPeel > 0.5;
+      if (showCut !== lastCutawayVisible) {
+        lastCutawayVisible = showCut;
+        setCutawayVisible(showCut);
+      }
+      el.dataset.peel = archPeel.toFixed(3);
+      el.dataset.cutawayLevel = String((arch?.level ?? 0) + 1);
+      el.dataset.cutawayMode = cutawayModeRef.current;
+      el.dataset.hazardIntensity = (arch?.intensity ?? 0).toFixed(3);
+      el.dataset.hazardLevel = String(stArch.activeHazard.level + 1);
+      el.dataset.hazardType = stArch.emergencyType;
+      el.dataset.architecture = curEnvId;
+
       simScene?.layoutLabels();
       applySceneTheme();
       renderer.render(scene, camera);
@@ -2714,7 +2932,23 @@ export function InstrumentModel({
 
       let best: CameraFocus | null = null;
       let bestScore = Infinity;
-      for (const pick of simScene?.picks() ?? []) {
+      const groupPicks: ScenePick[] = groupLayer.blue().map((sample) => ({
+        focus: { key: "group-" + sample.index, kind: "group" as const, label: sample.name, memberIndex: sample.index, track: "blue" as const },
+        position: groupLayer.position(sample.index),
+        priority: -1,
+      })).filter((pick) => groupLayer.visible(pick.focus.memberIndex ?? 0));
+      const allPicks = [...(simScene?.picks() ?? []), ...groupPicks]
+        .filter((pick) => {
+          if (!architecture || architecture.getPeel() >= 0.5) {
+            if (pick.focus.kind === "group") return true;
+            if (architecture && rig.focus && architecture.getPeel() > 0.5) {
+              return architecture.floorVisibility(architecture.floorBelow(pick.position.y)) > 0.5;
+            }
+            return true;
+          }
+          return pick.focus.kind === "incident";
+        });
+      for (const pick of allPicks) {
         const v = root.localToWorld(pick.position.clone()).project(camera);
         if (v.z < -1 || v.z > 1) continue;
         const px = (v.x * 0.5 + 0.5) * rect.width;
@@ -2744,6 +2978,7 @@ export function InstrumentModel({
       const hits = raycaster.intersectObjects([facilityGroup], true);
       const hit = hits.find((h) => {
         if (!(h.object as THREE.Mesh).isMesh || !isShown(h.object)) return false;
+        if (architecture && !architecture.isPickVisible(h)) return false;
         const mat = (h.object as THREE.Mesh).material;
         const material = Array.isArray(mat) ? mat[0] : mat;
         return !material || !material.transparent || material.opacity >= 0.15;
@@ -2753,10 +2988,13 @@ export function InstrumentModel({
       const st = stateRef.current;
       const ud = hit.object.userData as {
         level?: number; floorTag?: string; zoneLabel?: string;
-        isInstancedTower?: boolean; isInstancedGarage?: boolean; isInstancedShip?: boolean; startLevel?: number;
+        isInstancedTower?: boolean; isInstancedGarage?: boolean; isInstancedShip?: boolean; startLevel?: number; architectural?: boolean; archLevels?: number[];
       };
       let level = ud.level;
       if (hit.instanceId !== undefined && ud.startLevel !== undefined) level = ud.startLevel + hit.instanceId;
+      if (ud.architectural && hit.instanceId !== undefined) {
+        level = (ud.archLevels as number[])[hit.instanceId];
+      }
 
       let nearest = st.env.nodes[0];
       let nearestScore = Infinity;
@@ -2987,6 +3225,9 @@ export function InstrumentModel({
       unsubscribeCommand();
       frameStore.delete(commandId);
       simScene?.cleanup();
+      groupLayer.clear();
+      architecture?.dispose();
+      architecture = null;
       io.disconnect();
       window.removeEventListener("resize", resize);
       renderer.domElement.removeEventListener("pointerdown", onDown);
@@ -3012,7 +3253,7 @@ export function InstrumentModel({
   // Always re-render WebGL immediately when any parametric state changes
   useEffect(() => {
     api.current?.renderNow?.();
-  }, [envId, facilityConfig, route, emergencyType, activeHazard, explodeUi]);
+  }, [envId, facilityConfig, route, emergencyType, activeHazard, explodeUi, cutawayMode, groupSim]);
 
   useEffect(() => {
     if (!playing) api.current?.renderNow?.();
@@ -3029,6 +3270,7 @@ export function InstrumentModel({
     const rig = cameraRig.current!;
     if (rig.envId === envId) return;
     Object.assign(rig, createCameraRig(envId));
+    changeCutawayMode("auto");
     setCameraFocus(null);
     setAutoFocus(false);
     setCloseUp(false);
@@ -3044,7 +3286,7 @@ export function InstrumentModel({
       rig.focus = next;
       rig.manual = true;
       rig.goalPan.set(0, 0, 0);
-      if (rig.goalZoom < 1.9) rig.goalZoom = 3.5;
+      if (rig.goalZoom < 1.9) rig.goalZoom = 2.8;
       setCameraFocus(next);
     }
   }, [autoFocus, route, emergencyType, resolvedEncounters, encounterAlerts, simTimeSec]);
@@ -3060,7 +3302,7 @@ export function InstrumentModel({
       const f = { ...encounterFocus(enc, "blue"), auto: true };
       cameraRig.current!.focus = f;
       cameraRig.current!.goalPan.set(0, 0, 0);
-      cameraRig.current!.goalZoom = 3.5;
+      cameraRig.current!.goalZoom = 2.8;
       setCameraFocus(f);
     }
     const current = cameraRig.current!.focus;
@@ -3079,7 +3321,7 @@ export function InstrumentModel({
       const f = { ...focus, auto: true };
       cameraRig.current!.focus = f;
       cameraRig.current!.goalPan.set(0, 0, 0);
-      cameraRig.current!.goalZoom = 3.5;
+      cameraRig.current!.goalZoom = 2.8;
       cameraRig.current!.manual = true;
       setCameraFocus(f);
     } else {
@@ -3264,6 +3506,7 @@ export function InstrumentModel({
             { id: "facility", label: "Facility" },
             { id: "scenario", label: "Scenario" },
             { id: "events", label: "Events" },
+            { id: "group", label: "You & Group" },
           ] as const).map((t) => (
             <button
               key={t.id}
@@ -3498,11 +3741,26 @@ export function InstrumentModel({
         )}
       </div>
 
+      <div className="group-config-panel">
+        <GroupSelector
+          env={env}
+          startId={startId}
+          selection={groupSelection}
+          onStart={(id) => { setStartId(id); resetSim(); }}
+          onChange={setGroupSelection}
+          onScatter={scatterGroup}
+          onFocus={(i) => focusCamera({ key: "group-" + i, kind: "group", label: groupSim.members[i].name, memberIndex: i, track: "blue" })}
+        />
+      </div>
+
       {/* 4-Column Selectable Control Menu */}
       <div className="demo-controls">
         <label className="demo-field">
           <span>1. Where You Are</span>
           <select value={startId} onChange={(e) => setStartId(e.target.value)}>
+            {!env.starts.some((s) => s.id === startId) && env.nodes.some((n) => n.id === startId) ? (
+              <option value={startId}>{env.nodes.find((n) => n.id === startId)!.label}</option>
+            ) : null}
             {env.starts.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.label}
@@ -3858,6 +4116,43 @@ export function InstrumentModel({
               <span className="cam-focus" data-testid="camera-focus-label" title={focusText(cameraFocus)}>{focusText(cameraFocus)}</span>
             </div>
 
+            <div className="arch-cutaway" role="group" aria-label="Building exterior and floor cutaway">
+              <span className="arch-cutaway-status" ref={cutawayStatus} data-testid="cutaway-status">Exterior</span>
+              <div className="arch-cutaway-modes">
+                {([
+                  { id: "auto", label: "Auto Peel" },
+                  { id: "exterior", label: "Exterior" },
+                  { id: "cutaway", label: "Floor Cutaway" },
+                ] as const).map((m) => (
+                  <button key={m.id} type="button" aria-pressed={cutawayMode === m.id}
+                    onClick={() => {
+                      changeCutawayMode(m.id);
+                      if (m.id === "cutaway" && !cameraRig.current!.focus) {
+                        if (emergencyType === "none") focusCamera({ key: "person", kind: "person", label: "Your Person", track: "blue" });
+                        else focusCamera({ key: "incident", kind: "incident", label: activeHazard.label });
+                      }
+                      if (m.id === "exterior") {
+                        const rig = cameraRig.current!;
+                        rig.focus = null;
+                        rig.goalZoom = 1;
+                        rig.goalPan.set(0, 0, 0);
+                        rig.manual = true;
+                        setCameraFocus(null);
+                        setAutoFocus(false);
+                      }
+                    }}>
+                    {m.id === "cutaway" ? <><span className="cam-desktop-text">Floor Cutaway</span><span className="cam-mobile-text">Cutaway</span></> : m.label}
+                  </button>
+                ))}
+              </div>
+              {cutawayVisible ? (
+                <div className="arch-floor-stepper">
+                  <button type="button" aria-label="Show floor below" title="Show floor below" onClick={() => stepCutawayFloor(-1)}>▼</button>
+                  <button type="button" aria-label="Show floor above" title="Show floor above" onClick={() => stepCutawayFloor(1)}>▲</button>
+                </div>
+              ) : null}
+            </div>
+
             <div className="cam-callout" ref={focusCallout} hidden>
               <i aria-hidden="true" />
               <span ref={focusCalloutText} />
@@ -3918,10 +4213,31 @@ export function InstrumentModel({
             <button type="button" aria-pressed={cameraFocus?.key === "person"} onClick={() => focusCamera({ key: "person", kind: "person", label: "Your Person", track: "blue" })}>Your Person</button>
             <button type="button" aria-pressed={cameraFocus?.key === "responder"} onClick={() => focusCamera({ key: "responder", kind: "responder", label: "Responder", track: "blue" })}>Responder</button>
             <button type="button" aria-pressed={cameraFocus?.key === "exit"} onClick={() => focusCamera({ key: "exit", kind: "exit", label: exitNode?.label ?? "Primary Exit", nodeId: exitNode?.id })}>Primary Exit / Stairwell</button>
+            {groupSim.members.slice(1).map((m) => (
+              <button key={"group-" + m.index} type="button"
+                aria-pressed={cameraFocus?.key === "group-" + m.index}
+                onClick={() => focusCamera({ key: "group-" + m.index, kind: "group", label: m.name, memberIndex: m.index, track: "blue" })}>
+                <span className="group-chip-dot" style={{ background: m.color }} />{m.name}
+              </button>
+            ))}
             {hotspots.map((h) => (
               <button key={h.key} type="button" aria-pressed={cameraFocus?.key === h.key} onClick={() => focusCamera({ key: h.key, kind: "node", label: h.label, nodeId: h.nodeId })}>{h.label}</button>
             ))}
           </div>
+          {hero ? (
+            <details className="group-hero">
+              <summary>You &amp; Group · {groupSelection.count} {groupSelection.count === 1 ? "person" : "people"}</summary>
+              <GroupSelector
+                env={env}
+                startId={startId}
+                selection={groupSelection}
+                onStart={(id) => { setStartId(id); resetSim(); }}
+                onChange={setGroupSelection}
+                onScatter={scatterGroup}
+                onFocus={(i) => focusCamera({ key: "group-" + i, kind: "group", label: groupSim.members[i].name, memberIndex: i, track: "blue" })}
+              />
+            </details>
+          ) : null}
           </div>
 
           <div className="sim-hud">
@@ -4018,6 +4334,16 @@ export function InstrumentModel({
                   acknowledged: encounterAlerts[enc.id]?.state === "acknowledged",
                 }))}
               />
+              <GroupTimeline
+                sim={groupSim}
+                blue={groupBlue}
+                red={groupRed}
+                time={simTimeSec}
+                onSeek={(time, track) => {
+                  seekSim(time);
+                  focusCamera({ key: "group-0", kind: "group", label: track === "blue" ? "Group rally point" : "You · without Pierce", memberIndex: 0, track });
+                }}
+              />
             </div>
 
             <div className="sim-devices" role="region" aria-label="Synchronized phone and responder device">
@@ -4027,6 +4353,8 @@ export function InstrumentModel({
               </div>
               <div className="sim-devices-grid">
                 <VirtualPhone
+                  groupBlue={groupBlue}
+                  groupRed={groupRed}
                   route={route}
                   activeStepIndex={blueSnap.stepIndex}
                   onSelectStep={handleSelectStep}

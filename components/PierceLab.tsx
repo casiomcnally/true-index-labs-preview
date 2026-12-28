@@ -1,5 +1,7 @@
 "use client";
 
+export { GroupSelector, GroupTimeline } from "@/components/GroupPanel";
+
 import { useEffect, useMemo, useState } from "react";
 import { SimCanvas } from "@/components/SimCanvas";
 import { useSimClock } from "@/components/useSimClock";
@@ -159,6 +161,9 @@ function VenueLab({ data, compact }: { data: SimFile; compact: boolean }) {
           constellation={constellation}
         />
         <PlaybackBar duration={scenario.playback.duration_s} {...clock} />
+        <div className="group-lab-link">
+          <a href="/#venue-building">Choose your location and up to 9 family or friends in the 3D venue simulation →</a>
+        </div>
         <div className="sim-hud">
           <label className="toggle"><input type="checkbox" checked={showHazards} onChange={(e) => setShowHazards(e.target.checked)} /> Hazard zones</label>
           <label className="toggle"><input type="checkbox" checked={showCep} onChange={(e) => setShowCep(e.target.checked)} /> Location uncertainty</label>

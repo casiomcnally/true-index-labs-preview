@@ -13,7 +13,8 @@ import type { ResolvedEncounter } from "@/lib/simDevices";
 export type FocusTrack = "red" | "blue";
 export type CameraFocus = {
   key: string;
-  kind: "incident" | "person" | "responder" | "exit" | "node" | "point" | "encounter" | "event" | "finish";
+  kind: "incident" | "person" | "responder" | "exit" | "node" | "point" | "encounter" | "event" | "finish" | "group";
+  memberIndex?: number;
   label: string;
   track?: FocusTrack;
   time?: number;

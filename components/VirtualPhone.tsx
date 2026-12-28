@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { GroupPhone } from "@/components/GroupPanel";
 import type { EmergencyType, EncounterAlertState, HazardPlacement, RouteStep, SolvedRoute, StepIcon } from "@/lib/buildingGraph";
 import { formatMinSec } from "@/lib/buildingGraph";
 import type { DeviceSnapshot, ResolvedEncounter } from "@/lib/simDevices";
 import { EMERGENCY_TYPES } from "@/lib/buildingGraph";
 
 type Props = {
+  groupBlue?: import("@/lib/groupSim").GroupSample[];
+  groupRed?: import("@/lib/groupSim").GroupSample[];
   route: SolvedRoute;
   activeStepIndex: number;
   onSelectStep: (idx: number) => void;
@@ -114,6 +117,8 @@ export function VirtualPhone({
   encounterAlerts = {},
   onSendEncounterAlert,
   onResetEncounterAlert,
+  groupBlue,
+  groupRed,
 }: Props) {
   const [passVerified, setPassVerified] = useState(false);
 
@@ -217,6 +222,8 @@ export function VirtualPhone({
               </div>
             </div>
           ) : null}
+
+          {groupBlue && groupRed ? <GroupPhone blue={groupBlue} red={groupRed} /> : null}
 
           <div className={bannerClass}>
             <div className="vphone-alert-title">{bannerTitle}</div>

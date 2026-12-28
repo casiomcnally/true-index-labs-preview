@@ -419,15 +419,8 @@ function buildBuildingEnvironment(cfg: FacilityConfig): EnvironmentConfig {
   const edges: GraphEdge[] = [];
   const starts: StartOption[] = [];
 
-  // Select key modeled floors so Dijkstra stays < 1ms even at 100F while preserving exact vertical distances
-  const keyLevelsSet = new Set<number>([0, 1]);
-  if (floors >= 3) keyLevelsSet.add(2);
-  if (floors >= 10) keyLevelsSet.add(Math.floor(floors / 2) - 1);
-  if (floors >= 25) keyLevelsSet.add(24); // L25 Sky-Lobby / Refuge Floor
-  if (floors >= 50) keyLevelsSet.add(49); // L50 Sky-Lobby / Refuge Floor
-  if (floors >= 75) keyLevelsSet.add(74); // L75 Sky-Lobby / Refuge Floor
-  keyLevelsSet.add(floors - 1); // Top floor / Penthouse / Helipad
-  const keyLevels = Array.from(keyLevelsSet).sort((a, b) => a - b);
+  // Every floor is selectable as a starting location for you and your group.
+  const keyLevels = Array.from({ length: floors }, (_, i) => i);
 
   for (let idx = 0; idx < keyLevels.length; idx++) {
     const lv = keyLevels[idx];
@@ -719,11 +712,7 @@ function buildShipEnvironment(cfg: FacilityConfig): EnvironmentConfig {
   const musterIdx = Math.min(decks - 2, Math.max(1, Math.floor(decks * 0.45)));
   const musterNum = musterIdx + 1;
 
-  // Model key decks for instant Dijkstra even at 20 decks
-  const keyDeckSet = new Set<number>([0, 1, musterIdx, decks - 1]);
-  if (decks >= 8) keyDeckSet.add(Math.floor(decks * 0.72));
-  if (decks >= 14) keyDeckSet.add(decks - 2); // Lido Pool Deck
-  const keyDecks = Array.from(keyDeckSet).sort((a, b) => a - b);
+  const keyDecks = Array.from({ length: decks }, (_, i) => i);
 
   const nodes: GraphNode[] = [];
   const edges: GraphEdge[] = [];
@@ -1040,9 +1029,7 @@ function buildDaycareEnvironment(cfg: FacilityConfig): EnvironmentConfig {
 // ============================================================================
 function buildHospitalEnvironment(cfg: FacilityConfig): EnvironmentConfig {
   const floors = Math.max(3, Math.min(12, cfg.hospitalFloors));
-  const keySet = new Set<number>([0, 1, 2, floors - 1]);
-  if (floors >= 7) keySet.add(Math.floor(floors / 2));
-  const keyLevels = Array.from(keySet).sort((a, b) => a - b);
+  const keyLevels = Array.from({ length: floors }, (_, i) => i);
 
   const nodes: GraphNode[] = [];
   const edges: GraphEdge[] = [];
@@ -1396,7 +1383,11 @@ export function buildCustomHazard(env: EnvironmentConfig, pt: CustomHazardPoint)
 // ============================================================================
 // DIJKSTRA 3D GRAPH SOLVER + RED LINE VS BLUE LINE TELEMETRY
 // ============================================================================
-function dijkstra(
+const adjacencyCache = new WeakMap<EnvironmentConfig, Map<string, { to: string; edge: GraphEdge }[]>>();
+const adjacencyEdges = new WeakMap<EnvironmentConfig, GraphEdge[]>();
+const adjacencyCounts = new WeakMap<EnvironmentConfig, number>();
+
+export function dijkstra(
   env: EnvironmentConfig,
   startId: string,
   goalId: string,
@@ -1404,47 +1395,78 @@ function dijkstra(
   disallowElevators: boolean,
 ): { path: string[]; cost: number } | null {
   if (startId === goalId) return { path: [startId], cost: 0 };
-  const adj: Record<string, { to: string; edge: GraphEdge }[]> = {};
-  for (const n of env.nodes) adj[n.id] = [];
-  for (const e of env.edges) {
-    if (adj[e.from] && adj[e.to]) {
-      adj[e.from].push({ to: e.to, edge: e });
-      adj[e.to].push({ to: e.from, edge: e });
+  let adj = adjacencyCache.get(env);
+  if (!adj || adjacencyEdges.get(env) !== env.edges || adjacencyCounts.get(env) !== env.edges.length) {
+    adj = new Map();
+    for (const n of env.nodes) adj.set(n.id, []);
+    for (const e of env.edges) {
+      adj.get(e.from)?.push({ to: e.to, edge: e });
+      adj.get(e.to)?.push({ to: e.from, edge: e });
     }
+    adjacencyCache.set(env, adj);
+    adjacencyEdges.set(env, env.edges);
+    adjacencyCounts.set(env, env.edges.length);
   }
 
-  const dist: Record<string, number> = { [startId]: 0 };
-  const prev: Record<string, string | null> = { [startId]: null };
+  const dist = new Map<string, number>([[startId, 0]]);
+  const prev = new Map<string, string | null>([[startId, null]]);
   const visited = new Set<string>();
-  const queue: string[] = [startId];
+  const heap: { id: string; d: number }[] = [{ id: startId, d: 0 }];
+  const push = (id: string, d: number) => {
+    let i = heap.length;
+    heap.push({ id, d });
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (heap[parent].d <= d) break;
+      heap[i] = heap[parent];
+      i = parent;
+    }
+    heap[i] = { id, d };
+  };
+  const pop = () => {
+    const top = heap[0];
+    const last = heap.pop()!;
+    if (heap.length > 0) {
+      let i = 0;
+      while (true) {
+        const left = i * 2 + 1, right = left + 1;
+        if (left >= heap.length) break;
+        const child = right < heap.length && heap[right].d < heap[left].d ? right : left;
+        if (heap[child].d >= last.d) break;
+        heap[i] = heap[child];
+        i = child;
+      }
+      heap[i] = last;
+    }
+    return top;
+  };
 
-  while (queue.length > 0) {
-    queue.sort((a, b) => (dist[a] ?? Infinity) - (dist[b] ?? Infinity));
-    const u = queue.shift()!;
+  while (heap.length > 0) {
+    const { id: u, d } = pop();
     if (visited.has(u)) continue;
     visited.add(u);
     if (u === goalId) break;
-
-    for (const { to, edge } of adj[u] || []) {
+    for (const { to, edge } of adj.get(u) || []) {
       if (disallowElevators && edge.kind === "elevator") continue;
       if (blocked.has(to) && to !== startId) continue;
-      const alt = (dist[u] ?? Infinity) + edge.distFt;
-      if (alt < (dist[to] ?? Infinity)) {
-        dist[to] = alt;
-        prev[to] = u;
-        queue.push(to);
+      const alt = d + edge.distFt;
+      if (alt < (dist.get(to) ?? Infinity)) {
+        dist.set(to, alt);
+        prev.set(to, u);
+        push(to, alt);
       }
     }
   }
 
-  if (dist[goalId] === undefined) return null;
+  if (!dist.has(goalId)) return null;
   const path: string[] = [];
   let cur: string | null = goalId;
   while (cur) {
-    path.unshift(cur);
-    cur = prev[cur] ?? null;
+    path.push(cur);
+    cur = prev.get(cur) ?? null;
   }
-  return { path, cost: dist[goalId] };
+  path.reverse();
+  return { path, cost: dist.get(goalId)! };
 }
 
 function buildSteps(
@@ -2646,3 +2668,5 @@ export function getNormalAlarms(
     pierceAdvantage: `Pierce routes general foot traffic cleanly around ${hazardLabel} while guiding authorized responders straight in.`,
   };
 }
+
+export const findVenuePath = dijkstra;
