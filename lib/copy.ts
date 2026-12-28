@@ -26,6 +26,5 @@ export const NAV = [
   { href: "/pierce", label: "Pierce" },
   { href: "/lab", label: "Sim Lab" },
   { href: "/studio", label: "Studio" },
-  { href: "/vorlan", label: "Vorlan Rising" },
   { href: "/contact", label: "Contact" },
 ];

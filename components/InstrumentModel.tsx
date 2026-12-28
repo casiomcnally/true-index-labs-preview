@@ -9,6 +9,8 @@ import {
   DEFAULT_FACILITY_CONFIG,
   EMERGENCY_TYPES,
   ENVIRONMENTS,
+  formatDuration,
+  formatMinSec,
   getGarageAnchor,
   getLevelY,
   getNormalAlarms,
@@ -22,6 +24,7 @@ import {
   type FacilityConfig,
   type GarageDockSide,
   type PierceFunction,
+  type TimelineEventKind,
 } from "@/lib/buildingGraph";
 
 type CanvasTool = "orbit" | "inject" | "drag-garage";
@@ -115,10 +118,35 @@ function disposeGroup(group: THREE.Group) {
   }
 }
 
-export function InstrumentModel() {
-  const mount = useRef<HTMLDivElement>(null);
+function segmentColor(track: "red" | "blue", kind: TimelineEventKind): string {
+  if (track === "blue") {
+    if (kind === "muster") return "#059669";
+    if (kind === "alert") return "#3b82f6";
+    return "#1d4ed8";
+  }
+  if (kind === "blockage" || kind === "bottleneck") return "#dc2626";
+  if (kind === "wander") return "#d97706";
+  if (kind === "muster") return "#475569";
+  return "#64748b";
+}
 
-  const [envId, setEnvId] = useState<EnvironmentId>("building");
+export type InstrumentModelProps = {
+  lockedEnvId?: EnvironmentId;
+  venueNumber?: string;
+  venueTitle?: string;
+  venueSubtitle?: string;
+};
+
+export function InstrumentModel({
+  lockedEnvId,
+  venueNumber,
+  venueTitle,
+  venueSubtitle,
+}: InstrumentModelProps = {}) {
+  const mount = useRef<HTMLDivElement>(null);
+  const [isNearViewport, setIsNearViewport] = useState<boolean>(!lockedEnvId);
+
+  const [envId, setEnvId] = useState<EnvironmentId>(lockedEnvId ?? "building");
   const [fn, setFn] = useState<PierceFunction>("guidance");
   const [facilityConfig, setFacilityConfig] = useState<FacilityConfig>(DEFAULT_FACILITY_CONFIG);
   const [canvasTool, setCanvasTool] = useState<CanvasTool>("orbit");
@@ -231,14 +259,30 @@ export function InstrumentModel() {
   }, [envId, fn, startId, destId, emergencyType, hazardId, customHazard, facilityConfig]);
 
   useEffect(() => {
-    if (!playing || route.steps.length === 0) return;
+    const el = mount.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setIsNearViewport(true);
+      return;
+    }
+    const obs = new IntersectionObserver(
+      ([entry]) => {
+        setIsNearViewport(entry.isIntersecting);
+      },
+      { rootMargin: "250px 0px" },
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!playing || !isNearViewport || route.steps.length === 0) return;
     const reduced = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduced) return;
     const timer = window.setInterval(() => {
       setWalkProgress((prev) => (prev + 0.014 >= 1 ? 0 : prev + 0.014));
     }, 90);
     return () => window.clearInterval(timer);
-  }, [playing, route.steps.length]);
+  }, [playing, isNearViewport, route.steps.length]);
 
   useEffect(() => {
     if (route.steps.length === 0) return;
@@ -287,6 +331,7 @@ export function InstrumentModel() {
   const api = useRef<{ zoom: (d: number) => void; reset: () => void; renderNow?: () => void } | null>(null);
 
   useEffect(() => {
+    if (!isNearViewport) return;
     const el = mount.current;
     if (!el) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -962,6 +1007,8 @@ export function InstrumentModel() {
     let flameCore: THREE.Mesh | null = null;
     let strobeMesh: THREE.Mesh | null = null;
     let pulseRings: THREE.Mesh[] = [];
+    let crowdRing: THREE.Mesh | null = null;
+    let crowdQueueDots: THREE.InstancedMesh | null = null;
 
     const rebuildOverlays = () => {
       const {
@@ -983,6 +1030,8 @@ export function InstrumentModel() {
       flameCore = null;
       strobeMesh = null;
       pulseRings = [];
+      crowdRing = null;
+      crowdQueueDots = null;
 
       const nMap = Object.fromEntries(curEnv.nodes.map((n) => [n.id, n]));
       const toVec = (id: string, yOffset: number) => {
@@ -1000,6 +1049,64 @@ export function InstrumentModel() {
           redRouteMat,
         );
         overlayGroup.add(redTube);
+
+        // 3D Crowd-Flood Bottleneck Cluster along the Red Line right before the blockage
+        if (curEm !== "none" && offsetRed.length >= 2) {
+          const hzVec = new THREE.Vector3(
+            curHz.x,
+            getLevelY(curEnvId, curHz.level, explode, totL) + 0.14,
+            curHz.z,
+          );
+          let nearestIdx = 0;
+          let nearestDist = Infinity;
+          offsetRed.forEach((pt, i) => {
+            const d = pt.distanceTo(hzVec);
+            if (d < nearestDist) {
+              nearestDist = d;
+              nearestIdx = i;
+            }
+          });
+          const anchorPt = offsetRed[nearestIdx];
+          const prevPt = offsetRed[Math.max(0, nearestIdx - 1)];
+          const dirBack = new THREE.Vector3().subVectors(prevPt, anchorPt);
+          if (dirBack.lengthSq() < 0.001) dirBack.set(0.35, 0, 0.35);
+          dirBack.normalize();
+
+          const queueOrigin = anchorPt.clone().addScaledVector(dirBack, 0.28);
+          const ringGeo = new THREE.RingGeometry(0.18, 0.34, 24);
+          const ringMat = new THREE.MeshBasicMaterial({
+            color: 0xd97706,
+            transparent: true,
+            opacity: 0.72,
+            side: THREE.DoubleSide,
+          });
+          crowdRing = new THREE.Mesh(ringGeo, ringMat);
+          crowdRing.rotation.x = -Math.PI / 2;
+          crowdRing.position.set(queueOrigin.x, queueOrigin.y + 0.02, queueOrigin.z);
+          overlayGroup.add(crowdRing);
+
+          const dotCount = 16;
+          const dotGeo = new THREE.SphereGeometry(0.044, 8, 8);
+          const dotMat = new THREE.MeshStandardMaterial({
+            color: 0xd97706,
+            roughness: 0.45,
+          });
+          const dots = new THREE.InstancedMesh(dotGeo, dotMat, dotCount);
+          const dMat = new THREE.Matrix4();
+          const sideVec = new THREE.Vector3(-dirBack.z, 0, dirBack.x).normalize();
+          for (let i = 0; i < dotCount; i++) {
+            const row = Math.floor(i / 4);
+            const col = (i % 4) - 1.5;
+            const px = queueOrigin.x + dirBack.x * (row * 0.13) + sideVec.x * (col * 0.095);
+            const py = queueOrigin.y + 0.06 + (row * 0.015);
+            const pz = queueOrigin.z + dirBack.z * (row * 0.13) + sideVec.z * (col * 0.095);
+            dMat.makeTranslation(px, py, pz);
+            dots.setMatrixAt(i, dMat);
+          }
+          dots.instanceMatrix.needsUpdate = true;
+          overlayGroup.add(dots);
+          crowdQueueDots = dots;
+        }
       }
 
       if (curRoute.safeNodeIds.length >= 2) {
@@ -1107,6 +1214,7 @@ export function InstrumentModel() {
     let zoom = 1;
 
     const renderFrame = (now: number, allowSpin: boolean) => {
+      if (renderer.getContext().isContextLost()) return;
       const { envId: curEnvId, explode, walkProgress: wp, totalLevels: totL, canvasTool: tool } = stateRef.current;
 
       if (allowSpin && !draggingOrbit && !draggingGarage && tool === "orbit" && !reduced) {
@@ -1129,6 +1237,13 @@ export function InstrumentModel() {
           const cyc = (now * 0.0008 + idx * 0.5) % 1;
           ring.scale.setScalar(0.75 + cyc * 1.45);
         });
+        if (crowdRing) {
+          const pulse = 0.92 + 0.18 * Math.sin(now * 0.0045);
+          crowdRing.scale.setScalar(pulse);
+        }
+        if (crowdQueueDots) {
+          crowdQueueDots.position.y = Math.sin(now * 0.006) * 0.018;
+        }
       }
 
       if (bluePts.length >= 2) {
@@ -1327,10 +1442,12 @@ export function InstrumentModel() {
         if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
         else if (mat) mat.dispose();
       });
+      api.current = null;
       renderer.dispose();
+      renderer.forceContextLoss();
       if (renderer.domElement.parentNode === el) el.removeChild(renderer.domElement);
     };
-  }, []);
+  }, [isNearViewport]);
 
   // Always re-render WebGL immediately when any parametric state changes
   useEffect(() => {
@@ -1355,31 +1472,40 @@ export function InstrumentModel() {
 
   return (
     <div className="panel">
-      {/* Top Header: 6 Architectural Worlds + 3 Pierce Capabilities */}
+      {/* Top Header: Dedicated Venue Build or Multi-World Sandbox + 3 Pierce Capabilities */}
       <div className="panel-pad demo-top">
         <div>
-          <span className="badge badge-cyan">Reconfigurable 3D Facility Sandbox · 6 Worlds + Virtual Phone</span>
-          <h3 style={{ marginTop: 10 }}>Configure any facility up to 100 floors or 20 ship decks, inject an emergency anywhere, and run it</h3>
+          <span className="badge badge-cyan">
+            {lockedEnvId
+              ? `Venue Build ${venueNumber || ""} · Configurable 3D Model + Virtual Phone`
+              : "Reconfigurable 3D Facility Sandbox · 6 Worlds + Virtual Phone"}
+          </span>
+          <h3 style={{ marginTop: 10 }}>
+            {venueTitle ||
+              "Configure any facility up to 100 floors or 20 ship decks, inject an emergency anywhere, and run it"}
+          </h3>
           <p className="muted" style={{ margin: "6px 0 0", maxWidth: "52rem" }}>
-            {env.subtitle}
+            {venueSubtitle || env.subtitle}
           </p>
         </div>
 
         <div className="demo-switchers">
-          <div className="tabs" role="tablist" aria-label="3D Environment">
-            {ALL_ENVS.map((item) => (
-              <button
-                key={item.id}
-                className="tab"
-                type="button"
-                role="tab"
-                aria-selected={envId === item.id}
-                onClick={() => handleEnvChange(item.id)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
+          {!lockedEnvId && (
+            <div className="tabs" role="tablist" aria-label="3D Environment">
+              {ALL_ENVS.map((item) => (
+                <button
+                  key={item.id}
+                  className="tab"
+                  type="button"
+                  role="tab"
+                  aria-selected={envId === item.id}
+                  onClick={() => handleEnvChange(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="tabs" role="tablist" aria-label="Pierce Capability">
             {(
@@ -1741,8 +1867,25 @@ export function InstrumentModel() {
           <div
             className={"instrument-wrap demo-canvas-wrap tool-cursor-" + canvasTool}
             ref={mount}
-            aria-label="Interactive 3D Facility Emergency Routing Sandbox"
-          />
+            aria-label={`Interactive 3D Emergency Routing Sandbox — ${env.label}`}
+          >
+            {!isNearViewport ? (
+              <div className="canvas-standby">
+                <div className="canvas-standby-badge mono">3D VIEWPORT ON STANDBY</div>
+                <div className="canvas-standby-title">{venueTitle || env.label}</div>
+                <p className="canvas-standby-sub">
+                  Off-screen 3D builds pause WebGL automatically to maintain 60fps and preserve mobile GPU memory. Scroll into view or click below to activate.
+                </p>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => setIsNearViewport(true)}
+                >
+                  Activate 3D Build
+                </button>
+              </div>
+            ) : null}
+          </div>
 
           <div className="sim-hud">
             <button className="btn btn-primary" type="button" onClick={() => setPlaying((p) => !p)}>
@@ -1777,6 +1920,147 @@ export function InstrumentModel() {
           </div>
 
           <div className="demo-impact">
+            <div className="evac-timeline" role="region" aria-label="Event-by-event evacuation timeline">
+              <div className="evac-tl-head">
+                <div>
+                  <div className="evac-tl-kicker">Event-by-Event Evacuation Timeline (Illustrative Modeled Scenario)</div>
+                  <div className="evac-tl-sub">{route.timeline.summaryNote}</div>
+                </div>
+                <div className="evac-tl-pills">
+                  <span className="tl-pill tl-pill-red mono">
+                    Without Pierce: {formatDuration(route.timeline.withoutPierceSec)}
+                  </span>
+                  <span className="tl-pill tl-pill-blue mono">
+                    With Pierce: {formatDuration(route.timeline.withPierceSec)}
+                  </span>
+                  <span className="tl-pill tl-pill-green mono">
+                    Saved: {formatDuration(route.timeline.savedSec)} (−{route.timeline.savedPct}%)
+                  </span>
+                </div>
+              </div>
+
+              <div className="evac-gantt">
+                <div className="evac-gantt-row">
+                  <div className="evac-gantt-label">
+                    <span className="gantt-dot gantt-dot-red" />
+                    <strong>Without Pierce</strong>
+                    <span className="mono">{formatDuration(route.timeline.withoutPierceSec)}</span>
+                  </div>
+                  <div className="evac-gantt-track" aria-label="Without Pierce proportional timeline">
+                    {route.timeline.redEvents.map((ev) => {
+                      const pct = (ev.durationSec / Math.max(1, route.timeline.withoutPierceSec)) * 100;
+                      return (
+                        <div
+                          key={ev.id}
+                          className={"gantt-seg gantt-seg-" + ev.kind}
+                          style={{
+                            width: `${Math.max(3, pct)}%`,
+                            background: segmentColor("red", ev.kind),
+                          }}
+                          title={`${formatMinSec(ev.startSec)}–${formatMinSec(ev.endSec)} · ${ev.title} (${formatDuration(ev.durationSec)})`}
+                        >
+                          {pct >= 11 ? <span className="mono">{formatDuration(ev.durationSec)}</span> : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="evac-gantt-row">
+                  <div className="evac-gantt-label">
+                    <span className="gantt-dot gantt-dot-blue" />
+                    <strong>With Pierce</strong>
+                    <span className="mono">{formatDuration(route.timeline.withPierceSec)}</span>
+                  </div>
+                  <div className="evac-gantt-track" aria-label="With Pierce proportional timeline">
+                    {route.timeline.blueEvents.map((ev) => {
+                      const pct = (ev.durationSec / Math.max(1, route.timeline.withoutPierceSec)) * 100;
+                      return (
+                        <div
+                          key={ev.id}
+                          className={"gantt-seg gantt-seg-" + ev.kind}
+                          style={{
+                            width: `${Math.max(3, pct)}%`,
+                            background: segmentColor("blue", ev.kind),
+                          }}
+                          title={`${formatMinSec(ev.startSec)}–${formatMinSec(ev.endSec)} · ${ev.title} (${formatDuration(ev.durationSec)})`}
+                        >
+                          {pct >= 11 ? <span className="mono">{formatDuration(ev.durationSec)}</span> : null}
+                        </div>
+                      );
+                    })}
+                    {route.timeline.savedSec > 0 ? (
+                      <div
+                        className="gantt-seg gantt-seg-saved"
+                        style={{
+                          width: `${Math.max(6, (route.timeline.savedSec / Math.max(1, route.timeline.withoutPierceSec)) * 100)}%`,
+                        }}
+                        title={`Early arrival — ${formatDuration(route.timeline.savedSec)} saved`}
+                      >
+                        <span className="mono">−{formatDuration(route.timeline.savedSec)} saved</span>
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+
+                <div className="evac-gantt-legend">
+                  <span><i style={{ background: "#64748b" }} />Move / Stairs</span>
+                  <span><i style={{ background: "#dc2626" }} />Blockage &amp; Crowd-Flood Bottleneck</span>
+                  <span><i style={{ background: "#d97706" }} />Backtrack &amp; Wander</span>
+                  <span><i style={{ background: "#1d4ed8" }} />Pierce Clear Route</span>
+                  <span><i style={{ background: "#059669" }} />Early Arrival / Time Saved</span>
+                </div>
+              </div>
+
+              <div className="evac-tracks-grid">
+                <div className="evac-track-col evac-track-red">
+                  <div className="evac-track-title">
+                    <span>Red Track · Without Pierce (Normal Circumstances)</span>
+                    <strong className="mono">{formatDuration(route.timeline.withoutPierceSec)}</strong>
+                  </div>
+                  <ol className="evac-event-list">
+                    {route.timeline.redEvents.map((ev) => (
+                      <li key={ev.id} className={"evac-event-item evac-kind-" + ev.kind}>
+                        <div className="evac-event-top">
+                          <span className="evac-time mono">
+                            {formatMinSec(ev.startSec)} → {formatMinSec(ev.endSec)}
+                          </span>
+                          <span className={"evac-dur mono evac-dur-" + ev.kind}>
+                            +{formatDuration(ev.durationSec)}
+                          </span>
+                        </div>
+                        <div className="evac-event-name">{ev.title}</div>
+                        <div className="evac-event-detail">{ev.detail}</div>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+
+                <div className="evac-track-col evac-track-blue">
+                  <div className="evac-track-title">
+                    <span>Blue Track · With Pierce (Expedited Safe Route)</span>
+                    <strong className="mono">{formatDuration(route.timeline.withPierceSec)}</strong>
+                  </div>
+                  <ol className="evac-event-list">
+                    {route.timeline.blueEvents.map((ev) => (
+                      <li key={ev.id} className={"evac-event-item evac-blue-item evac-kind-" + ev.kind}>
+                        <div className="evac-event-top">
+                          <span className="evac-time mono">
+                            {formatMinSec(ev.startSec)} → {formatMinSec(ev.endSec)}
+                          </span>
+                          <span className="evac-dur mono evac-dur-blue">
+                            +{formatDuration(ev.durationSec)}
+                          </span>
+                        </div>
+                        <div className="evac-event-name">{ev.title}</div>
+                        <div className="evac-event-detail">{ev.detail}</div>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              </div>
+            </div>
+
             <div className="alarm-feed" role="region" aria-label="Normal circumstances alarms vs Pierce guidance">
               <div className="alarm-col alarm-normal">
                 <div className="alarm-kicker">Under Normal Circumstances (Baseline Alarms)</div>

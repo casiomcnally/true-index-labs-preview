@@ -124,6 +124,54 @@ export type ScenarioMetrics = {
   benchmarkRef: string;
 };
 
+export type TimelineEventKind =
+  | "alert"
+  | "move"
+  | "stairs"
+  | "blockage"
+  | "bottleneck"
+  | "wander"
+  | "muster";
+
+export type TimelineEvent = {
+  id: string;
+  startSec: number;
+  durationSec: number;
+  endSec: number;
+  kind: TimelineEventKind;
+  title: string;
+  detail: string;
+};
+
+export type EvacuationTimeline = {
+  redEvents: TimelineEvent[];
+  blueEvents: TimelineEvent[];
+  withoutPierceSec: number;
+  withPierceSec: number;
+  savedSec: number;
+  savedPct: number;
+  crowdBottleneckSec: number;
+  wanderSec: number;
+  flightsDescended: number;
+  levelUnit: "flights of stairs" | "ship decks" | "parking decks" | "floors";
+  hazardLabel: string;
+  summaryNote: string;
+};
+
+export function formatMinSec(sec: number): string {
+  const s = Math.max(0, Math.round(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+}
+
+export function formatDuration(sec: number): string {
+  const s = Math.max(0, Math.round(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return m > 0 ? `${m}m ${r}s` : `${r}s`;
+}
+
 export type SolvedRoute = {
   env: EnvironmentId;
   fn: PierceFunction;
@@ -144,6 +192,7 @@ export type SolvedRoute = {
   passRole?: string;
   passDetail?: string;
   metrics: ScenarioMetrics;
+  timeline: EvacuationTimeline;
 };
 
 export type EnvironmentConfig = {
@@ -1379,6 +1428,384 @@ function buildSteps(
   return rawSteps.map((s, idx) => ({ ...s, index: idx }));
 }
 
+
+function packEvents(
+  raw: Omit<TimelineEvent, "startSec" | "endSec">[],
+): { events: TimelineEvent[]; totalSec: number } {
+  let cursor = 0;
+  const events: TimelineEvent[] = raw.map((ev) => {
+    const dur = Math.max(1, Math.round(ev.durationSec));
+    const out: TimelineEvent = {
+      ...ev,
+      startSec: cursor,
+      durationSec: dur,
+      endSec: cursor + dur,
+    };
+    cursor += dur;
+    return out;
+  });
+  return { events, totalSec: cursor };
+}
+
+export function buildEvacuationTimeline(params: {
+  env: EnvironmentConfig;
+  fn: PierceFunction;
+  startNode: GraphNode;
+  targetNode: GraphNode;
+  targetLabel: string;
+  emergencyType: EmergencyType;
+  hazard: HazardPlacement;
+  baselineCostFt: number;
+  safeCostFt: number;
+  rerouted: boolean;
+  avoidedElevator: boolean;
+}): EvacuationTimeline {
+  const {
+    env,
+    fn,
+    startNode,
+    targetNode,
+    targetLabel,
+    emergencyType,
+    hazard,
+    baselineCostFt,
+    safeCostFt,
+    rerouted,
+    avoidedElevator,
+  } = params;
+
+  const emMeta = EMERGENCY_TYPES.find((e) => e.id === emergencyType) ?? EMERGENCY_TYPES[0];
+  const isEmergency = emergencyType !== "none";
+  const totalLevels = Math.max(1, env.nodes.reduce((m, n) => Math.max(m, n.level + 1), 1));
+  const startLv = startNode.level;
+  const targetLv = targetNode.level;
+  const hazardLv = hazard.level;
+  const levelSpan = Math.abs(startLv - targetLv);
+
+  const levelUnit: EvacuationTimeline["levelUnit"] =
+    env.id === "ship"
+      ? "ship decks"
+      : startNode.zone === "garage"
+        ? "parking decks"
+        : "flights of stairs";
+
+  const unitSingular =
+    levelUnit === "ship decks"
+      ? "deck"
+      : levelUnit === "parking decks"
+        ? "parking deck"
+        : "flight";
+
+  const stairsNoun =
+    env.id === "ship"
+      ? "companionway stair core"
+      : env.id === "arena"
+        ? "concourse ramp / stair"
+        : "stairwell";
+
+  // Realistic stair descent pacing: ~11s/flight for mid-rise, smoothly compressing toward ~8s/flight for 100F supertalls
+  const secPerFlightRed = totalLevels >= 50 ? 8.6 : totalLevels >= 20 ? 10.0 : 11.5;
+  const secPerFlightBlue = totalLevels >= 50 ? 7.6 : totalLevels >= 20 ? 8.8 : 10.0;
+
+  if (!isEmergency) {
+    // Normal operations wayfinding timeline (no blockage, no crowd-flood stall)
+    const orientSec = 18;
+    const walkRedSec = Math.max(25, Math.round(baselineCostFt / 3.6));
+    const stairRedSec = levelSpan > 0 ? Math.max(18, Math.round(levelSpan * 9.0)) : 0;
+    const arriveRedSec = 15;
+
+    const redRaw: Omit<TimelineEvent, "startSec" | "endSec">[] = [
+      {
+        id: "r-orient",
+        kind: "alert",
+        durationSec: orientSec,
+        title: "Check static floor map & signage",
+        detail: `Locate ${targetLabel} from ${startNode.floorTag} using posted corridor signage.`,
+      },
+      {
+        id: "r-walk",
+        kind: "move",
+        durationSec: walkRedSec,
+        title: `Walk primary corridor from ${startNode.floorTag}`,
+        detail: "Standard foot traffic along main concourse / hallway.",
+      },
+    ];
+    if (levelSpan > 0) {
+      redRaw.push({
+        id: "r-stairs",
+        kind: "stairs",
+        durationSec: stairRedSec,
+        title: `${startLv > targetLv ? "Descend" : "Ascend"} ${levelSpan} ${levelSpan === 1 ? unitSingular : levelUnit}`,
+        detail: `Travel from ${startNode.floorTag} to ${targetNode.floorTag} via standard vertical core.`,
+      });
+    }
+    redRaw.push({
+      id: "r-arrive",
+      kind: "muster",
+      durationSec: arriveRedSec,
+      title: `Arrive at ${targetLabel}`,
+      detail: fn === "pass" ? "Check in at gate." : fn === "meetup" ? "Locate group member manually." : "Reach destination.",
+    });
+
+    const blueWalkSec = Math.max(22, Math.round(safeCostFt / 4.0));
+    const stairBlueSec = levelSpan > 0 ? Math.max(15, Math.round(levelSpan * 8.2)) : 0;
+    const blueRaw: Omit<TimelineEvent, "startSec" | "endSec">[] = [
+      {
+        id: "b-alert",
+        kind: "alert",
+        durationSec: 6,
+        title: "Instant offline Blue Line wayfinding",
+        detail: `Direct turn-by-turn guidance to ${targetLabel} with zero cellular dependency.`,
+      },
+      {
+        id: "b-walk",
+        kind: "move",
+        durationSec: blueWalkSec,
+        title: `Follow direct corridor route from ${startNode.floorTag}`,
+        detail: "Shortest verified indoor path with live turn prompts.",
+      },
+    ];
+    if (levelSpan > 0) {
+      blueRaw.push({
+        id: "b-stairs",
+        kind: "stairs",
+        durationSec: stairBlueSec,
+        title: `${startLv > targetLv ? "Descend" : "Ascend"} ${levelSpan} ${levelSpan === 1 ? unitSingular : levelUnit}`,
+        detail: `Direct vertical transition from ${startNode.floorTag} to ${targetNode.floorTag}.`,
+      });
+    }
+    blueRaw.push({
+      id: "b-arrive",
+      kind: "muster",
+      durationSec: 12,
+      title: `Arrive at ${targetLabel}`,
+      detail: fn === "pass" ? "Present offline Pierce Pass badge." : fn === "meetup" ? "Synced live Meet Up arrival." : "Verified arrival.",
+    });
+
+    const redPacked = packEvents(redRaw);
+    const bluePacked = packEvents(blueRaw);
+    const savedSec = Math.max(0, redPacked.totalSec - bluePacked.totalSec);
+    const savedPct = Math.round((savedSec / Math.max(1, redPacked.totalSec)) * 100);
+
+    return {
+      redEvents: redPacked.events,
+      blueEvents: bluePacked.events,
+      withoutPierceSec: redPacked.totalSec,
+      withPierceSec: bluePacked.totalSec,
+      savedSec,
+      savedPct,
+      crowdBottleneckSec: 0,
+      wanderSec: 0,
+      flightsDescended: levelSpan,
+      levelUnit,
+      hazardLabel: hazard.label,
+      summaryNote: "Normal offline wayfinding active. Inject an emergency above or click anywhere in 3D to model blockage discovery, crowd-flood bottleneck delays, and route wandering.",
+    };
+  }
+
+  // === EMERGENCY TIMELINE ===
+  const scaleFactor =
+    env.id === "building"
+      ? Math.min(2.6, 0.85 + totalLevels * 0.024)
+      : env.id === "ship"
+        ? Math.min(2.3, 0.9 + totalLevels * 0.065)
+        : env.id === "arena"
+          ? 1.75
+          : env.id === "hospital"
+            ? Math.min(1.8, 0.95 + totalLevels * 0.065)
+            : env.id === "museum"
+              ? 1.25
+              : 0.92;
+
+  const emMult = emMeta.delayMult; // fire 1.45, threat 1.6, structural 1.3, medical 1.15
+
+  // Flights down to the blockage vs remaining flights after bypassing blockage
+  const goingDown = startLv >= targetLv;
+  const flightsToHazard =
+    levelSpan === 0
+      ? 0
+      : goingDown && hazardLv < startLv && hazardLv >= targetLv
+        ? Math.max(1, startLv - hazardLv)
+        : !goingDown && hazardLv > startLv && hazardLv <= targetLv
+          ? Math.max(1, hazardLv - startLv)
+          : Math.max(1, Math.round(levelSpan * 0.72));
+  const flightsAfterHazard = Math.max(0, levelSpan - flightsToHazard);
+
+  // Red track durations (Without Pierce)
+  const redAlarmSec = Math.round(28 + 10 * Math.min(1.4, emMult * 0.75)); // 35-42s
+  const redToStairSec = Math.max(18, Math.min(48, Math.round((baselineCostFt * 0.22) / 3.4)));
+  const redDescendSec = flightsToHazard > 0 ? Math.max(22, Math.round(flightsToHazard * secPerFlightRed)) : 0;
+  const redBlockageSec = Math.round((rerouted ? 32 : 24) * Math.min(1.35, emMult * 0.85));
+
+  // Crowd-flood bottleneck delay: scaled realistically by facility size & emergency severity (+1m 35s to +6m 15s)
+  const rawBottleneck =
+    (95 + (rerouted ? 48 : 22) + (avoidedElevator ? 32 : 0)) * scaleFactor * (0.72 + 0.28 * emMult);
+  const crowdBottleneckSec = Math.max(95, Math.min(375, Math.round(rawBottleneck / 5) * 5));
+
+  // Backtrack & wander searching for an unblocked route (+1m 15s to +3m 45s)
+  const rawWander =
+    (75 + (rerouted ? 36 : 18)) * (0.75 + 0.35 * scaleFactor) * (0.78 + 0.22 * emMult);
+  const wanderSec = Math.max(75, Math.min(225, Math.round(rawWander / 5) * 5));
+
+  const redFinalExitSec = Math.max(
+    32,
+    Math.round(flightsAfterHazard * secPerFlightRed + Math.min(60, (baselineCostFt * 0.22) / 3.5) + 18),
+  );
+
+  const redRaw: Omit<TimelineEvent, "startSec" | "endSec">[] = [
+    {
+      id: "r-alarm",
+      kind: "alert",
+      durationSec: redAlarmSec,
+      title: "Baseline alarm & initial reaction",
+      detail: `Standard horns/strobes and generic PA sound without showing that ${hazard.label} is blocked.`,
+    },
+    {
+      id: "r-approach",
+      kind: "move",
+      durationSec: redToStairSec,
+      title: levelSpan > 0 ? `Enter primary ${stairsNoun} at ${startNode.floorTag}` : `Walk primary corridor from ${startNode.floorTag}`,
+      detail: avoidedElevator
+        ? "Evacuees briefly check elevator lobby before discovering lifts are recalled, then move to nearest stair."
+        : `Head toward nearest familiar ${levelSpan > 0 ? stairsNoun : "exit corridor"} under normal signage.`,
+    },
+  ];
+
+  if (flightsToHazard > 0) {
+    redRaw.push({
+      id: "r-stairs",
+      kind: "stairs",
+      durationSec: redDescendSec,
+      title: `${goingDown ? "Descend" : "Ascend"} ${flightsToHazard} ${flightsToHazard === 1 ? unitSingular : levelUnit}`,
+      detail: `Move from ${startNode.floorTag} toward ${hazard.floorTag} inside the primary ${stairsNoun} alongside converging evacuees.`,
+    });
+  } else {
+    redRaw.push({
+      id: "r-corridor",
+      kind: "move",
+      durationSec: Math.max(24, Math.round((baselineCostFt * 0.32) / 3.2)),
+      title: `Traverse primary corridor toward ${hazard.floorTag}`,
+      detail: "Follow standard exit signs straight into the affected corridor segment.",
+    });
+  }
+
+  redRaw.push(
+    {
+      id: "r-blockage",
+      kind: "blockage",
+      durationSec: redBlockageSec,
+      title: `Find ${emMeta.shortLabel} blockage at ${hazard.label}`,
+      detail: `Primary path at ${hazard.floorTag} is obstructed; front of the evacuee column halts.`,
+    },
+    {
+      id: "r-bottleneck",
+      kind: "bottleneck",
+      durationSec: crowdBottleneckSec,
+      title: `Crowd-flood bottleneck delay (est. +${formatDuration(crowdBottleneckSec)})`,
+      detail:
+        levelSpan > 0
+          ? `Flood of evacuees descending from upper ${levelUnit} backs up behind the blocked ${hazard.floorTag} landing, creating a dense compression stall.`
+          : `Surge of evacuees from adjacent wings floods into the blocked ${hazard.label} corridor, stalling both forward flow and turn-around space.`,
+    },
+    {
+      id: "r-wander",
+      kind: "wander",
+      durationSec: wanderSec,
+      title: `Backtrack & wander searching for new route (est. +${formatDuration(wanderSec)})`,
+      detail:
+        levelSpan > 0
+          ? `Climb back up to a cross-corridor and search unfamiliar wings for an unblocked secondary ${stairsNoun}.`
+          : "Reverse out of the congested hallway and search alternate wings/doors for an open exit.",
+    },
+    {
+      id: "r-exit",
+      kind: "muster",
+      durationSec: redFinalExitSec,
+      title: `Exit via secondary route to ${targetLabel}`,
+      detail:
+        flightsAfterHazard > 0
+          ? `Descend remaining ${flightsAfterHazard} ${flightsAfterHazard === 1 ? unitSingular : levelUnit} via alternate core and clear to ${targetLabel}.`
+          : `Clear secondary exit doors and reach ${targetLabel}.`,
+    },
+  );
+
+  // Blue track durations (With Pierce — instant offline hazard-aware Blue Line)
+  const blueAlertSec = 10;
+  const blueEnterSec = Math.max(14, Math.min(34, Math.round((safeCostFt * 0.18) / 4.0)));
+  const blueStairSec = levelSpan > 0 ? Math.max(18, Math.round(levelSpan * secPerFlightBlue)) : 0;
+  const blueBypassSec = Math.max(24, Math.min(68, Math.round((safeCostFt * 0.28) / 3.9)));
+  const blueArriveSec = 22;
+
+  const blueRaw: Omit<TimelineEvent, "startSec" | "endSec">[] = [
+    {
+      id: "b-alert",
+      kind: "alert",
+      durationSec: blueAlertSec,
+      title: "Instant offline hazard alert & Blue Line reroute",
+      detail: `Phone flags ${emMeta.shortLabel} at ${hazard.label} before departure and computes an unblocked offline route.`,
+    },
+    {
+      id: "b-enter",
+      kind: "move",
+      durationSec: blueEnterSec,
+      title: levelSpan > 0 ? `Enter clear load-balanced ${stairsNoun} at ${startNode.floorTag}` : `Take clear alternate corridor from ${startNode.floorTag}`,
+      detail: "Crowds are balanced away from the blocked core so no stairwell flood forms.",
+    },
+  ];
+
+  if (levelSpan > 0) {
+    blueRaw.push({
+      id: "b-stairs",
+      kind: "stairs",
+      durationSec: blueStairSec,
+      title: `${goingDown ? "Descend" : "Ascend"} ${levelSpan} ${levelSpan === 1 ? unitSingular : levelUnit} smoothly`,
+      detail: `Steady vertical movement from ${startNode.floorTag} to ${targetNode.floorTag} with zero blockage or stall.`,
+    });
+  }
+
+  blueRaw.push(
+    {
+      id: "b-bypass",
+      kind: "move",
+      durationSec: blueBypassSec,
+      title: `Bypass ${hazard.floorTag} hazard zone via clear wing`,
+      detail: `Turn-by-turn Blue Line keeps full stand-off clearance around ${hazard.label}.`,
+    },
+    {
+      id: "b-arrive",
+      kind: "muster",
+      durationSec: blueArriveSec,
+      title: `Arrive at ${targetLabel}`,
+      detail:
+        fn === "pass"
+          ? "Verified offline Pierce Pass arrival and accountability check-in."
+          : fn === "meetup"
+            ? "Both phones synced at safe rendezvous point."
+            : "Verified arrival at exterior muster — no bottleneck, no wandering.",
+    },
+  );
+
+  const redPacked = packEvents(redRaw);
+  const bluePacked = packEvents(blueRaw);
+  const savedSec = Math.max(0, redPacked.totalSec - bluePacked.totalSec);
+  const savedPct = Math.round((savedSec / Math.max(1, redPacked.totalSec)) * 100);
+
+  return {
+    redEvents: redPacked.events,
+    blueEvents: bluePacked.events,
+    withoutPierceSec: redPacked.totalSec,
+    withPierceSec: bluePacked.totalSec,
+    savedSec,
+    savedPct,
+    crowdBottleneckSec,
+    wanderSec,
+    flightsDescended: levelSpan,
+    levelUnit,
+    hazardLabel: hazard.label,
+    summaryNote: `Illustrative modeled scenario: under normal circumstances, evacuees encounter ${hazard.label}, stall for an estimated ${formatDuration(crowdBottleneckSec)} in a crowd-flood bottleneck, and spend ${formatDuration(wanderSec)} backtracking/wandering for an open exit.`,
+  };
+}
+
 export function solveScenario(
   envInput: EnvironmentId | EnvironmentConfig,
   fn: PierceFunction,
@@ -1466,17 +1893,26 @@ export function solveScenario(
       return e?.kind === "elevator";
     });
 
-  const walkSpeedFtPerSec = 3.8;
-  const individualWithSec = Math.max(28, Math.round(safeRes.cost / walkSpeedFtPerSec));
-  const baselineBacktrackSec = isEmergency
-    ? Math.round((rerouted ? 140 : 75) * emMeta.delayMult + (avoidedElevator ? 65 : 0))
-    : 20;
-  const individualWithoutSec = Math.max(
-    individualWithSec + (isEmergency ? 40 : 10),
-    Math.round(baselineRes.cost / 3.1) + baselineBacktrackSec,
-  );
-  const individualSavedSec = Math.max(0, individualWithoutSec - individualWithSec);
-  const individualSavedPct = Math.round((individualSavedSec / Math.max(1, individualWithoutSec)) * 100);
+  const startNode = nodeMap[safeStartId] ?? env.nodes[0];
+  const targetNode = nodeMap[targetNodeId] ?? env.nodes[env.nodes.length - 1];
+  const timeline = buildEvacuationTimeline({
+    env,
+    fn,
+    startNode,
+    targetNode,
+    targetLabel,
+    emergencyType,
+    hazard,
+    baselineCostFt: baselineRes.cost,
+    safeCostFt: safeRes.cost,
+    rerouted,
+    avoidedElevator,
+  });
+
+  const individualWithSec = timeline.withPierceSec;
+  const individualWithoutSec = timeline.withoutPierceSec;
+  const individualSavedSec = timeline.savedSec;
+  const individualSavedPct = timeline.savedPct;
 
   const facilityWithoutMin = Number(
     (env.baseClearMin + (isEmergency ? hazard.bottleneckPenaltyMin * emMeta.delayMult : 0)).toFixed(1),
@@ -1524,6 +1960,7 @@ export function solveScenario(
       impactNote,
       benchmarkRef: env.benchmarkRef,
     },
+    timeline,
   };
 }
 

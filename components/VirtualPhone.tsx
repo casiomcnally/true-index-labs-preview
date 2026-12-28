@@ -237,8 +237,10 @@ export function VirtualPhone({
               <div className="vphone-sum-val mono">{remainingDist} ft</div>
             </div>
             <div>
-              <div className="vphone-sum-label">Est. Walk</div>
-              <div className="vphone-sum-val mono">{formatWalkTime(remainingSec)}</div>
+              <div className="vphone-sum-label">{walkProgress > 0.01 ? "Est. Left" : "Est. Walk"}</div>
+              <div className="vphone-sum-val mono">
+                {formatWalkTime(walkProgress > 0.01 ? remainingSec : route.timeline.withPierceSec)}
+              </div>
             </div>
             <div>
               <div className="vphone-sum-label">Status</div>

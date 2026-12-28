@@ -1,10 +1,11 @@
 import Link from "next/link";
+import { CommandMultiPhoneDemo } from "@/components/CommandMultiPhoneDemo";
 import { HeroSim } from "@/components/HeroSim";
-import { InstrumentGate } from "@/components/InstrumentGate";
 import { PatentStrip } from "@/components/PatentStrip";
 import { PierceLab } from "@/components/PierceLab";
 import { PiercePassShowcase } from "@/components/PiercePassShowcase";
 import { PricingEstimator, QrKit } from "@/components/StudioPanels";
+import { VenueBuildsShowcase } from "@/components/VenueBuildsShowcase";
 import { DISCLAIMERS } from "@/lib/copy";
 import venue from "@/public/data/venue-cep-evac.json";
 
@@ -69,36 +70,36 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="section">
+      <section className="section" id="venue-builds">
         <div className="shell">
           <div className="section-head">
-            <div className="kicker">Interactive 3D emergency routing & virtual phone</div>
-            <h2>Place an emergency. Compare current conditions against Pierce.</h2>
-            <p className="lede">Switch between a 4-floor building with attached parking garage, a commercial ship, and a daycare center. Test Emergency Guidance, Meet Up, and Pierce Pass with live Red vs. Blue routing and synced phone guidance.</p>
+            <div className="kicker">6 Separate Configurable 3D Venue Builds + Dynamic Event Timelines</div>
+            <h2>Configure any venue. Inject an emergency. Compare Red vs. Blue min:sec timelines.</h2>
+            <p className="lede">
+              Explore all six configurable 3D builds independently — High-Rise &amp; Resort-Casino, Sporting Stadium, Hospital Campus, Ship &amp; Port Dock, Horizon Science Museum, and Daycare Center — complete with crowd-flood bottleneck modeling, event-by-event evacuation timelines, and synced virtual phone guidance.
+            </p>
           </div>
-          <InstrumentGate />
+          <VenueBuildsShowcase />
         </div>
       </section>
+
+      <CommandMultiPhoneDemo />
 
       <PiercePassShowcase variant="overview" />
 
       <PatentStrip />
 
       <section className="section">
-        <div className="shell cards-2">
+        <div className="shell">
           <div className="panel panel-pad">
-            <div className="kicker">Client Web & App Studio</div>
+            <div className="kicker">Client Web &amp; App Studio</div>
             <h2>Distinct sites. Installable apps.</h2>
-            <p className="lede">Bespoke websites and PWAs for local and growth businesses, with QR kits that use materials you already print.</p>
+            <p className="lede">
+              Bespoke websites and PWAs for local and growth businesses, with zero-additional-expense QR kits that use materials you already print.
+            </p>
             <div style={{ marginTop: 20 }}>
               <Link className="btn btn-primary" href="/studio">Open the studio</Link>
             </div>
-          </div>
-          <div className="panel panel-pad vorlan-card">
-            <span className="badge badge-amber">In Preview / TestFlight</span>
-            <h2 style={{ marginTop: 14 }}>Vorlan Rising</h2>
-            <p className="lede">An original game in internal testing. Public store listing is not available. This card is a labeled preview only.</p>
-            <Link className="btn" href="/vorlan">View preview</Link>
           </div>
         </div>
       </section>

@@ -86,8 +86,8 @@ const HERO_SCREENS: HeroScreenSpec[] = [
     shortLabel: "Today Dashboard",
     title: "Today Dashboard",
     universe: "All 3 Synthetic Universes",
-    screenshotPath: "/images/pierce-pass/screen-1.png",
-    hasScreenshot: false,
+    screenshotPath: "/images/pierce-pass/01-today-dashboard.png",
+    hasScreenshot: true,
     summary:
       "Clean operational overview with offline-ready mesh status, upcoming group meetup card, and instant venue switcher across all three synthetic demo Universes.",
     highlights: [
@@ -102,8 +102,8 @@ const HERO_SCREENS: HeroScreenSpec[] = [
     shortLabel: "Vessel Map + CEP",
     title: "Multi-Deck Vessel Map + CEP Ring",
     universe: "Ocean Voyager",
-    screenshotPath: "/images/pierce-pass/screen-2.png",
-    hasScreenshot: false,
+    screenshotPath: "/images/pierce-pass/02-vessel-map-cep.png",
+    hasScreenshot: true,
     summary:
       "Full-bleed deck plan paired with a vertical Level Rail deck switcher, live CEP Accuracy Ring (2 m target / 3 m limit) with confidence pill, and non-flickering deck confidence badge.",
     highlights: [
@@ -118,8 +118,8 @@ const HERO_SCREENS: HeroScreenSpec[] = [
     shortLabel: "3D Vessel Cutaway",
     title: "3D Vessel Cutaway",
     universe: "Ocean Voyager",
-    screenshotPath: "/images/pierce-pass/screen-3.png",
-    hasScreenshot: false,
+    screenshotPath: "/images/pierce-pass/03-vessel-3d-cutaway.png",
+    hasScreenshot: true,
     summary:
       "Interactive stacked-deck spatial view across all 11 synthetic decks of Ocean Voyager, giving guests and responders immediate vertical orientation.",
     highlights: [
@@ -134,8 +134,8 @@ const HERO_SCREENS: HeroScreenSpec[] = [
     shortLabel: "Constellation & Meetup",
     title: "Constellation & Fair Meetup",
     universe: "Ocean Voyager · All Venues",
-    screenshotPath: "/images/pierce-pass/screen-4.png",
-    hasScreenshot: false,
+    screenshotPath: "/images/pierce-pass/04-constellation-meetup.png",
+    hasScreenshot: true,
     summary:
       "Family and group status rings with freshness heartbeat, one-tap check-in, Fair Meetup central-point picker, human-triggered “Leave Now” reminders, and On board / Ashore indicator.",
     highlights: [
@@ -150,8 +150,8 @@ const HERO_SCREENS: HeroScreenSpec[] = [
     shortLabel: "Venue Explorer",
     title: "Museum / Venue Explorer",
     universe: "Horizon Science Museum",
-    screenshotPath: "/images/pierce-pass/screen-5.png",
-    hasScreenshot: false,
+    screenshotPath: "/images/pierce-pass/05-museum-explorer.png",
+    hasScreenshot: true,
     summary:
       "Rich fictional dining, exhibits, shops, hours, floor tags, and tappable detail cards clearly labeled as demonstration data.",
     highlights: [
@@ -166,8 +166,8 @@ const HERO_SCREENS: HeroScreenSpec[] = [
     shortLabel: "Youth Custody Pass",
     title: "FEC Youth Custody & Door-Line Advisory",
     universe: "Starlight Family Fun Center",
-    screenshotPath: "/images/pierce-pass/screen-6.png",
-    hasScreenshot: false,
+    screenshotPath: "/images/pierce-pass/06-fec-custody-doorline.png",
+    hasScreenshot: true,
     summary:
       "Encrypted guardian custody pass and advisory-only door-line separation alert clearly labeled Zero Facial Recognition.",
     highlights: [
