@@ -6,14 +6,23 @@ import {
   formatMinSec,
   getNormalAlarms,
   type EmergencyType,
+  type EncounterAlertState,
   type EnvironmentConfig,
   type HazardPlacement,
   type SolvedRoute,
 } from "@/lib/buildingGraph";
-import { deviceSnapshot, redDeviceSnapshot } from "@/lib/simDevices";
+import { deviceSnapshot, redDeviceSnapshot, type ResolvedEncounter } from "@/lib/simDevices";
 
 export function ResponderDevice({
-  route, env, emergencyType, hazard, simTimeSec, playing,
+  route,
+  env,
+  emergencyType,
+  hazard,
+  simTimeSec,
+  playing,
+  encounters = [],
+  encounterAlerts = {},
+  onAcknowledgeEncounter,
 }: {
   route: SolvedRoute;
   env: EnvironmentConfig;
@@ -21,6 +30,9 @@ export function ResponderDevice({
   hazard: HazardPlacement;
   simTimeSec: number;
   playing: boolean;
+  encounters?: ResolvedEncounter[];
+  encounterAlerts?: Record<string, { state: EncounterAlertState; timeSec: number }>;
+  onAcknowledgeEncounter?: (id: string) => void;
 }) {
   const tl = route.timeline;
   const t = simTimeSec;
@@ -111,6 +123,23 @@ export function ResponderDevice({
     }));
   if (blue.safe) feed.push({ time: tl.withPierceSec, text: `Pierce-guided evacuee safe at ${route.targetLabel}`, tone: "green" });
   if (redDone) feed.push({ time: tl.withoutPierceSec, text: "Standard-route evacuee arrived (delayed)", tone: "red" });
+  for (const enc of encounters) {
+    const al = encounterAlerts[enc.id];
+    if (al && al.state !== "idle") {
+      feed.push({
+        time: al.timeSec,
+        text: `Assist alert: ${enc.shortLabel} at ${enc.venueSpot}`,
+        tone: "amber",
+      });
+      if (al.state === "acknowledged") {
+        feed.push({
+          time: al.timeSec + 1,
+          text: `${enc.responderTeam} dispatched to ${enc.floor} (${enc.etaText})`,
+          tone: "green",
+        });
+      }
+    }
+  }
   feed.sort((a, b) => a.time - b.time);
 
   const redPct = Math.round(red.tracedPolylineFrac * 100);
@@ -125,6 +154,13 @@ export function ResponderDevice({
       data-responder-red-status={red.status}
       data-responder-blue-floor={blue.floor}
       data-responder-blue-status={blue.status}
+      data-encounter-state={
+        encounters.some((e) => encounterAlerts[e.id]?.state === "acknowledged")
+          ? "acknowledged"
+          : encounters.some((e) => encounterAlerts[e.id]?.state === "sent")
+            ? "sent"
+            : "idle"
+      }
     >
       <div className="responder-head">
         <div>
@@ -135,6 +171,61 @@ export function ResponderDevice({
           T+{formatMinSec(t)} · {playing ? "PLAYING" : "PAUSED"}
         </span>
       </div>
+
+      {encounters.some((e) => encounterAlerts[e.id] && encounterAlerts[e.id].state !== "idle") ? (
+        <div className="responder-assist-queue">
+          {encounters
+            .filter((e) => encounterAlerts[e.id] && encounterAlerts[e.id].state !== "idle")
+            .map((enc) => {
+              const info = encounterAlerts[enc.id];
+              const isDispatched = info?.state === "acknowledged";
+              return (
+                <div
+                  key={enc.id}
+                  className={"responder-assist-card" + (isDispatched ? " is-dispatched" : "")}
+                  data-testid="responder-incoming-assist-card"
+                >
+                  <div className="responder-assist-kicker">
+                    <span>
+                      {isDispatched
+                        ? "✓ OCCUPANT ASSIST ACKNOWLEDGED"
+                        : "⚠ INCOMING OCCUPANT ASSIST ALERT"}
+                    </span>
+                    <span className="mono">
+                      T+{formatMinSec(info?.timeSec ?? t)}
+                    </span>
+                  </div>
+                  <div className="responder-assist-title">{enc.responderIncidentType}</div>
+                  <div className="responder-assist-grid">
+                    <div>
+                      <small>Exact 3D Location</small>
+                      <strong>{enc.venueSpot}</strong>
+                    </div>
+                    <div>
+                      <small>Fastest Intercept Route</small>
+                      <strong>{enc.interceptRoute}</strong>
+                    </div>
+                  </div>
+                  {isDispatched ? (
+                    <div className="responder-assist-confirmed" data-testid="responder-dispatched-badge">
+                      <span>✓ {enc.responderTeam.toUpperCase()} DISPATCHED TO {enc.floor.toUpperCase()}</span>
+                      <small className="mono">{enc.etaText}</small>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className="responder-assist-btn"
+                      data-testid="responder-ack-dispatch-btn"
+                      onClick={() => onAcknowledgeEncounter?.(enc.id)}
+                    >
+                      Acknowledge &amp; Dispatch Team
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+        </div>
+      ) : null}
 
       <div className={"responder-hazard" + (emergency ? "" : " is-normal")}>
         <div className="responder-label">Active Hazard &amp; Dispatch Status</div>

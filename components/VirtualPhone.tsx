@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { EmergencyType, HazardPlacement, RouteStep, SolvedRoute, StepIcon } from "@/lib/buildingGraph";
+import type { EmergencyType, EncounterAlertState, HazardPlacement, RouteStep, SolvedRoute, StepIcon } from "@/lib/buildingGraph";
 import { formatMinSec } from "@/lib/buildingGraph";
-import type { DeviceSnapshot } from "@/lib/simDevices";
+import type { DeviceSnapshot, ResolvedEncounter } from "@/lib/simDevices";
 import { EMERGENCY_TYPES } from "@/lib/buildingGraph";
 
 type Props = {
@@ -16,6 +16,10 @@ type Props = {
   simTimeSec?: number;
   playing?: boolean;
   snapshot?: DeviceSnapshot;
+  encounters?: ResolvedEncounter[];
+  encounterAlerts?: Record<string, { state: EncounterAlertState; timeSec: number }>;
+  onSendEncounterAlert?: (id: string) => void;
+  onResetEncounterAlert?: (id?: string) => void;
 };
 
 function ManeuverArrow({ icon }: { icon: StepIcon }) {
@@ -106,6 +110,10 @@ export function VirtualPhone({
   simTimeSec,
   playing,
   snapshot,
+  encounters = [],
+  encounterAlerts = {},
+  onSendEncounterAlert,
+  onResetEncounterAlert,
 }: Props) {
   const [passVerified, setPassVerified] = useState(false);
 
@@ -173,6 +181,13 @@ export function VirtualPhone({
       data-phone-remaining-ft={remainingDist}
       data-phone-remaining-sec={remainingSec}
       data-phone-step={activeStepIndex}
+      data-encounter-state={
+        encounters.some((e) => encounterAlerts[e.id]?.state === "acknowledged")
+          ? "acknowledged"
+          : encounters.some((e) => encounterAlerts[e.id]?.state === "sent")
+            ? "sent"
+            : "idle"
+      }
     >
       <div className="vphone-bezel">
         <div className="vphone-statusbar">
@@ -217,6 +232,104 @@ export function VirtualPhone({
               <div className="vphone-alert-sub">Destination: {route.targetLabel}</div>
             )}
           </div>
+
+          {encounters.length > 0 ? (() => {
+            const unalerted = encounters.filter((e) => !encounterAlerts[e.id] || encounterAlerts[e.id].state === "idle");
+            const alerted = encounters.filter((e) => encounterAlerts[e.id] && encounterAlerts[e.id].state !== "idle");
+            // Pick the unalerted encounter closest to or reached by simTimeSec
+            const nextToAlert =
+              unalerted.find((e) => simTimeSec !== undefined && simTimeSec >= e.encounterTimeSec - 2) ?? unalerted[0];
+
+            return (
+              <div className="vphone-assist-stack">
+                {nextToAlert ? (
+                  <div
+                    className={
+                      "vphone-assist-prompt" +
+                      (simTimeSec !== undefined && simTimeSec >= nextToAlert.encounterTimeSec - 2 ? " is-reached" : "")
+                    }
+                  >
+                    <div className="vphone-assist-kicker">
+                      {simTimeSec !== undefined && simTimeSec >= nextToAlert.encounterTimeSec - 2
+                        ? "ENCOUNTER REACHED · 1-TAP OFFLINE ASSIST"
+                        : `MID-ROUTE ENCOUNTER (${encounters.length} SCHEDULED)`}
+                    </div>
+                    <div className="vphone-assist-loc">
+                      {nextToAlert.venueSpot} · T+{formatMinSec(nextToAlert.encounterTimeSec)}
+                    </div>
+                    <button
+                      type="button"
+                      className="vphone-assist-btn"
+                      data-testid="phone-alert-responders-btn"
+                      onClick={() => onSendEncounterAlert?.(nextToAlert.id)}
+                    >
+                      Alert Responders: {nextToAlert.shortLabel}
+                    </button>
+                    {unalerted.length > 1 ? (
+                      <div className="vphone-assist-more">
+                        {unalerted
+                          .filter((e) => e.id !== nextToAlert.id)
+                          .map((other) => (
+                            <button
+                              key={other.id}
+                              type="button"
+                              className="vphone-assist-mini-btn"
+                              onClick={() => onSendEncounterAlert?.(other.id)}
+                            >
+                              + Alert: {other.shortLabel} (T+{formatMinSec(other.encounterTimeSec)})
+                            </button>
+                          ))}
+                      </div>
+                    ) : null}
+                    <div className="vphone-assist-sub">
+                      Single tap · Local-first mesh · Zero typing · Zero voice needed
+                    </div>
+                  </div>
+                ) : null}
+
+                {alerted.map((enc) => {
+                  const info = encounterAlerts[enc.id];
+                  const isConfirmed = info?.state === "acknowledged";
+                  return (
+                    <div
+                      key={enc.id}
+                      className={"vphone-assist-sent" + (isConfirmed ? " is-confirmed" : "")}
+                      data-testid="phone-alert-sent-card"
+                    >
+                      <div className="vphone-assist-sent-head">
+                        <strong>
+                          ✓ HELP ALERT SENT · T+
+                          {formatMinSec(info?.timeSec ?? simTimeSec ?? enc.encounterTimeSec)}
+                        </strong>
+                        {onResetEncounterAlert ? (
+                          <button
+                            type="button"
+                            className="vphone-assist-reset"
+                            onClick={() => onResetEncounterAlert(enc.id)}
+                          >
+                            Reset Alert
+                          </button>
+                        ) : null}
+                      </div>
+                      <div className="vphone-assist-report">
+                        <strong>{enc.phoneReport}</strong>
+                        <span>Local-First Mesh · Zero Voice Needed</span>
+                      </div>
+                      <div className={"vphone-assist-status" + (isConfirmed ? " is-confirmed" : "")}>
+                        {isConfirmed
+                          ? `✓ Responder Confirmed En Route · ${enc.responderTeam} (${enc.etaText})`
+                          : `${enc.responderTeam} Dispatched · ${enc.etaText}`}
+                      </div>
+                      <div className="vphone-assist-guidance">{enc.phoneGuidance}</div>
+                      <div className="vphone-assist-compliance">
+                        Advisory coordination · Never auto-dials 911 — call 911 directly if able.
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })() : null}
 
           {route.fn === "pass" ? (
             <div className={`vphone-pass-card ${passVerified ? "is-verified" : ""}`}>

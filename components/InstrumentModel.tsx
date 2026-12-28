@@ -4,7 +4,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { VirtualPhone } from "@/components/VirtualPhone";
 import { ResponderDevice } from "@/components/ResponderDevice";
-import { deviceSnapshot, deviceStepTime, redDeviceSnapshot } from "@/lib/simDevices";
+import {
+  applyScheduledEncountersToRoute,
+  buildPresetEncounters,
+  CHAOS_PRESETS,
+  deviceSnapshot,
+  deviceStepTime,
+  redDeviceSnapshot,
+  type ResolvedEncounter,
+} from "@/lib/simDevices";
 import {
   StackedEvacuationTimeline,
   SimPlaybackControls,
@@ -14,6 +22,7 @@ import {
   buildEnvironmentConfig,
   DEFAULT_FACILITY_CONFIG,
   EMERGENCY_TYPES,
+  MID_ROUTE_ENCOUNTERS,
   ENVIRONMENTS,
   formatDuration,
   formatMinSec,
@@ -27,7 +36,11 @@ import {
   type ArenaScale,
   type CustomHazardPoint,
   type DaycareScale,
+  type ActiveEncounterType,
   type EmergencyType,
+  type EncounterAlertState,
+  type EncounterType,
+  type ScheduledEncounter,
   type EnvironmentId,
   type FacilityConfig,
   type GarageDockSide,
@@ -241,6 +254,11 @@ export function InstrumentModel({
   const [destId, setDestId] = useState<string>(env.defaultGuidanceDest);
   const [emergencyType, setEmergencyType] = useState<EmergencyType>("fire");
   const [hazardId, setHazardId] = useState<string>(env.defaultHazard);
+  const [encounterType, setEncounterType] = useState<EncounterType>("none");
+  const [draftEncounterType, setDraftEncounterType] = useState<ActiveEncounterType>("twisted-ankle");
+  const [draftEncounterTimeSec, setDraftEncounterTimeSec] = useState<number>(45);
+  const [scheduledEncounters, setScheduledEncounters] = useState<ScheduledEncounter[]>([]);
+  const [encounterAlerts, setEncounterAlerts] = useState<Record<string, { state: EncounterAlertState; timeSec: number }>>({});
 
   const [explodeUi, setExplodeUi] = useState(0.2);
   const [playing, setPlaying] = useState(true);
@@ -319,7 +337,7 @@ export function InstrumentModel({
     setPlaying(true);
   };
 
-  const route = useMemo(
+  const baseRoute = useMemo(
     () => solveScenario(env, fn, startId, destId, emergencyType, hazardId, customHazard),
     [env, fn, startId, destId, emergencyType, hazardId, customHazard],
   );
@@ -330,6 +348,11 @@ export function InstrumentModel({
     }
     return env.hazards.find((h) => h.id === hazardId) || env.hazards[0];
   }, [env, hazardId, customHazard]);
+
+  const { route, resolved: resolvedEncounters } = useMemo(
+    () => applyScheduledEncountersToRoute(baseRoute, scheduledEncounters, env, activeHazard),
+    [baseRoute, scheduledEncounters, env, activeHazard],
+  );
 
   const totalLevels =
     envId === "building"
@@ -345,6 +368,18 @@ export function InstrumentModel({
               : facilityConfig.daycareScale === "multiwing"
                 ? 2
                 : 1;
+
+  const maxScheduleSec = Math.max(20, Math.round(baseRoute.timeline.withPierceSec - 5));
+
+  useEffect(() => {
+    setDraftEncounterTimeSec((prev) => Math.max(5, Math.min(maxScheduleSec, prev)));
+  }, [maxScheduleSec]);
+
+  useEffect(() => {
+    setScheduledEncounters([]);
+    setEncounterAlerts({});
+    setEncounterType("none");
+  }, [envId, fn, startId, destId, emergencyType, hazardId, customHazard, facilityConfig]);
 
   useEffect(() => {
     setActiveStep(0);
@@ -392,6 +427,97 @@ export function InstrumentModel({
       return;
     }
     setPlaying((prev) => !prev);
+  };
+
+  const handleDropdownEncounterChange = (next: EncounterType) => {
+    setEncounterType(next);
+    if (next === "none") {
+      setScheduledEncounters([]);
+      setEncounterAlerts({});
+      return;
+    }
+    setDraftEncounterType(next);
+    const defaultT = Math.max(8, Math.min(maxScheduleSec, Math.round(baseRoute.timeline.withPierceSec * 0.42)));
+    setDraftEncounterTimeSec(defaultT);
+    if (scheduledEncounters.length === 0) {
+      setScheduledEncounters([{ id: `enc-${Date.now()}`, type: next, timeSec: defaultT }]);
+      setEncounterAlerts({});
+    }
+  };
+
+  const handleAddScheduledEncounter = () => {
+    if (scheduledEncounters.length >= 6) return;
+    const clampedT = Math.max(5, Math.min(maxScheduleSec, Math.round(draftEncounterTimeSec)));
+    const newItem: ScheduledEncounter = {
+      id: `enc-${Date.now()}-${scheduledEncounters.length}`,
+      type: draftEncounterType,
+      timeSec: clampedT,
+    };
+    setScheduledEncounters((prev) => [...prev, newItem].sort((a, b) => a.timeSec - b.timeSec));
+    setEncounterType(draftEncounterType);
+  };
+
+  const handleRemoveScheduledEncounter = (id: string) => {
+    setScheduledEncounters((prev) => {
+      const next = prev.filter((item) => item.id !== id);
+      if (next.length === 0) setEncounterType("none");
+      return next;
+    });
+    setEncounterAlerts((prev) => {
+      const copy = { ...prev };
+      delete copy[id];
+      return copy;
+    });
+  };
+
+  const handleClearEncounters = () => {
+    setScheduledEncounters([]);
+    setEncounterAlerts({});
+    setEncounterType("none");
+  };
+
+  const handleApplyChaosPreset = (presetId: string) => {
+    const preset = CHAOS_PRESETS.find((p) => p.id === presetId);
+    if (!preset) return;
+    const items = buildPresetEncounters(preset, baseRoute);
+    setScheduledEncounters(items);
+    setEncounterAlerts({});
+    if (items[0]) {
+      setEncounterType(items[0].type);
+      setDraftEncounterType(items[0].type);
+    }
+    resetSim();
+    setPlaying(true);
+  };
+
+  const handleSendEncounterAlert = (id: string) => {
+    const enc = resolvedEncounters.find((e) => e.id === id);
+    if (!enc) return;
+    const alertT = simTimeSec >= 1 ? simTimeSec : enc.encounterTimeSec;
+    setEncounterAlerts((prev) => ({
+      ...prev,
+      [id]: { state: "sent", timeSec: alertT },
+    }));
+  };
+
+  const handleAcknowledgeEncounter = (id: string) => {
+    setEncounterAlerts((prev) => {
+      const cur = prev[id];
+      if (!cur) return prev;
+      return { ...prev, [id]: { ...cur, state: "acknowledged" } };
+    });
+  };
+
+  const handleResetEncounterAlert = (id?: string) => {
+    if (!id) {
+      setEncounterAlerts({});
+      return;
+    }
+    setEncounterAlerts((prev) => {
+      const copy = { ...prev };
+      delete copy[id];
+      return copy;
+    });
   };
 
   useEffect(() => {
@@ -450,6 +576,8 @@ export function InstrumentModel({
     explode: explodeUi,
     simClock,
     totalLevels,
+    resolvedEncounters,
+    encounterAlerts,
   });
   stateRef.current = {
     envId,
@@ -462,6 +590,8 @@ export function InstrumentModel({
     explode: explodeUi,
     simClock,
     totalLevels,
+    resolvedEncounters,
+    encounterAlerts,
   };
 
   const callbacksRef = useRef({
@@ -1624,6 +1754,63 @@ export function InstrumentModel({
       crowdLabel.position.y = 1.0 * S;
       crowd.visible = false;
 
+      // Multi-Event 3D Markers: up to 6 Blue Assist Beacons + 6 Red Stall Markers + Converging Responder Intercept
+      const MAX_3D_ENCOUNTERS = 6;
+      const blueBeacons = Array.from({ length: MAX_3D_ENCOUNTERS }, () => {
+        const g = new THREE.Group();
+        overlayGroup.add(g);
+        const outerMat = basic(0xd97706, 0.92);
+        const outerRing = new THREE.Mesh(new THREE.RingGeometry(0.26 * S, 0.37 * S, 28), outerMat);
+        outerRing.rotation.x = -Math.PI / 2;
+        outerRing.position.y = 0.04 * S;
+        outerRing.renderOrder = 32;
+        g.add(outerRing);
+        const fillMat = basic(0xf59e0b, 0.28);
+        const fill = new THREE.Mesh(new THREE.CircleGeometry(0.26 * S, 20), fillMat);
+        fill.rotation.x = -Math.PI / 2;
+        fill.position.y = 0.03 * S;
+        fill.renderOrder = 31;
+        g.add(fill);
+        const coreMat = basic(0xf59e0b, 0.98);
+        const core = addMesh(g, new THREE.SphereGeometry(0.14 * S, 16, 16), coreMat, 0, 0.16 * S, 0, 34);
+        const label = makeLabel("ASSIST BEACON", "#1D4ED8", g, 1.55);
+        label.position.y = 0.68 * S;
+        g.visible = false;
+        return { g, outerMat, outerRing, fillMat, coreMat, core, label };
+      });
+
+      const redStallMarkers = Array.from({ length: MAX_3D_ENCOUNTERS }, () => {
+        const g = new THREE.Group();
+        overlayGroup.add(g);
+        const ringMat = basic(0xdc2626, 0.88);
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.24 * S, 0.34 * S, 24), ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.04 * S;
+        ring.renderOrder = 31;
+        g.add(ring);
+        const core = addMesh(g, new THREE.OctahedronGeometry(0.13 * S, 0), basic(0xef4444, 0.95), 0, 0.18 * S, 0, 33);
+        g.visible = false;
+        return { g, ring, core };
+      });
+
+      const responderGroup = new THREE.Group();
+      overlayGroup.add(responderGroup);
+      const responderCoreMat = basic(0x059669, 1);
+      const responderHaloMat = basic(0x10b981, 0.35);
+      addMesh(responderGroup, new THREE.SphereGeometry(0.145 * S, 16, 16), basic(0xffffff, 0.95), 0, 0, 0, 33);
+      addMesh(responderGroup, new THREE.SphereGeometry(0.115 * S, 16, 16), responderCoreMat, 0, 0, 0, 34);
+      const responderHalo = addMesh(responderGroup, new THREE.SphereGeometry(0.24 * S, 16, 16), responderHaloMat, 0, 0, 0, 32);
+      const responderLabel = makeLabel("RESPONDER EN ROUTE", "#047857", responderGroup, 1.65);
+      responderLabel.position.y = 0.54 * S;
+      responderGroup.visible = false;
+
+      const interceptLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+      const interceptLineMat = new THREE.LineBasicMaterial({ color: 0x059669, transparent: true, opacity: 0.9, depthTest: false });
+      const interceptLine = new THREE.Line(interceptLineGeo, interceptLineMat);
+      interceptLine.renderOrder = 30;
+      interceptLine.visible = false;
+      overlayGroup.add(interceptLine);
+
       type Sample = { pos: THREE.Vector3; poly: SimPoly; f: number };
 
       const updateWalker = (
@@ -1738,6 +1925,68 @@ export function InstrumentModel({
           crowdDots.forEach((dot, i) => {
             dot.position.y = (0.08 + (reduced ? 0 : Math.sin(now * 0.008 + i) * 0.018)) * S;
           });
+        }
+
+        const curEncounters = stateRef.current.resolvedEncounters;
+        const curAlerts = stateRef.current.encounterAlerts;
+        let primaryAlertedPt: THREE.Vector3 | null = null;
+        let primaryConfirmed = false;
+
+        for (let i = 0; i < MAX_3D_ENCOUNTERS; i++) {
+          const enc = curEncounters[i];
+          const bb = blueBeacons[i];
+          const rm = redStallMarkers[i];
+          if (!enc) {
+            bb.g.visible = false;
+            rm.g.visible = false;
+            continue;
+          }
+
+          const bPt = simPoint(bluePoly, enc.encounterFrac);
+          bb.g.position.copy(bPt);
+          bb.g.visible = true;
+          const al = curAlerts[enc.id];
+          const isAlerted = !!al && al.state !== "idle";
+          const isConfirmed = al?.state === "acknowledged";
+          const pulse = reduced ? 0.5 : (Math.sin(now * (isAlerted ? 0.011 : 0.006) + i) + 1) / 2;
+
+          bb.outerMat.color.setHex(isConfirmed ? 0x059669 : isAlerted ? 0x1d4ed8 : 0xd97706);
+          bb.fillMat.color.setHex(isConfirmed ? 0x10b981 : isAlerted ? 0x3b82f6 : 0xf59e0b);
+          bb.coreMat.color.setHex(isConfirmed ? 0x059669 : isAlerted ? 0x2563eb : 0xf59e0b);
+          bb.outerRing.scale.setScalar(isAlerted ? 1.0 + pulse * 0.55 : 0.8 + pulse * 0.2);
+          bb.core.scale.setScalar(isAlerted ? 1.0 + pulse * 0.28 : 0.85);
+          bb.label.visible = isAlerted && i === 0;
+
+          if (isAlerted) {
+            primaryAlertedPt = bPt;
+            if (isConfirmed) primaryConfirmed = true;
+          }
+
+          const rPt = simPoint(redFullPoly, enc.redFrac);
+          rm.g.position.copy(rPt);
+          rm.g.visible = true;
+          rm.ring.scale.setScalar(0.85 + pulse * 0.35);
+          rm.core.rotation.y = reduced ? 0 : now * 0.003 + i;
+        }
+
+        if (primaryAlertedPt) {
+          const entryPt = bluePts[bluePts.length - 1].clone();
+          const pulse = reduced ? 0.5 : (Math.sin(now * 0.009) + 1) / 2;
+          const conv = reduced ? 0.62 : (primaryConfirmed ? 0.35 + ((now * 0.00038) % 0.6) : 0.15 + ((now * 0.00022) % 0.55));
+          const rPos = entryPt.clone().lerp(primaryAlertedPt, conv);
+          responderGroup.position.copy(rPos);
+          responderGroup.position.y += 0.12 * S;
+          responderHalo.scale.setScalar(1 + pulse * 0.3);
+          responderGroup.visible = true;
+
+          const posAttr = interceptLineGeo.attributes.position as THREE.BufferAttribute;
+          posAttr.setXYZ(0, rPos.x, rPos.y + 0.08 * S, rPos.z);
+          posAttr.setXYZ(1, primaryAlertedPt.x, primaryAlertedPt.y + 0.12 * S, primaryAlertedPt.z);
+          posAttr.needsUpdate = true;
+          interceptLine.visible = true;
+        } else {
+          responderGroup.visible = false;
+          interceptLine.visible = false;
         }
       };
 
@@ -2387,6 +2636,177 @@ export function InstrumentModel({
             ))}
           </select>
         </label>
+
+        <label className="demo-field">
+          <span>5. Mid-Route Encounter</span>
+          <select
+            value={encounterType}
+            data-testid="encounter-dropdown"
+            onChange={(e) => handleDropdownEncounterChange(e.target.value as EncounterType)}
+          >
+            {MID_ROUTE_ENCOUNTERS.map((enc) => (
+              <option key={enc.id} value={enc.id}>
+                {enc.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      {/* Multi-Event Scenario Builder */}
+      <div className="event-builder" role="region" aria-label="Multi-Event Scenario Builder">
+        <div className="event-builder-top">
+          <div className="event-builder-title">
+            <span className="event-builder-kicker mono">MULTI-EVENT SCENARIO BUILDER</span>
+            <span className="event-builder-sub">
+              Stack up to 6 mid-route events at exact timestamps to watch Red &amp; Blue diverge live
+            </span>
+          </div>
+          <div className="event-presets" role="group" aria-label="One-click multi-event chaos presets">
+            <span className="event-presets-label mono">1-Click Presets:</span>
+            {CHAOS_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                className="event-preset-btn"
+                data-testid={`chaos-preset-${preset.id}`}
+                onClick={() => handleApplyChaosPreset(preset.id)}
+                title={preset.tagline}
+              >
+                {preset.label}
+              </button>
+            ))}
+            {scheduledEncounters.length > 0 ? (
+              <button
+                type="button"
+                className="event-clear-btn"
+                data-testid="clear-events-btn"
+                onClick={handleClearEncounters}
+              >
+                Clear All
+              </button>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="event-builder-row">
+          <label className="event-builder-select">
+            <span>Event Type</span>
+            <select
+              value={draftEncounterType}
+              data-testid="builder-event-select"
+              onChange={(e) => setDraftEncounterType(e.target.value as ActiveEncounterType)}
+            >
+              {MID_ROUTE_ENCOUNTERS.filter((m) => m.id !== "none").map((enc) => (
+                <option key={enc.id} value={enc.id}>
+                  {enc.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <div className="event-builder-time">
+            <div className="event-builder-time-head">
+              <span>Trigger Time</span>
+              <strong className="mono">T+{formatMinSec(draftEncounterTimeSec)}</strong>
+            </div>
+            <div className="event-builder-time-controls">
+              <button
+                type="button"
+                className="event-step-btn"
+                onClick={() => setDraftEncounterTimeSec((t) => Math.max(5, t - 5))}
+                aria-label="Subtract 5 seconds"
+              >
+                −5s
+              </button>
+              <input
+                type="range"
+                className="range event-time-range"
+                min={5}
+                max={maxScheduleSec}
+                step={1}
+                value={draftEncounterTimeSec}
+                data-testid="builder-time-slider"
+                onChange={(e) => setDraftEncounterTimeSec(Number(e.target.value))}
+              />
+              <button
+                type="button"
+                className="event-step-btn"
+                onClick={() => setDraftEncounterTimeSec((t) => Math.min(maxScheduleSec, t + 5))}
+                aria-label="Add 5 seconds"
+              >
+                +5s
+              </button>
+              <button
+                type="button"
+                className="event-now-btn mono"
+                data-testid="builder-at-current-btn"
+                onClick={() =>
+                  setDraftEncounterTimeSec(
+                    Math.max(5, Math.min(maxScheduleSec, Math.round(simTimeSec || baseRoute.timeline.withPierceSec * 0.4))),
+                  )
+                }
+              >
+                At Current (T+{formatMinSec(simTimeSec)})
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-primary event-add-btn"
+            data-testid="builder-add-event-btn"
+            disabled={scheduledEncounters.length >= 6}
+            onClick={handleAddScheduledEncounter}
+          >
+            + Add Event ({scheduledEncounters.length}/6)
+          </button>
+        </div>
+
+        {resolvedEncounters.length > 0 ? (
+          <div className="event-queue-wrap">
+            <div className="event-queue-chips" data-testid="scheduled-events-list">
+              {resolvedEncounters.map((enc) => {
+                const st = encounterAlerts[enc.id]?.state ?? "idle";
+                return (
+                  <div
+                    key={enc.id}
+                    className={
+                      "event-chip" +
+                      (st === "acknowledged" ? " is-confirmed" : st === "sent" ? " is-alerted" : "")
+                    }
+                    data-testid="scheduled-event-chip"
+                  >
+                    <button
+                      type="button"
+                      className="event-chip-main"
+                      onClick={() => seekSim(enc.encounterTimeSec)}
+                      title={`Jump timeline to T+${formatMinSec(enc.encounterTimeSec)}`}
+                    >
+                      <span className="mono">T+{formatMinSec(enc.encounterTimeSec)}</span>
+                      <strong>{enc.shortLabel}</strong>
+                      <small className="mono">Red +{formatDuration(enc.redDelaySec)}</small>
+                    </button>
+                    <button
+                      type="button"
+                      className="event-chip-remove"
+                      aria-label={`Remove ${enc.shortLabel}`}
+                      onClick={() => handleRemoveScheduledEncounter(enc.id)}
+                    >
+                      ×
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="event-divergence-pill mono" data-testid="event-divergence-summary">
+              {resolvedEncounters.length} Event{resolvedEncounters.length === 1 ? "" : "s"} Stacked · Red +
+              {formatDuration(resolvedEncounters.reduce((s, e) => s + e.redDelaySec, 0))} compounded vs. Blue +
+              {formatDuration(resolvedEncounters.reduce((s, e) => s + e.blueDelaySec, 0))} adaptive · Time Saved:{" "}
+              {formatDuration(route.timeline.savedSec)} (−{route.timeline.savedPct}%)
+            </div>
+          </div>
+        ) : null}
       </div>
 
       {/* Main Split: 3D Architectural Canvas + Synced Virtual Phone */}
@@ -2537,6 +2957,15 @@ export function InstrumentModel({
                 onToggle={toggleSim}
                 onRestart={restartSim}
                 onSeek={seekSim}
+                encounterPins={resolvedEncounters.map((enc) => ({
+                  id: enc.id,
+                  timeSec: enc.encounterTimeSec,
+                  redTimeSec: enc.redEventTimeSec,
+                  label: enc.pinLabel,
+                  redDelaySec: enc.redDelaySec,
+                  alerted: encounterAlerts[enc.id]?.state === "sent",
+                  acknowledged: encounterAlerts[enc.id]?.state === "acknowledged",
+                }))}
               />
             </div>
 
@@ -2556,6 +2985,10 @@ export function InstrumentModel({
                   simTimeSec={simTimeSec}
                   playing={playing}
                   snapshot={blueSnap}
+                  encounters={resolvedEncounters}
+                  encounterAlerts={encounterAlerts}
+                  onSendEncounterAlert={handleSendEncounterAlert}
+                  onResetEncounterAlert={handleResetEncounterAlert}
                 />
                 <ResponderDevice
                   route={route}
@@ -2564,6 +2997,9 @@ export function InstrumentModel({
                   hazard={activeHazard}
                   simTimeSec={simTimeSec}
                   playing={playing}
+                  encounters={resolvedEncounters}
+                  encounterAlerts={encounterAlerts}
+                  onAcknowledgeEncounter={handleAcknowledgeEncounter}
                 />
               </div>
             </div>

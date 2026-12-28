@@ -189,6 +189,16 @@ function layoutTrack(
   return { callouts, rail, height: bottom + 10, savedTop, savedHeight };
 }
 
+export type TimelineEncounterPin = {
+  id: string;
+  timeSec: number;
+  redTimeSec: number;
+  label: string;
+  redDelaySec: number;
+  alerted: boolean;
+  acknowledged: boolean;
+};
+
 type Props = {
   timeline: EvacuationTimeline;
   simTimeSec: number;
@@ -196,6 +206,7 @@ type Props = {
   onToggle: () => void;
   onRestart: () => void;
   onSeek: (sec: number) => void;
+  encounterPins?: TimelineEncounterPin[];
 };
 
 export function SimPlaybackControls({
@@ -216,7 +227,7 @@ export function SimPlaybackControls({
 }
 
 export function StackedEvacuationTimeline(props: Props) {
-  const { timeline, simTimeSec, onSeek } = props;
+  const { timeline, simTimeSec, onSeek, encounterPins = [] } = props;
   const scrollRef = useRef<HTMLDivElement>(null);
   const plotRef = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
@@ -307,6 +318,53 @@ export function StackedEvacuationTimeline(props: Props) {
             />
           ))}
         </div>
+
+        {encounterPins.length > 0 ? (
+          <div className="dt-encounter-pin-wrap" style={{ top: layout.rail - 26 }}>
+            {encounterPins.map((pin, idx) => {
+              const tVal = track === "red" ? pin.redTimeSec : pin.timeSec;
+              const pinX = clamp(tVal / maxSec, 0, 1) * width;
+              const pinW = track === "red" ? 172 : 186;
+              const pinLeft = clamp(pinX - pinW / 2, 4, Math.max(4, width - pinW - 4));
+              const staggerY = (idx % 2) * -22;
+              const pinClass =
+                track === "red"
+                  ? "dt-encounter-pin is-red-delay"
+                  : pin.acknowledged
+                    ? "dt-encounter-pin is-confirmed"
+                    : pin.alerted
+                      ? "dt-encounter-pin is-alerted"
+                      : "dt-encounter-pin";
+              const shortText =
+                track === "red"
+                  ? `+${formatDuration(pin.redDelaySec)} · ${pin.label.replace("Encounter: ", "")}`
+                  : `· ${pin.label}`;
+              return (
+                <div key={`${track}-${pin.id}`}>
+                  <span
+                    className={"dt-encounter-dot" + (track === "red" ? " is-red" : pin.acknowledged ? " is-confirmed" : pin.alerted ? " is-alerted" : "")}
+                    style={{ left: pinX }}
+                    aria-hidden="true"
+                  />
+                  <button
+                    type="button"
+                    className={pinClass}
+                    style={{ left: pinLeft, top: -6 + staggerY }}
+                    data-testid={track === "blue" ? "blue-timeline-encounter-pin" : "red-timeline-encounter-pin"}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSeek(tVal);
+                    }}
+                    title={`Jump to T+${formatMinSec(tVal)} · ${pin.label}`}
+                  >
+                    <span className="mono">{formatMinSec(tVal)}</span>
+                    <span>{shortText}</span>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
 
         {track === "blue" && timeline.savedSec > 0 ? (
           <div

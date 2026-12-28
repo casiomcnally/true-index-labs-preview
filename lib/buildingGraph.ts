@@ -2,6 +2,83 @@ export type EnvironmentId = "building" | "ship" | "hospital" | "arena" | "museum
 export type ArenaScale = "compact" | "pro" | "mega";
 export type PierceFunction = "guidance" | "meetup" | "pass";
 export type EmergencyType = "none" | "fire" | "threat" | "structural" | "medical";
+export type EncounterType =
+  | "none"
+  | "twisted-ankle"
+  | "wheelchair-assist"
+  | "secondary-smoke"
+  | "separated-child"
+  | "jammed-exit"
+  | "medical-collapse";
+
+export type EncounterAlertState = "idle" | "sent" | "acknowledged";
+
+export type ActiveEncounterType = Exclude<EncounterType, "none">;
+
+export type ScheduledEncounter = {
+  id: string;
+  type: ActiveEncounterType;
+  timeSec: number;
+};
+
+export type ChaosPreset = {
+  id: string;
+  label: string;
+  tagline: string;
+  events: { type: ActiveEncounterType; fracOfBlue: number }[];
+};
+
+export type EncounterOption = {
+  id: EncounterType;
+  label: string;
+  shortLabel: string;
+  pinLabel: string;
+};
+
+export const MID_ROUTE_ENCOUNTERS: EncounterOption[] = [
+  {
+    id: "none",
+    label: "None (Clear Route)",
+    shortLabel: "None",
+    pinLabel: "",
+  },
+  {
+    id: "twisted-ankle",
+    label: "Fall / Twisted Ankle on Stairs (Needs Assist)",
+    shortLabel: "Twisted Ankle on Stairs",
+    pinLabel: "Encounter: Twisted Ankle",
+  },
+  {
+    id: "wheelchair-assist",
+    label: "Mobility / Wheelchair Assist Needed",
+    shortLabel: "Wheelchair Assist Needed",
+    pinLabel: "Encounter: Mobility Assist",
+  },
+  {
+    id: "secondary-smoke",
+    label: "Secondary Smoke Seeping into Stairwell",
+    shortLabel: "Secondary Smoke in Stairwell",
+    pinLabel: "Encounter: Secondary Smoke",
+  },
+  {
+    id: "separated-child",
+    label: "Separated Child / Missing Party Member",
+    shortLabel: "Separated Child / Missing Party",
+    pinLabel: "Encounter: Missing Party",
+  },
+  {
+    id: "jammed-exit",
+    label: "Locked / Jammed Exit Door",
+    shortLabel: "Jammed Exit Door",
+    pinLabel: "Encounter: Jammed Exit",
+  },
+  {
+    id: "medical-collapse",
+    label: "Medical Emergency (Chest Pain / Collapse)",
+    shortLabel: "Medical Emergency",
+    pinLabel: "Encounter: Medical Assist",
+  },
+];
 export type GarageDockSide = "east" | "west" | "south" | "north";
 export type DaycareScale = "compact" | "standard" | "multiwing";
 
