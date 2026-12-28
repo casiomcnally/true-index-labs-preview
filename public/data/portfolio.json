@@ -1,11 +1,10 @@
 {
-  "owner": "Joshua Carter Management LLC d/b/a True Index Labs",
-  "uei": "V8R9K4SENBW6",
-  "copyright": "\u00a9 2026 Joshua Carter Management LLC d/b/a True Index Labs. All rights reserved.",
+  "owner": "True Index Labs",
+  "copyright": "\u00a9 2026 True Index Labs. All rights reserved.",
   "patent_portfolio": {
     "badge": "Patent pending",
     "count": 7,
-    "summary": "Seven U.S. provisional patent applications filed in December 2026 for the Pierce portfolio of Joshua Carter Management LLC d/b/a True Index Labs.",
+    "summary": "Seven U.S. provisional patent applications filed in December 2026 for the Pierce portfolio of True Index Labs.",
     "note": "Patent pending does not mean that a patent has been issued.",
     "applications": [
       {
@@ -123,7 +122,7 @@
     "Use \"patent pending\" only; do not describe any application as an issued patent.",
     "Any mention of alerts through Silent Mode or Do Not Disturb must use this wording: Pending final Apple approval, the app will\u2026 deliver authorized emergency alerts through Silent Mode and Do Not Disturb.",
     "Display the emergency and non-endorsement disclaimer alongside each demonstration.",
-    "All products, websites, and related intellectual property are presented under Joshua Carter Management LLC d/b/a True Index Labs.",
+    "All products, websites, and related intellectual property are presented under True Index Labs.",
     "Send the finished website to the owner for review before publishing."
   ],
   "alert_notice": "Pending final Apple approval, the app will\u2026 deliver authorized emergency alerts through Silent Mode and Do Not Disturb.",

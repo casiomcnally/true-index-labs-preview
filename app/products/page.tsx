@@ -16,6 +16,9 @@ export default async function ProductsPage() {
           <p className="til-hero-sub">
             Licensable safety and wayfinding overlays, consumer companion apps, multi-venue operator tools, and original interactive software built in Clermont, Florida.
           </p>
+          <p className="til-hero-sub" style={{ marginTop: 10 }}>
+            <strong>Enhanced safety can lower insurance prices and save money.</strong> Documented life-safety readiness can help venues and businesses lower insurance costs over time, depending on the insurer and policy.
+          </p>
           <div className="cards-3" style={{ marginTop: 28 }}>
             <article className="panel panel-pad">
               <span className="badge badge-amber">Licensable SDK · Web &amp; Mobile</span>

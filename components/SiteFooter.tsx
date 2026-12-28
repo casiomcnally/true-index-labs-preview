@@ -9,7 +9,6 @@ export function SiteFooter() {
       <div className="shell footer-row">
         <div>
           <div>{FOOTER}</div>
-          <div>True Index Labs is a d/b/a of Joshua Carter Management LLC.</div>
         </div>
         <div className="controls-row">
           <a href={`mailto:${EMAIL}`}>{EMAIL}</a>

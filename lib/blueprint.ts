@@ -535,7 +535,7 @@ export function drawBase(c: Ctx, compact = false) {
   text(c, "HORIZON SCIENCE MUSEUM", tx + 14, ty + 18, 21, WHITE, "left", 700);
   text(c, "A-101", tx + tw - 14, ty + 18, 14, ICE, "right", 600);
   text(c, "FICTIONAL PIERCE REFERENCE VENUE · SHEET A-101 · REV 2026", tx + 14, ty + 47, 11, ICE, "left", 500, tw - 28);
-  text(c, "JOSHUA CARTER MANAGEMENT LLC d/b/a TRUE INDEX LABS", tx + 14, ty + 72, 11, ICE, "left", 500, tw - 28);
+  text(c, "TRUE INDEX LABS · PATENT PENDING", tx + 14, ty + 72, 11, ICE, "left", 500, tw - 28);
   text(c, "ILLUSTRATIVE FICTIONAL FLOORPLAN · NOT A REAL FACILITY", tx + 14, ty + 96, 11, WHITE, "left", 600, tw - 28);
 }
 

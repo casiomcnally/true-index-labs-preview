@@ -412,3 +412,15 @@ html body .btn.btn-cobalt:hover { background: var(--accent-hover); border-color:
 .site-footer a:hover { color: #e8955c; }
 .site-footer .compact-disclaimer { color: #9ba6b8; }
 .site-footer .compact-disclaimer button.compact-disclaimer-trigger:hover { color: #fcfbf8; }
+
+/* Insurance value note (Safety First / Licensing) */
+.til-insurance-note {
+  margin-top: 22px;
+  padding: 18px 22px;
+  border-radius: 14px;
+  border: 1px solid var(--hairline);
+  border-left: 4px solid var(--warm);
+  background: var(--bg);
+}
+.til-insurance-note p { margin: 6px 0 0; font-size: 15px; line-height: 1.55; color: var(--ink-secondary); max-width: 78ch; }
+.til-insurance-note strong { color: var(--ink); }

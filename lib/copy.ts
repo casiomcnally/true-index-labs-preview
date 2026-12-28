@@ -1,8 +1,7 @@
-export const OWNER = "Joshua Carter Management LLC d/b/a True Index Labs";
-export const UEI = "V8R9K4SENBW6";
+export const OWNER = "True Index Labs";
 export const EMAIL = "hello@trueindexlabs.com";
 export const FOOTER =
-  "© 2026 Joshua Carter Management LLC d/b/a True Index Labs · UEI V8R9K4SENBW6 · Clermont, FL";
+  "© 2026 True Index Labs · Clermont, FL";
 
 export const ALERT_NOTICE =
   "Pending final Apple approval, the app will… deliver authorized emergency alerts through Silent Mode and Do Not Disturb.";

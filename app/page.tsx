@@ -158,6 +158,13 @@ export default async function HomePage() {
             </article>
           </div>
 
+          <aside className="til-insurance-note" aria-label="Safety and insurance costs">
+            <div className="kicker">Safety That Can Pay for Itself</div>
+            <p>
+              <strong>Enhanced safety can lower insurance prices and save money.</strong> Stronger, documented life-safety readiness—clear evacuation guidance, practiced drills, and offline-capable coordination—can help venues and businesses lower insurance costs and save money over time. Any premium change depends on your insurer and policy.
+            </p>
+          </aside>
+
           <div className="til-licensing-wrap">
             <div className="section-head" style={{ marginBottom: 0 }}>
               <div className="kicker">Licensing &amp; Partner Paths</div>
