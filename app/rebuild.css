@@ -442,3 +442,70 @@ html body .btn.btn-cobalt:hover { background: var(--accent-hover); border-color:
 }
 .til-hero h1 + .til-signature-line { margin-top: -4px; }
 .til-signature-clause { display: block; }
+
+
+/* CB-34: 3D stage + side-by-side walkthrough as the opening attention step */
+.til-hero {
+  padding: clamp(18px, 2.6vw, 30px) 0 clamp(14px, 2vw, 22px);
+}
+.til-hero-tight { max-width: 980px; margin-left: auto; margin-right: auto; }
+.til-hero h1 {
+  margin: 8px 0 10px;
+  font-size: clamp(2.1rem, 4.4vw, 3.5rem);
+  max-width: 22ch;
+}
+.til-hero .til-signature-line { margin-bottom: 0; }
+.til-hero-actions { margin-top: 14px; gap: 8px; }
+.til-trust-strip { margin-top: 12px; padding-top: 10px; }
+.til-stage-band { padding: clamp(14px, 2vw, 22px) 0 clamp(28px, 4vw, 48px); }
+.til-stage-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  max-width: none;
+  margin-bottom: 10px;
+}
+.til-stage-head h2 {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.4vw, 2rem);
+}
+.unified-home-stage { padding-bottom: 20px; }
+
+/* The 3D render + side-by-side walkthrough lead the cockpit; controls, timelines and devices follow. */
+html body .command-venue.unified-venue .demo-3d-col > .live-cockpit { order: 0; }
+html body .command-venue.unified-venue .demo-3d-col > .sim-hud { order: 1; }
+html body .command-venue.unified-venue .demo-3d-col > .tool-strip { order: 2; }
+html body .command-venue.unified-venue .demo-3d-col > .tool-hint { order: 3; }
+
+.til-hero-proof-band {
+  padding: clamp(28px, 4vw, 48px) 0;
+  background: var(--bg);
+  border-top: 1px solid var(--hairline);
+}
+.til-hero-proof-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: clamp(20px, 3vw, 44px);
+  align-items: center;
+}
+@media (max-width: 960px) {
+  .til-hero-proof-grid { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+}
+@media (max-width: 720px) {
+  .til-hero { padding: 14px 0 12px; }
+  .til-hero h1 { margin: 6px 0 8px; font-size: clamp(1.9rem, 8.4vw, 2.4rem); }
+  .til-hero-actions { margin-top: 12px; }
+  .til-hero-actions .btn { padding-left: 14px; padding-right: 14px; }
+  .til-trust-strip { margin-top: 10px; padding-top: 8px; font-size: 11px; }
+  .til-stage-band { padding-top: 12px; }
+  .til-stage-head { margin-bottom: 8px; }
+}
+
+/* Desktop: the side-by-side walkthrough sits beside the 3D render (camera chips were taking that column). */
+@media (min-width: 1080px) {
+  html body .live-cockpit:has(> .live-cockpit-primary > .waypoint-slot) > .live-cockpit-primary { display: contents; }
+  html body .live-cockpit:has(> .live-cockpit-primary > .waypoint-slot) > .live-cockpit-primary > .command-stage { grid-column: 1; grid-row: 1; }
+  html body .live-cockpit:has(> .live-cockpit-primary > .waypoint-slot) > .cam-chips { grid-column: 1; grid-row: 2; align-self: start; }
+  html body .live-cockpit:has(> .live-cockpit-primary > .waypoint-slot) > .live-cockpit-primary > .waypoint-slot { grid-column: 2; grid-row: 1 / span 2; }
+}

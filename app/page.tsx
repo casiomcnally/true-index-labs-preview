@@ -34,9 +34,9 @@ export default async function HomePage() {
 
   return (
     <>
-      {/* 1. HERO — Warm, Human, Safety-First & Overlay-Ready */}
+      {/* 1. HERO — tight opener: headline, signature tagline, CTAs, trust strip */}
       <section className="til-hero" id="top">
-        <div className="shell til-hero-grid">
+        <div className="shell til-hero-tight">
           <div>
             <div className="kicker">True Index Labs · Clermont, Florida · Pierce Overlay &amp; Platform</div>
             <h1>
@@ -45,66 +45,24 @@ export default async function HomePage() {
             <p className="til-signature-line">
               <span className="til-signature-clause">Benefits compound during emergencies.</span>{" "}<span className="til-signature-clause">Good every day, excellent when you need it most.</span>
             </p>
-            <p className="til-hero-sub">
-              In an emergency, even seconds count—we can help you save minutes. Companies license Pierce as a lightweight overlay right on top of their existing website or mobile app: offline-capable emergency rerouting when it matters most, paired with everyday wayfinding and Constellation meet-up that guests actually use on normal days.
-            </p>
             <div className="til-hero-actions">
-              <a className="btn btn-warm" href="#overlay-studio">Try the Live Overlay</a>
-              <a className="btn btn-primary" href="#venue-builds">Test the 3D Emergency Lab</a>
+              <a className="btn btn-warm" href="#venue-builds">Test the 3D Emergency Lab</a>
+              <a className="btn btn-primary" href="#overlay-studio">Try the Live Overlay</a>
               <a className="btn" href="#licensing">Explore Licensing</a>
             </div>
             <div className="til-trust-strip">
               Zero Microphones · 100% Offline-Capable · Zero Facial Recognition · Local-First Mesh
             </div>
           </div>
-
-          <aside className="til-proof-card" aria-label="Audited platform highlights">
-            <div className="til-proof-stat">
-              <div className="til-proof-num is-warm">120,000,000</div>
-              <div className="til-proof-label">Audited 3D venue simulations</div>
-            </div>
-            <div className="til-proof-stat">
-              <div className="til-proof-num is-cobalt">7</div>
-              <div className="til-proof-label">Patents pending</div>
-            </div>
-            <div className="til-proof-stat">
-              <div className="til-proof-num">6</div>
-              <div className="til-proof-label">Interactive 3D venue models</div>
-            </div>
-            <div className="til-proof-stat">
-              <div className="til-proof-num is-sage">100%</div>
-              <div className="til-proof-label">Offline-capable, zero paid APIs</div>
-            </div>
-            <div className="til-proof-quote">
-              &ldquo;In an emergency, even seconds count. We can help you save minutes.&rdquo;
-            </div>
-          </aside>
         </div>
       </section>
 
-      {/* 2. FLAGSHIP INTERACTIVE SHOWCASE — Live Pierce Overlay Studio */}
-      <section className="overlay-band" id="overlay-studio" aria-labelledby="overlay-studio-heading">
-        <div className="shell">
-          <div className="section-head">
-            <div className="kicker">Licensable Overlay · Zero Stack Rebuild</div>
-            <h2 id="overlay-studio-heading">Drop Pierce onto any website or app.</h2>
-            <p className="lede">
-              Keep your own brand, your own ticket flow, and your own app. Toggle Pierce ON below, switch between a normal day and an active emergency, and license only the modular features your guests and operators need.
-            </p>
-          </div>
-          <PierceOverlayStudio />
-        </div>
-      </section>
-
-      {/* 3. INTERACTIVE 3D EMERGENCY COMMAND STAGE (120M Simulations) */}
+      {/* 2. OPENING ATTENTION STEP — Live 3D Stage + Side-by-Side Comparison Walkthrough Cockpit */}
       <section className="til-stage-band" id="venue-builds" aria-labelledby="stage-heading">
         <div className="shell">
           <div className="til-stage-head">
             <div className="kicker">Interactive 3D Emergency Lab · 120,000,000 Simulations</div>
             <h2 id="stage-heading">Place a hazard. See the minutes saved.</h2>
-            <p>
-              Drag an emergency onto any floor or zone across six 3D venue models—High-Rise, Ship &amp; Dock, Stadium, Hospital, Museum, or Daycare—to pull exact scenario estimates from our 120,000,000-trial simulation suite and watch Your Phone and the Responder Device stay in lockstep.
-            </p>
           </div>
         </div>
         <div className="shell unified-home-stage">
@@ -115,6 +73,52 @@ export default async function HomePage() {
             <p>{DISCLAIMERS.join(" ")}</p>
           </CompactDisclaimer>
           <PierceLegalDisclaimer />
+        </div>
+      </section>
+
+      {/* 3. PLATFORM HIGHLIGHTS — moved below the 3D cockpit so the stage sits at the top */}
+      <section className="til-hero-proof-band" aria-label="Audited platform highlights">
+        <div className="shell til-hero-proof-grid">
+          <div>
+                <p className="til-hero-sub">
+                  In an emergency, even seconds count—we can help you save minutes. Companies license Pierce as a lightweight overlay right on top of their existing website or mobile app: offline-capable emergency rerouting when it matters most, paired with everyday wayfinding and Constellation meet-up that guests actually use on normal days.
+                </p>
+          </div>
+            <aside className="til-proof-card" aria-label="Audited platform highlights">
+              <div className="til-proof-stat">
+                <div className="til-proof-num is-warm">120,000,000</div>
+                <div className="til-proof-label">Audited 3D venue simulations</div>
+              </div>
+              <div className="til-proof-stat">
+                <div className="til-proof-num is-cobalt">7</div>
+                <div className="til-proof-label">Patents pending</div>
+              </div>
+              <div className="til-proof-stat">
+                <div className="til-proof-num">6</div>
+                <div className="til-proof-label">Interactive 3D venue models</div>
+              </div>
+              <div className="til-proof-stat">
+                <div className="til-proof-num is-sage">100%</div>
+                <div className="til-proof-label">Offline-capable, zero paid APIs</div>
+              </div>
+              <div className="til-proof-quote">
+                &ldquo;In an emergency, even seconds count. We can help you save minutes.&rdquo;
+              </div>
+            </aside>
+        </div>
+      </section>
+
+      {/* 4. Live Pierce Overlay Studio */}
+      <section className="overlay-band" id="overlay-studio" aria-labelledby="overlay-studio-heading">
+        <div className="shell">
+          <div className="section-head">
+            <div className="kicker">Licensable Overlay · Zero Stack Rebuild</div>
+            <h2 id="overlay-studio-heading">Drop Pierce onto any website or app.</h2>
+            <p className="lede">
+              Keep your own brand, your own ticket flow, and your own app. Toggle Pierce ON below, switch between a normal day and an active emergency, and license only the modular features your guests and operators need.
+            </p>
+          </div>
+          <PierceOverlayStudio />
         </div>
       </section>
 
