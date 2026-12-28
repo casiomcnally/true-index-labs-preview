@@ -1,0 +1,269 @@
+{
+  "schema": "pierce.synthetic-evacuation.v1",
+  "total_scenarios": 40000000,
+  "scenarios_per_venue": 10000000,
+  "threads": 8,
+  "wall_clock_sec": 24.764,
+  "simulation_wall_clock_sec": 24.187,
+  "timestamp_utc": "2026-12-28T03:19:44Z",
+  "disclaimer": "Results are from synthetic Monte Carlo graph simulations for engineering benchmarking, not guaranteed real-world safety outcomes.",
+  "definitions": {
+    "clearance_time": "Time until the last member of a 1-5 Star constellation reaches an exit or muster station. Both strategies use the same sampled scenario.",
+    "percentiles": "Nearest-rank percentiles of all recorded scenario times, stored at 0.1-second resolution.",
+    "hazard_exposure": "Sum of modeled smoke and fire exposure in person-seconds.",
+    "bottleneck_saturation": "Number of Star traversals through corridors, stairwells, or exits at or above modeled capacity.",
+    "life_signs": "Detection and responder-flag rates are conditional on scenarios containing an unresponsive or phone-less occupant. Detection probabilities are synthetic model assumptions.",
+    "lookup_routes": "Each lookup entry shows a representative starting zone for the selected hazard and crowd tier; both routes share that start. Lookup statistics aggregate all sampled starts and spreads in that bucket.",
+    "hazard_avoided_pct": "Percentage reduction in total modeled hazard exposure.",
+    "wall_clock": "Includes graph preparation, scenario execution, aggregation, and percentile calculation; excludes final file writing."
+  },
+  "venues": {
+    "ocean-voyager": {
+      "name": "Ocean Voyager",
+      "scenarios": 10000000,
+      "simulated_stars": 30000981,
+      "simulation_wall_clock_sec": 9.931,
+      "checksum": "7194cf8514767d69",
+      "clearance_time_sec": {
+        "baseline": {
+          "mean": 83.78,
+          "p50": 69.2,
+          "p95": 189,
+          "p99": 245.8
+        },
+        "pierce_thru": {
+          "mean": 75.46,
+          "p50": 67.8,
+          "p95": 153,
+          "p99": 189.1
+        }
+      },
+      "clearance_time_reduction_pct": {
+        "mean": 9.93,
+        "p50": 2.02,
+        "p95": 19.05,
+        "p99": 23.07
+      },
+      "hazard_exposure": {
+        "baseline_person_seconds": 103878615.25,
+        "pierce_person_seconds": 19656924.12,
+        "baseline_exposed_scenarios": 2007614,
+        "pierce_exposed_scenarios": 1039539,
+        "reduction_pct": 81.08
+      },
+      "bottleneck_saturation": {
+        "baseline_saturated_traversals": 46981049,
+        "pierce_saturated_traversals": 45215344,
+        "baseline_saturated_scenarios": 5990822,
+        "pierce_saturated_scenarios": 5888645,
+        "reduction_pct": 3.76
+      },
+      "life_signs": {
+        "events": 1502589,
+        "event_rate_pct": 15.0259,
+        "detected": 1457614,
+        "responder_flagged": 1450322,
+        "baseline_detected": 132923,
+        "detection_rate_pct": 97.0068,
+        "responder_flag_rate_pct": 96.5215,
+        "baseline_detection_rate_pct": 8.8463
+      },
+      "severity_counts": {
+        "one_blocked_valve": 4999647,
+        "two_blocked_valves": 5000353
+      },
+      "graph": {
+        "nodes": 77,
+        "edges": 108,
+        "hazard_configurations": 770
+      }
+    },
+    "horizon-science-museum": {
+      "name": "Horizon Science Museum",
+      "scenarios": 10000000,
+      "simulated_stars": 30009420,
+      "simulation_wall_clock_sec": 4.805,
+      "checksum": "451c7f20370941ff",
+      "clearance_time_sec": {
+        "baseline": {
+          "mean": 88.15,
+          "p50": 77.3,
+          "p95": 195.1,
+          "p99": 248
+        },
+        "pierce_thru": {
+          "mean": 64.92,
+          "p50": 60.1,
+          "p95": 133.5,
+          "p99": 162
+        }
+      },
+      "clearance_time_reduction_pct": {
+        "mean": 26.35,
+        "p50": 22.25,
+        "p95": 31.57,
+        "p99": 34.68
+      },
+      "hazard_exposure": {
+        "baseline_person_seconds": 348154821.64,
+        "pierce_person_seconds": 131259611.01,
+        "baseline_exposed_scenarios": 4839616,
+        "pierce_exposed_scenarios": 3763156,
+        "reduction_pct": 62.3
+      },
+      "bottleneck_saturation": {
+        "baseline_saturated_traversals": 42586913,
+        "pierce_saturated_traversals": 37079486,
+        "baseline_saturated_scenarios": 6265182,
+        "pierce_saturated_scenarios": 5985822,
+        "reduction_pct": 12.93
+      },
+      "life_signs": {
+        "events": 1499924,
+        "event_rate_pct": 14.9992,
+        "detected": 1454497,
+        "responder_flagged": 1447169,
+        "baseline_detected": 150837,
+        "detection_rate_pct": 96.9714,
+        "responder_flag_rate_pct": 96.4828,
+        "baseline_detection_rate_pct": 10.0563
+      },
+      "severity_counts": {
+        "one_blocked_valve": 5000780,
+        "two_blocked_valves": 4999220
+      },
+      "graph": {
+        "nodes": 34,
+        "edges": 40,
+        "hazard_configurations": 340
+      }
+    },
+    "starlight-fun-center": {
+      "name": "Starlight Family Fun Center",
+      "scenarios": 10000000,
+      "simulated_stars": 30003647,
+      "simulation_wall_clock_sec": 3.701,
+      "checksum": "e4354c5419c2e3cc",
+      "clearance_time_sec": {
+        "baseline": {
+          "mean": 74.94,
+          "p50": 72.4,
+          "p95": 153.3,
+          "p99": 194.4
+        },
+        "pierce_thru": {
+          "mean": 56.39,
+          "p50": 52.1,
+          "p95": 107.2,
+          "p99": 129.8
+        }
+      },
+      "clearance_time_reduction_pct": {
+        "mean": 24.75,
+        "p50": 28.04,
+        "p95": 30.07,
+        "p99": 33.23
+      },
+      "hazard_exposure": {
+        "baseline_person_seconds": 316603890.21,
+        "pierce_person_seconds": 87391023.21,
+        "baseline_exposed_scenarios": 5238736,
+        "pierce_exposed_scenarios": 3347755,
+        "reduction_pct": 72.4
+      },
+      "bottleneck_saturation": {
+        "baseline_saturated_traversals": 31944163,
+        "pierce_saturated_traversals": 30833305,
+        "baseline_saturated_scenarios": 6263498,
+        "pierce_saturated_scenarios": 6194615,
+        "reduction_pct": 3.48
+      },
+      "life_signs": {
+        "events": 1499199,
+        "event_rate_pct": 14.992,
+        "detected": 1454045,
+        "responder_flagged": 1446676,
+        "baseline_detected": 188522,
+        "detection_rate_pct": 96.9881,
+        "responder_flag_rate_pct": 96.4966,
+        "baseline_detection_rate_pct": 12.5748
+      },
+      "severity_counts": {
+        "one_blocked_valve": 5000715,
+        "two_blocked_valves": 4999285
+      },
+      "graph": {
+        "nodes": 24,
+        "edges": 31,
+        "hazard_configurations": 240
+      }
+    },
+    "harborview-district": {
+      "name": "Harborview District",
+      "scenarios": 10000000,
+      "simulated_stars": 30001101,
+      "simulation_wall_clock_sec": 5.749,
+      "checksum": "d0bf05709fddd3a1",
+      "clearance_time_sec": {
+        "baseline": {
+          "mean": 101.18,
+          "p50": 79.8,
+          "p95": 208.5,
+          "p99": 254.4
+        },
+        "pierce_thru": {
+          "mean": 87.03,
+          "p50": 76.5,
+          "p95": 155.5,
+          "p99": 180.9
+        }
+      },
+      "clearance_time_reduction_pct": {
+        "mean": 13.99,
+        "p50": 4.14,
+        "p95": 25.42,
+        "p99": 28.89
+      },
+      "hazard_exposure": {
+        "baseline_person_seconds": 200564830.73,
+        "pierce_person_seconds": 65439158.19,
+        "baseline_exposed_scenarios": 3001353,
+        "pierce_exposed_scenarios": 1837979,
+        "reduction_pct": 67.37
+      },
+      "bottleneck_saturation": {
+        "baseline_saturated_traversals": 20030503,
+        "pierce_saturated_traversals": 16328991,
+        "baseline_saturated_scenarios": 4816073,
+        "pierce_saturated_scenarios": 4666334,
+        "reduction_pct": 18.48
+      },
+      "life_signs": {
+        "events": 1501281,
+        "event_rate_pct": 15.0128,
+        "detected": 1456640,
+        "responder_flagged": 1449440,
+        "baseline_detected": 151289,
+        "detection_rate_pct": 97.0265,
+        "responder_flag_rate_pct": 96.5469,
+        "baseline_detection_rate_pct": 10.0773
+      },
+      "severity_counts": {
+        "one_blocked_valve": 5000413,
+        "two_blocked_valves": 4999587
+      },
+      "graph": {
+        "nodes": 44,
+        "edges": 66,
+        "hazard_configurations": 440
+      }
+    }
+  },
+  "lookup_buckets": {
+    "ocean-voyager": 231,
+    "horizon-science-museum": 102,
+    "starlight-fun-center": 72,
+    "harborview-district": 132
+  },
+  "lookup_total": 537
+}

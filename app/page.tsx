@@ -4,6 +4,8 @@ import { CommandMultiPhoneDemo } from "@/components/CommandMultiPhoneDemo";
 import { HeroSim } from "@/components/HeroSim";
 import { PatentStrip } from "@/components/PatentStrip";
 import { PierceLab } from "@/components/PierceLab";
+import { PierceBuild36Architecture, SimulatedDataNotice } from "@/components/PierceBuild36Gallery";
+import { PierceBuild36Validation } from "@/components/PierceBuild36Validation";
 import { PiercePassShowcase } from "@/components/PiercePassShowcase";
 import { PricingEstimator, QrKit } from "@/components/StudioPanels";
 import { VenueBuildsShowcase } from "@/components/VenueBuildsShowcase";
@@ -34,6 +36,7 @@ export default async function HomePage() {
 
       <section className="shell unified-home-stage" id="venue-builds" aria-label="Interactive 3D venues">
         <VenueBuildsShowcase />
+        <SimulatedDataNotice />
       </section>
 
       <div className="benchmark-band" style={{ borderTop: "1px solid var(--hairline)", borderBottom: "1px solid var(--hairline)", background: "var(--surface)" }}>
@@ -91,6 +94,10 @@ export default async function HomePage() {
       <CommandMultiPhoneDemo />
 
       <PiercePassShowcase variant="overview" />
+
+      <PierceBuild36Architecture />
+
+      <PierceBuild36Validation />
 
       <PatentStrip />
 

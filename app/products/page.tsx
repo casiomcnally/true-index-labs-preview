@@ -16,7 +16,7 @@ export default async function ProductsPage() {
           </p>
           <div className="cards-3" style={{ marginTop: 24 }}>
             <article className="panel panel-pad">
-              <span className="badge badge-cyan">Companion App · Build 31</span>
+              <span className="badge badge-cyan">Companion App · Build 36</span>
               <h3 style={{ marginTop: 10 }}>Pierce Pass</h3>
               <p className="muted" style={{ fontSize: 14 }}>
                 Consumer &amp; guest companion app for vessels, museums, and family entertainment centers.

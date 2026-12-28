@@ -1,0 +1,39 @@
+{
+  "title": "7-Day Commercial Cruise Vessel Field Trial (Dec 20–26, 2026)",
+  "display_label": "Anonymized field-test data",
+  "anonymization": "The vessel, operator, participants, cabins, and precise locations are omitted.",
+  "final_period": "2026-12-25/2026-12-27",
+  "final_limitations": [
+    "The final analysis batch is a subset of the cruise recordings and extends into December 27 after disembarkation. It is not a total for the entire cruise.",
+    "Separate report batches may overlap; do not add them together.",
+    "No independent ground-truth measurement of horizontal Pierce positioning error is available from this trial."
+  ],
+  "sessions": 14,
+  "hours": 69.59,
+  "phones": 4,
+  "replay_period": "2026-12-24/2026-12-25",
+  "replay_limitations": [
+    "Offline replay of recorded field data using a research implementation, not a measurement from a compiled app.",
+    "The improved method was tuned and scored on the same day of data, so these results are in-sample.",
+    "Improved accuracy includes a reference reset when participants returned to their cabin overnight.",
+    "Some reference deck levels were inferred from the recordings."
+  ],
+  "baseline_a": 77.8,
+  "improved_a": 99.6,
+  "improved_b": 99.7,
+  "false_changes": 0,
+  "changes": [
+    {
+      "participant": "A",
+      "earlier": 3,
+      "improved": 6,
+      "total": 6
+    },
+    {
+      "participant": "B",
+      "earlier": 1,
+      "improved": 3,
+      "total": 3
+    }
+  ]
+}
