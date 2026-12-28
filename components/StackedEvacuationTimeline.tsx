@@ -218,7 +218,7 @@ type Props = {
 export function SimPlaybackControls({
   timeline, simTimeSec, playing, onToggle, onRestart,
 }: Omit<Props, "onSeek">) {
-  const maxSec = Math.max(1, timeline.withoutPierceSec, timeline.withPierceSec);
+  const maxSec = Math.max(1, timeline.withoutPierceSec, timeline.withPierceSec, timeline.durationSec ?? 0);
   return (
     <div className="dt-controls">
       <button type="button" className="dt-btn dt-btn-primary" onClick={onToggle}>
@@ -259,7 +259,7 @@ export function StackedEvacuationTimeline(props: Props) {
 
   useEffect(() => setInspected(null), [timeline]);
 
-  const maxSec = Math.max(1, timeline.withoutPierceSec, timeline.withPierceSec);
+  const maxSec = Math.max(1, timeline.withoutPierceSec, timeline.withPierceSec, timeline.durationSec ?? 0);
   const red = useMemo(() => layoutTrack(timeline.redEvents, "red", width, maxSec, timeline), [timeline, width, maxSec]);
   const blue = useMemo(() => layoutTrack(timeline.blueEvents, "blue", width, maxSec, timeline), [timeline, width, maxSec]);
 
@@ -443,7 +443,7 @@ export function StackedEvacuationTimeline(props: Props) {
                     }
                   }}
                 >
-                  ✓ SAFE AT MUSTER · {formatMinSec(timeline.withPierceSec)}
+                  ✓ {timeline.suiteMode ? "ARRIVED" : "SAFE AT MUSTER"} · {formatMinSec(timeline.withPierceSec)}
                 </div>
               </div>
             );
@@ -571,7 +571,7 @@ export function StackedEvacuationTimeline(props: Props) {
 
             <div className="dt-track-title dt-title-blue" style={{ top: blueHeader, height: headerH }}>
               <span>BLUE TIMELINE · WITH PIERCE</span>
-              <span className="dt-track-total">Expedited Safe Route · Total {formatDuration(timeline.withPierceSec)}</span>
+              <span className="dt-track-total">{timeline.suiteMode ? "Pierce Route" : "Expedited Safe Route"} · Total {formatDuration(timeline.withPierceSec)}</span>
             </div>
             {renderTrack("blue", blue, blueTop)}
 
@@ -634,7 +634,7 @@ export function StackedEvacuationTimeline(props: Props) {
       </div>
       <div className="dt-live">
         <span><i style={{ background: "#DC2626" }} />Without Pierce: {simTimeSec >= timeline.withoutPierceSec ? "Arrived" : currentRed ? conciseTimelineLabel(currentRed) : ""}</span>
-        <span><i style={{ background: simTimeSec >= timeline.withPierceSec ? "#059669" : "#1D4ED8" }} />With Pierce: {simTimeSec >= timeline.withPierceSec ? `Safe at muster · ${formatMinSec(timeline.withPierceSec)}` : currentBlue ? conciseTimelineLabel(currentBlue) : ""}</span>
+        <span><i style={{ background: simTimeSec >= timeline.withPierceSec ? timeline.suiteMode ? "Arrived · " + formatMinSec(timeline.withPierceSec) : "#059669" : "#1D4ED8" }} />With Pierce: {simTimeSec >= timeline.withPierceSec ? `Safe at muster · ${formatMinSec(timeline.withPierceSec)}` : currentBlue ? conciseTimelineLabel(currentBlue) : ""}</span>
       </div>
       <div className="evac-gantt-legend">
         <span><i style={{ background: "#A77F86" }} />Alarm / Move / Stairs</span>

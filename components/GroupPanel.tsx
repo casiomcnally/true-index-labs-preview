@@ -141,8 +141,9 @@ export function GroupPhone({ blue, red }: { blue: GroupSample[]; red: GroupSampl
 }
 
 export function GroupTimeline({
-  sim, blue, red, time, onSeek,
+  sim, blue, red, time, onSeek, suiteTitle,
 }: {
+  suiteTitle?: string;
   sim: GroupSimulation;
   blue: GroupSample[];
   red: GroupSample[];
@@ -154,8 +155,8 @@ export function GroupTimeline({
   return (
     <section className="group-timeline" aria-label="Group reunification timeline" data-testid="group-timeline">
       <div className="group-timeline-head">
-        <strong>Group reunification · {sim.members.length} {sim.members.length === 1 ? "person" : "people"}</strong>
-        <span>Rally point: {sim.targetLabel}</span>
+        <strong>{suiteTitle ?? "Group reunification"} · {sim.members.length} {sim.members.length === 1 ? "person" : "people"}</strong>
+        <span>{suiteTitle ? "Destination" : "Rally point"}: {sim.targetLabel}</span>
       </div>
       {(["red", "blue"] as const).map((track) => {
         const samples = track === "blue" ? blue : red;
@@ -178,7 +179,9 @@ export function GroupTimeline({
         );
       })}
       <p>
-        {sim.members.length === 1
+        {suiteTitle
+          ? "Compare when each Constellation member completes this scenario with and without Pierce."
+          : sim.members.length === 1
           ? "Add family or friends to compare how the group reunites."
           : saved > 0
             ? "Pierce brings the whole group together " + formatMinSec(saved) + " sooner. Without Pierce, members become separated and delayed while searching."

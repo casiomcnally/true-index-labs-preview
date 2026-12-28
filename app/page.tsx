@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PierceLegalDisclaimer } from "@/components/PierceLegalDisclaimer";
 import { CommandMultiPhoneDemo } from "@/components/CommandMultiPhoneDemo";
 import { HeroSim } from "@/components/HeroSim";
 import { PatentStrip } from "@/components/PatentStrip";
@@ -67,6 +68,7 @@ export default function HomePage() {
             <Link className="btn btn-primary" href="/lab">Open all four labs</Link>
           </div>
           <div className="disclaimer">{DISCLAIMERS.join(" ")}</div>
+          <PierceLegalDisclaimer />
         </div>
       </section>
 

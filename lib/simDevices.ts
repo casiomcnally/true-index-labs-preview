@@ -1,3 +1,4 @@
+import { suiteDeviceSnapshot } from "@/lib/pierceSuite";
 import {
   formatDuration,
   getLevelY,
@@ -142,6 +143,7 @@ function sampleToSnapshot(sample: RouteSample): DeviceSnapshot {
 }
 
 export function deviceSnapshot(route: SolvedRoute, env: EnvironmentConfig, t: number): DeviceSnapshot {
+  if (route.suite) return suiteDeviceSnapshot(env, route.suite.blue, t, route.suite.emergency, "blue");
   const poly = nodesToPolyline3D(route.safeNodeIds, env);
   const sample = sampleRouteAtTime(route.timeline.blueEvents, poly, t, {
     track: "blue",
@@ -161,6 +163,7 @@ export function redDeviceSnapshot(
   t: number,
   hazard?: HazardPlacement,
 ): DeviceSnapshot {
+  if (route.suite) return suiteDeviceSnapshot(env, route.suite.red, t, route.suite.emergency, "red");
   const poly = nodesToPolyline3D(route.baselineNodeIds, env);
   const sample = sampleRouteAtTime(route.timeline.redEvents, poly, t, {
     track: "red",

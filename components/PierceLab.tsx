@@ -1,8 +1,10 @@
 "use client";
+import { EmergencyWriteup, PierceLegalDisclaimer } from "@/components/PierceLegalDisclaimer";
+import { EMERGENCY_FUNCTIONS, type EmergencyFunction } from "@/lib/pierceEmergencyList";
 
 export { GroupSelector, GroupTimeline } from "@/components/GroupPanel";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { SimCanvas } from "@/components/SimCanvas";
 import { useSimClock } from "@/components/useSimClock";
 import { ALERT_NOTICE, DISCLAIMERS, PRODUCT_RULES } from "@/lib/copy";
@@ -76,6 +78,7 @@ export function PierceLab({ compact = false, initialTab = "venues" }: { compact?
         </div>
       ) : null}
       <div style={{ height: 14 }} />
+      <LabEmergencyGuide />
       {tab === "venues" ? <VenueLab data={venue} compact={compact} /> : null}
       {tab === "maritime" ? <MaritimeLab data={maritime} /> : null}
       {tab === "fec" ? <FecLab data={fec} /> : null}
@@ -122,6 +125,25 @@ function PlaybackBar({
       </label>
       <span className="mono">{time.toFixed(1)}s</span>
     </div>
+  );
+}
+
+function LabEmergencyGuide() {
+  const [selected, setSelected] = useState<EmergencyFunction>("fire");
+  const id = useId();
+  return (
+    <section className="ps-controls ps-lab-emergency" aria-label="Pierce Thru emergency guide">
+      <div className="ps-fields">
+        <label className="ps-field" htmlFor={id}>
+          <span><strong>Pierce Thru · Emergency</strong></span>
+          <select id={id} value={selected} onChange={(e) => setSelected(e.target.value as EmergencyFunction)}>
+            {EMERGENCY_FUNCTIONS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+          </select>
+        </label>
+      </div>
+      <EmergencyWriteup fn={selected} />
+      <PierceLegalDisclaimer />
+    </section>
   );
 }
 

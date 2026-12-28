@@ -1,4 +1,5 @@
 "use client";
+import { SuiteResponder, type SuiteDeviceProps } from "@/components/PierceSuite";
 
 import {
   EMERGENCY_TYPES,
@@ -13,7 +14,12 @@ import {
 } from "@/lib/buildingGraph";
 import { deviceSnapshot, redDeviceSnapshot, type ResolvedEncounter } from "@/lib/simDevices";
 
-export function ResponderDevice({
+export function ResponderDevice(props: Parameters<typeof LegacyResponderDevice>[0]) {
+  if (props.suiteDevice) return <SuiteResponder {...props.suiteDevice} />;
+  return <LegacyResponderDevice {...props} />;
+}
+
+function LegacyResponderDevice({
   route,
   env,
   emergencyType,
@@ -33,6 +39,7 @@ export function ResponderDevice({
   encounters?: ResolvedEncounter[];
   encounterAlerts?: Record<string, { state: EncounterAlertState; timeSec: number }>;
   onAcknowledgeEncounter?: (id: string) => void;
+  suiteDevice?: SuiteDeviceProps;
 }) {
   const tl = route.timeline;
   const t = simTimeSec;

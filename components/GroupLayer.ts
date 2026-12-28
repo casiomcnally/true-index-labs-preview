@@ -166,6 +166,7 @@ export function createGroupLayer(root: THREE.Group) {
 
   return {
     update,
+    hide: () => { group.visible = false; },
     clear,
     blue: () => blueSamples,
     visible: (i: number) => group.visible && !!blue[i]?.visible,

@@ -15,6 +15,14 @@ import {
   type CameraFocus, type FocusTrack,
 } from "@/lib/cameraFocus";
 import { VirtualPhone } from "@/components/VirtualPhone";
+import {
+  buildSuite, defaultStars, DEFAULT_SUITE_OPTIONS, isEmergencyFunction, sampleTrack,
+  suiteEnvironment, positionDistance,
+  type SuiteFunction, type SuiteOptions, type SuiteMode,
+} from "@/lib/pierceSuite";
+import { createSuiteScene, type SuiteScene } from "@/components/PierceSuiteScene";
+import { SuiteControls, type SuiteAlert } from "@/components/PierceSuite";
+import { memberName } from "@/lib/groupSim";
 import { ResponderDevice } from "@/components/ResponderDevice";
 import {
   applyScheduledEncountersToRoute,
@@ -281,7 +289,7 @@ export function InstrumentModel({
   const command = useCommand();
   const commandId = "cmd-" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const [configOpen, setConfigOpen] = useState(false);
-  const [configTab, setConfigTab] = useState<"facility" | "scenario" | "events" | "group">("events");
+  const [configTab, setConfigTab] = useState<"facility" | "scenario" | "events" | "group">(hero ? "events" : "facility");
   const mount = useRef<HTMLDivElement>(null);
   const [isNearViewport, setIsNearViewport] = useState<boolean>(!lockedEnvId);
 
@@ -311,11 +319,24 @@ export function InstrumentModel({
   const focusCalloutText = useRef<HTMLSpanElement>(null);
   const [customHazard, setCustomHazard] = useState<CustomHazardPoint | null>(null);
 
-  const env = useMemo(() => buildEnvironmentConfig(envId, facilityConfig), [envId, facilityConfig]);
+  const env = useMemo(() => {
+    const base = buildEnvironmentConfig(envId, facilityConfig);
+    return hero ? base : suiteEnvironment(base);
+  }, [envId, facilityConfig, hero]);
 
   const [startId, setStartId] = useState<string>(env.defaultStart);
   const [destId, setDestId] = useState<string>(env.defaultGuidanceDest);
-  const [emergencyType, setEmergencyType] = useState<EmergencyType>("fire");
+  const [legacyEmergencyType, setEmergencyType] = useState<EmergencyType>("fire");
+  const [suiteFn, setSuiteFn] = useState<SuiteFunction>("meetup");
+  const [suiteEnabled, setSuiteEnabled] = useState(!hero);
+  const [suiteOptionState, setSuiteOptionState] = useState<{ env: EnvironmentConfig; options: SuiteOptions } | null>(null);
+  const [suiteAlert, setSuiteAlert] = useState<SuiteAlert>({ state: "idle", time: 0 });
+  const suiteOptions = suiteOptionState?.env === env ? suiteOptionState.options : DEFAULT_SUITE_OPTIONS;
+  const emergencyType: EmergencyType = !suiteEnabled ? legacyEmergencyType :
+    suiteFn === "fire" ? "fire" :
+    suiteFn === "medical" ? "medical" :
+    suiteFn === "security" || suiteFn === "missing" ? "threat" :
+    suiteFn === "blocked" || suiteFn === "shelter" ? "structural" : "none";
   const [hazardId, setHazardId] = useState<string>(env.defaultHazard);
   const [encounterType, setEncounterType] = useState<EncounterType>("none");
   const [draftEncounterType, setDraftEncounterType] = useState<ActiveEncounterType>("twisted-ankle");
@@ -400,21 +421,21 @@ export function InstrumentModel({
     setPlaying(true);
   };
 
-  const baseRoute = useMemo(
+  const legacyBaseRoute = useMemo(
     () => solveScenario(env, fn, startId, destId, emergencyType, hazardId, customHazard),
     [env, fn, startId, destId, emergencyType, hazardId, customHazard],
   );
 
-  const activeHazard = useMemo(() => {
+  const legacyActiveHazard = useMemo(() => {
     if (hazardId === "__custom__" && customHazard) {
       return buildCustomHazard(env, customHazard);
     }
     return env.hazards.find((h) => h.id === hazardId) || env.hazards[0];
   }, [env, hazardId, customHazard]);
 
-  const { route, resolved: resolvedEncounters } = useMemo(
-    () => applyScheduledEncountersToRoute(baseRoute, scheduledEncounters, env, activeHazard),
-    [baseRoute, scheduledEncounters, env, activeHazard],
+  const { route: legacyRoute, resolved: legacyEncounters } = useMemo(
+    () => applyScheduledEncountersToRoute(legacyBaseRoute, scheduledEncounters, env, legacyActiveHazard),
+    [legacyBaseRoute, scheduledEncounters, env, legacyActiveHazard],
   );
 
   const totalLevels =
@@ -437,10 +458,37 @@ export function InstrumentModel({
     if (groupStored && groupStored.env === env) return groupStored.selection;
     return { count: groupStored?.selection.count ?? 3, friends: scatterLocations(env, env.defaultStart) };
   }, [groupStored, env]);
-  const groupSim = useMemo(
-    () => buildGroupSimulation(env, route, startId, groupSelection, emergencyType, activeHazard),
-    [env, route, startId, groupSelection, emergencyType, activeHazard],
+  const suiteStars = useMemo(() => Array.from({ length: Math.min(10, groupSelection.count) }, (_, i) => ({
+    id: i,
+    name: memberName(i),
+    nodeId: i === 0 ? startId : (groupSelection.friends[i - 1] ?? env.defaultStart),
+  })), [groupSelection, startId, env]);
+
+  const suite = useMemo(
+    () => suiteEnabled ? buildSuite(env, suiteFn, suiteStars, suiteOptions, scheduledEncounters) : null,
+    [suiteEnabled, env, suiteFn, suiteStars, suiteOptions, scheduledEncounters],
   );
+  const route = suite?.route ?? legacyRoute;
+  const baseRoute = suite?.route ?? legacyBaseRoute;
+  const activeHazard = suite?.hazard ?? legacyActiveHazard;
+  const resolvedEncounters = suite?.encounters ?? legacyEncounters;
+
+  const groupSim = useMemo(() => {
+    const original = buildGroupSimulation(env, route, startId, groupSelection, emergencyType, activeHazard);
+    if (!suite) return original;
+    return {
+      ...original,
+      target: env.nodes.find((n) => n.id === suite.target) ?? original.target,
+      targetLabel: suite.targetLabel,
+      members: original.members.map((m, i) => ({
+        ...m,
+        blueArrival: suite.actors[i]?.blue.arrived ?? m.blueArrival,
+        redArrival: suite.actors[i]?.red.arrived ?? m.redArrival,
+      })),
+      blueFinish: Math.max(...suite.actors.map((a) => a.blue.arrived)),
+      redFinish: Math.max(...suite.actors.map((a) => a.red.arrived)),
+    };
+  }, [env, route, startId, groupSelection, emergencyType, activeHazard, suite]);
   const setGroupSelection = (selection: GroupSelection) => {
     setGroupStored((prev) => ({ env, selection, seed: prev?.seed ?? 0 }));
     resetSim();
@@ -486,9 +534,28 @@ export function InstrumentModel({
     return () => obs.disconnect();
   }, []);
 
-  const maxSimSec = Math.max(1, route.timeline.withoutPierceSec, route.timeline.withPierceSec);
-  const groupBlue = useMemo(() => sampleGroup(groupSim, simTimeSec, explodeUi, totalLevels, "blue"), [groupSim, simTimeSec, explodeUi, totalLevels]);
-  const groupRed = useMemo(() => sampleGroup(groupSim, simTimeSec, explodeUi, totalLevels, "red"), [groupSim, simTimeSec, explodeUi, totalLevels]);
+  const maxSimSec = Math.max(1, route.timeline.withoutPierceSec, route.timeline.withPierceSec, suite?.duration ?? 0);
+  const suiteGroupSamples = (track: "blue" | "red") => {
+    const original = sampleGroup(groupSim, simTimeSec, explodeUi, totalLevels, track);
+    if (!suite) return original;
+    const positions = suite.actors.map((a) => sampleTrack(env, a[track], simTimeSec));
+    return original.map((o, i) => {
+      const p = positions[i];
+      if (!p) return o;
+      return {
+        ...o, floor: p.floor, location: p.location, level: p.level,
+        remainingFt: p.remainingFt, arrived: p.arrived,
+        status: p.arrived ? "Arrived" : p.leg.title,
+        separationFt: positionDistance(env, positions[0], p),
+      };
+    });
+  };
+  const groupBlue = useMemo(() => suiteGroupSamples("blue"), [groupSim, simTimeSec, explodeUi, totalLevels, suite]);
+  const groupRed = useMemo(() => suiteGroupSamples("red"), [groupSim, simTimeSec, explodeUi, totalLevels, suite]);
+
+  useEffect(() => {
+    setSuiteAlert({ state: "idle", time: 0 });
+  }, [env, startId, groupSelection, suiteFn, suiteEnabled]);
   const blueSnap = useMemo(() => deviceSnapshot(route, env, simTimeSec), [route, env, simTimeSec]);
   const redSnap = useMemo(() => redDeviceSnapshot(route, env, simTimeSec, activeHazard), [route, env, simTimeSec, activeHazard]);
   const walkProgress = blueSnap.tracedPolylineFrac;
@@ -619,7 +686,7 @@ export function InstrumentModel({
   }, []);
 
   useEffect(() => {
-    if (!playing || !(panelVisible || isNearViewport) || route.steps.length === 0) return;
+    if (!playing || !(panelVisible || isNearViewport) || (!route.suite && route.steps.length === 0)) return;
     let raf = 0;
     let last = performance.now();
     let lastPublished = 0;
@@ -644,7 +711,7 @@ export function InstrumentModel({
     };
     raf = requestAnimationFrame(tickClock);
     return () => cancelAnimationFrame(raf);
-  }, [playing, panelVisible, isNearViewport, route.steps.length, maxSimSec]);
+  }, [playing, panelVisible, isNearViewport, route.steps.length, route.suite, maxSimSec]);
 
   useEffect(() => {
     if (route.steps.length === 0) return;
@@ -668,6 +735,7 @@ export function InstrumentModel({
     cameraLocked,
     autoFocus,
     groupSim,
+    suite,
   });
   stateRef.current = {
     envId,
@@ -686,10 +754,27 @@ export function InstrumentModel({
     cameraLocked,
     autoFocus,
     groupSim,
+    suite,
   };
 
   const callbacksRef = useRef({
     onInjectHazard: (pt: CustomHazardPoint) => {
+      const st = stateRef.current;
+      if (st.suite) {
+        const nearest = [...st.env.nodes].sort((a, b) =>
+          (Math.hypot(a.x - pt.x, a.z - pt.z) + Math.abs(a.level - pt.level) * 2) -
+          (Math.hypot(b.x - pt.x, b.z - pt.z) + Math.abs(b.level - pt.level) * 2))[0];
+        if (nearest) {
+          const current = st.suite.fn;
+          const nextFn = isEmergencyFunction(current) && current !== "blocked" ? current : "fire";
+          setSuiteFn(nextFn);
+          setSuiteOptionState({ env: st.env, options: { ...st.suite.options, incident: nearest.id } });
+          setSuiteAlert({ state: "idle", time: 0 });
+          resetSim();
+          setPlaying(true);
+        }
+        return;
+      }
       setCustomHazard(pt);
       setHazardId("__custom__");
       setEmergencyType((prev) => (prev === "none" ? "fire" : prev));
@@ -871,6 +956,9 @@ export function InstrumentModel({
     const overlayGroup = new THREE.Group();
     root.add(overlayGroup);
     const groupLayer: ReturnType<typeof GroupLayerFactory> = createGroupLayer(root);
+    let suiteScene: SuiteScene | null = null;
+    let suiteSceneSim: typeof stateRef.current.suite = null;
+    let suiteSceneExplode = -1;
 
     const userGroup = new THREE.Group();
     const userDot = new THREE.Mesh(new THREE.SphereGeometry(0.13, 18, 18), userMat);
@@ -1479,6 +1567,11 @@ export function InstrumentModel({
       simScene?.cleanup();
       simScene = null;
       disposeGroup(overlayGroup);
+      if (curRoute.suite) {
+        userGroup.visible = false;
+        partnerGroup.visible = false;
+        return;
+      }
 
       const nMap = Object.fromEntries(curEnv.nodes.map((n) => [n.id, n]));
       const toVec = (id: string, yOffset: number) => {
@@ -2587,6 +2680,20 @@ export function InstrumentModel({
       restoreOverlayFade();
       simScene?.update(t, now);
 
+      const currentSuite = stateRef.current.suite;
+      if (currentSuite !== suiteSceneSim || (currentSuite && suiteSceneExplode !== explode)) {
+        suiteScene?.dispose();
+        suiteScene = currentSuite ? createSuiteScene(currentSuite, explode, totL, reduced) : null;
+        suiteSceneSim = currentSuite;
+        suiteSceneExplode = explode;
+        if (suiteScene) root.add(suiteScene.group);
+      }
+      if (currentSuite) {
+        partnerGroup.visible = false;
+        userGroup.visible = false;
+        suiteScene?.update(t, now);
+      }
+
       root.rotation.y = rig.rotY;
       // Keep buildings upright; vertical orbiting changes the camera elevation.
       root.rotation.x = 0;
@@ -2609,8 +2716,8 @@ export function InstrumentModel({
       }
 
       let focusPoint: THREE.Vector3 | null = null;
-      if (rig.focus && simScene) {
-        focusPoint = simScene.resolve(rig.focus, t);
+      if (rig.focus && (simScene || suiteScene)) {
+        focusPoint = suiteScene ? suiteScene.resolve(rig.focus, t) : simScene!.resolve(rig.focus, t);
         if (rig.blend < 1) {
           const effective = overview.clone().lerp(root.localToWorld(rig.local.clone()), rig.blend);
           rig.local.copy(root.worldToLocal(effective));
@@ -2637,7 +2744,7 @@ export function InstrumentModel({
       }
 
       const detailFocus: CameraFocus = rig.focus ?? { key: "person", kind: "person", label: "Your Person", track: "blue" };
-      const detailPoint = focusPoint ?? (simScene ? simScene.resolve(detailFocus, t) : null);
+      const detailPoint = focusPoint ?? (suiteScene ? suiteScene.resolve(detailFocus, t) : simScene ? simScene.resolve(detailFocus, t) : null);
       const cw = el.clientWidth || 680;
       const ch = el.clientHeight || height;
       const callout = focusCallout.current;
@@ -2730,10 +2837,10 @@ export function InstrumentModel({
       if (focusPoint) el.dataset.cameraFocusLocal = focusPoint.toArray().map((v) => v.toFixed(3)).join(",");
       else delete el.dataset.cameraFocusLocal;
 
-      if (now - lastDataWrite > 150 && simScene) {
+      if (now - lastDataWrite > 150 && (simScene || suiteScene)) {
         lastDataWrite = now;
         const projectedPicks: Record<string, [number, number]> = {};
-        for (const pick of simScene.picks()) {
+        for (const pick of (suiteScene ? suiteScene.picks() : simScene!.picks())) {
           const v = root.localToWorld(pick.position.clone()).project(camera);
           projectedPicks[pick.focus.key] = [
             Math.round((v.x * 0.5 + 0.5) * cw),
@@ -2748,7 +2855,10 @@ export function InstrumentModel({
       let exactFocusLevel = rig.focus?.kind === "point" ? rig.focus.level : undefined;
       if (rig.focus && focusPoint) {
         const f = rig.focus;
-        if (f.kind === "group") {
+        if (f.kind === "group" && stArch.suite) {
+          const actor = stArch.suite.actors[f.memberIndex ?? 0] ?? stArch.suite.actors[0];
+          exactFocusLevel = Math.max(0, Math.round(sampleTrack(stArch.env, actor[f.track ?? "blue"], t).level));
+        } else if (f.kind === "group") {
           const samples = sampleGroup(stArch.groupSim, t, explode, totL, f.track ?? "blue");
           exactFocusLevel = Math.max(0, (samples[f.memberIndex ?? 0] ?? samples[0]).level);
         } else if (f.kind === "incident" && stArch.emergencyType !== "none") {
@@ -2777,6 +2887,7 @@ export function InstrumentModel({
         dt,
         night: getCommandState().theme === "night",
         emergency: stArch.emergencyType,
+        suiteFunction: stArch.suite?.fn,
         hazard: stArch.activeHazard,
         fn: stArch.route.fn,
         duration: Math.max(stArch.route.timeline.withoutPierceSec, stArch.route.timeline.withPierceSec),
@@ -2786,7 +2897,8 @@ export function InstrumentModel({
       if (arch) cutawayLevel.current = arch.level;
       grid.visible = false;
       const overlayAlpha = THREE.MathUtils.smoothstep(archPeel, 0.15, 0.85);
-      overlayGroup.visible = overlayAlpha > 0.005;
+      overlayGroup.visible = !currentSuite && overlayAlpha > 0.005;
+      if (suiteScene) suiteScene.group.visible = overlayAlpha > 0.005;
 
       const slicing = !!archFocus && archPeel > 0.5;
       if (slicing && arch) {
@@ -2799,7 +2911,7 @@ export function InstrumentModel({
         const normal = new THREE.Vector3(0, -1, 0).transformDirection(root.matrixWorld);
         upperCutPlane.setFromNormalAndCoplanarPoint(normal, coplanar);
       }
-      overlayGroup.traverse((obj) => {
+      const fadeOverlay = (obj: THREE.Object3D) => {
         const material = (obj as THREE.Mesh).material;
         if (!material) return;
         const mats = Array.isArray(material) ? material : [material];
@@ -2820,11 +2932,14 @@ export function InstrumentModel({
             }
           }
         }
-      });
+      };
+      overlayGroup.traverse(fadeOverlay);
+      suiteScene?.group.traverse(fadeOverlay);
+
       detailGroup.visible = detailGroup.visible && archPeel > 0.5;
       if (callout && archPeel < 0.5) callout.hidden = true;
 
-      groupLayer.update({
+      if (!currentSuite) groupLayer.update({
         sim: stArch.groupSim,
         time: t,
         explode,
@@ -2836,6 +2951,14 @@ export function InstrumentModel({
         cutLevel: slicing && arch ? arch.level : null,
         clip: slicing && arch && arch.level < totL - 1 ? upperCutPlane : null,
       });
+      if (suiteScene && currentSuite) {
+        groupLayer.hide();
+        el.dataset.suiteFunction = currentSuite.fn;
+        el.dataset.suiteStars = String(currentSuite.actors.length);
+        el.dataset.suiteTime = t.toFixed(2);
+      } else {
+        delete el.dataset.suiteFunction;
+      }
       el.dataset.groupCount = String(stArch.groupSim.members.length);
       el.dataset.groupPositions = JSON.stringify(groupLayer.blue().map((m) => m.position.map((v) => +v.toFixed(3))));
       el.dataset.groupPicks = JSON.stringify(groupLayer.blue().filter((m) => groupLayer.visible(m.index)).map((m) => {
@@ -2863,7 +2986,8 @@ export function InstrumentModel({
       el.dataset.hazardType = stArch.emergencyType;
       el.dataset.architecture = curEnvId;
 
-      simScene?.layoutLabels();
+      if (suiteScene) suiteScene.layoutLabels(camera, cw, ch);
+      else simScene?.layoutLabels();
       applySceneTheme();
       renderer.render(scene, camera);
       if (allowSpin) {
@@ -2937,7 +3061,7 @@ export function InstrumentModel({
         position: groupLayer.position(sample.index),
         priority: -1,
       })).filter((pick) => groupLayer.visible(pick.focus.memberIndex ?? 0));
-      const allPicks = [...(simScene?.picks() ?? []), ...groupPicks]
+      const allPicks = (suiteScene ? suiteScene.picks() : [...(simScene?.picks() ?? []), ...groupPicks])
         .filter((pick) => {
           if (!architecture || architecture.getPeel() >= 0.5) {
             if (pick.focus.kind === "group") return true;
@@ -3226,6 +3350,8 @@ export function InstrumentModel({
       frameStore.delete(commandId);
       simScene?.cleanup();
       groupLayer.clear();
+      suiteScene?.dispose();
+      suiteScene = null;
       architecture?.dispose();
       architecture = null;
       io.disconnect();
@@ -3262,8 +3388,14 @@ export function InstrumentModel({
   const hotspots = useMemo(() => venueHotspots(env), [env]);
   const exitNode = useMemo(() => primaryExitNode(env, route), [env, route]);
   const extraEvents = useMemo(
-    () => extraTimelineEvents(route, emergencyType, resolvedEncounters, encounterAlerts),
-    [route, emergencyType, resolvedEncounters, encounterAlerts],
+    () => suite ? suite.events.filter((e, i, arr) => e.time <= suite.duration &&
+      arr.findIndex((x) => x.title === e.title && Math.abs(x.time - e.time) < 0.1) === i).slice(0, 16).map((e, i) => ({
+      id: "suite-event-" + i,
+      timeSec: e.time,
+      label: e.title,
+      focus: { key: "suite-event-" + i, kind: "node" as const, label: e.title, nodeId: e.nodeId, time: e.time },
+    })) : extraTimelineEvents(route, emergencyType, resolvedEncounters, encounterAlerts),
+    [route, emergencyType, resolvedEncounters, encounterAlerts, suite],
   );
 
   useEffect(() => {
@@ -3418,6 +3550,46 @@ export function InstrumentModel({
     };
   }, [commandId]);
 
+  const clearSuiteFocus = () => {
+    const rig = cameraRig.current!;
+    if (rig.focus) {
+      rig.focus = null;
+      rig.goalPan.set(0, 0, 0);
+      rig.goalZoom = Math.min(rig.goalZoom, 1.8);
+      setCameraFocus(null);
+    }
+  };
+  const selectSuite = (next: SuiteFunction) => {
+    setSuiteEnabled(true);
+    setSuiteFn(next);
+    setScheduledEncounters([]);
+    setEncounterAlerts({});
+    setSuiteAlert({ state: "idle", time: 0 });
+    setActiveStep(0);
+    resetSim();
+    setPlaying(!window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    clearSuiteFocus();
+  };
+  const changeSuiteOptions = (patch: Partial<SuiteOptions>) => {
+    setSuiteOptionState({ env, options: { ...suiteOptions, ...patch } });
+    setSuiteAlert({ state: "idle", time: 0 });
+    resetSim();
+  };
+  const sendSuiteAlert = () => setSuiteAlert((prev) => prev.state === "idle" ? { state: "sent", time: simClock.current } : prev);
+  const focusSuite = (nodeId: string, label: string, starId?: number) => {
+    if (starId !== undefined) {
+      focusCamera({ key: "group-" + starId, kind: "group", label, memberIndex: starId, track: "blue" });
+    } else {
+      focusCamera({ key: "suite-focus-" + nodeId, kind: "node", label, nodeId });
+    }
+  };
+  const suiteDevice = suite ? {
+    sim: suite, time: simTimeSec, playing, alert: suiteAlert,
+    onAlert: sendSuiteAlert,
+    onAcknowledge: () => setSuiteAlert((prev) => ({ ...prev, state: "acknowledged" as const })),
+    onFocus: focusSuite,
+  } : undefined;
+
   return (
     <div className={"panel command-venue" + (hero ? " command-hero-venue" : "")} ref={panelRef} data-command-id={commandId}>
       {/* Top Header: Dedicated Venue Build or Multi-World Sandbox + 3 Pierce Capabilities */}
@@ -3455,6 +3627,20 @@ export function InstrumentModel({
             </div>
           )}
 
+          {!hero && (
+            <div className="ps-classic-switch">
+              <button type="button" className="tab" onClick={() => {
+                setSuiteEnabled((v) => !v);
+                setConfigTab(suiteEnabled ? "scenario" : "facility");
+                setConfigOpen(false);
+                setScheduledEncounters([]);
+                setEncounterAlerts({});
+                resetSim();
+                resetCamera(false);
+              }}>{suiteEnabled ? "Original simulation" : "Return to all Pierce functions"}</button>
+            </div>
+          )}
+          {!suiteEnabled && (
           <div className="tabs" role="tablist" aria-label="Pierce Capability">
             {(
               [
@@ -3475,6 +3661,7 @@ export function InstrumentModel({
               </button>
             ))}
           </div>
+          )}
         </div>
       </div>
 
@@ -3498,6 +3685,43 @@ export function InstrumentModel({
         </div>
       ) : null}
 
+      {suite && (
+        <SuiteControls
+          sim={suite}
+          time={simTimeSec}
+          alert={suiteAlert}
+          onSelect={selectSuite}
+          onMode={(mode: SuiteMode) => {
+            if ((mode === "emergency") !== isEmergencyFunction(suiteFn)) selectSuite(mode === "emergency" ? "fire" : "constellation");
+          }}
+          onOptions={changeSuiteOptions}
+          onStars={(stars) => {
+            setStartId(stars[0].nodeId);
+            setGroupSelection({ count: stars.length, friends: stars.slice(1).map((x) => x.nodeId) });
+          }}
+          makeStars={(count, you) => defaultStars(env, count, you)}
+          onAlert={sendSuiteAlert}
+          onFocus={focusSuite}
+          onSeek={(time, nodeId, label) => {
+            seekSim(time);
+            if (nodeId) focusSuite(nodeId, label ?? "Timeline event");
+          }}
+          encounters={scheduledEncounters}
+          onEncounters={setScheduledEncounters}
+          groupControls={
+            <GroupSelector
+              env={env}
+              startId={startId}
+              selection={groupSelection}
+              onStart={(id) => { setStartId(id); resetSim(); }}
+              onChange={setGroupSelection}
+              onScatter={scatterGroup}
+              onFocus={(i) => focusCamera({ key: "group-" + i, kind: "group", label: groupSim.members[i].name, memberIndex: i, track: "blue" })}
+            />
+          }
+        />
+      )}
+
       {/* Dynamic Parametric Facility Configurator Bar */}
       <div className="config-drawer" hidden={hero}>
       <div className="config-drawer-bar">
@@ -3507,7 +3731,7 @@ export function InstrumentModel({
             { id: "scenario", label: "Scenario" },
             { id: "events", label: "Events" },
             { id: "group", label: "You & Group" },
-          ] as const).map((t) => (
+          ] as const).filter((t) => !suite || t.id === "facility" || t.id === "group").map((t) => (
             <button
               key={t.id}
               type="button"
@@ -4047,7 +4271,7 @@ export function InstrumentModel({
             </span>
             <span className="legend-item">
               <i className="legend-swatch swatch-blue" />
-              Blue Line: With Pierce (Expedited Safe Route)
+              {suite ? "Blue Line: With Pierce" : "Blue Line: With Pierce (Expedited Safe Route)"}
             </span>
             <span className="legend-item">
               <i className="legend-swatch swatch-green" />
@@ -4335,6 +4559,7 @@ export function InstrumentModel({
                 }))}
               />
               <GroupTimeline
+                suiteTitle={suite?.title}
                 sim={groupSim}
                 blue={groupBlue}
                 red={groupRed}
@@ -4349,10 +4574,11 @@ export function InstrumentModel({
             <div className="sim-devices" role="region" aria-label="Synchronized phone and responder device">
               <div className="sim-devices-head">
                 <strong>What Each Device Sees at T+{formatMinSec(simTimeSec)}</strong>
-                <span>Synchronized with the evacuation timeline · Illustrative simulation</span>
+                <span>{suite && suite.mode === "normal" ? "Synchronized with the simulation timeline" : "Synchronized with the evacuation timeline"} · Illustrative simulation</span>
               </div>
               <div className="sim-devices-grid">
                 <VirtualPhone
+                  suiteDevice={suiteDevice}
                   groupBlue={groupBlue}
                   groupRed={groupRed}
                   route={route}
@@ -4370,6 +4596,7 @@ export function InstrumentModel({
                   onResetEncounterAlert={handleResetEncounterAlert}
                 />
                 <ResponderDevice
+                  suiteDevice={suiteDevice}
                   route={route}
                   env={env}
                   emergencyType={emergencyType}
@@ -4398,7 +4625,25 @@ export function InstrumentModel({
               </div>
             </div>
 
-            <div className="demo-impact-grid">
+            {suite && suite.mode === "normal" ? (
+              <div className="demo-impact-grid">
+                <div className="impact-card impact-red">
+                  <div className="impact-kicker">Without Pierce</div>
+                  <div className="impact-main mono">{formatMinSec(route.timeline.withoutPierceSec)}</div>
+                  <div className="impact-sub">Simulated time for the guided person</div>
+                </div>
+                <div className="impact-card impact-blue">
+                  <div className="impact-kicker">With Pierce · {suite.title}</div>
+                  <div className="impact-main mono">{formatMinSec(route.timeline.withPierceSec)}</div>
+                  <div className="impact-sub">{suite.targetLabel}</div>
+                </div>
+                <div className="impact-card impact-green">
+                  <div className="impact-kicker">Constellation</div>
+                  <div className="impact-main mono">{suite.actors.length} / 10</div>
+                  <div className="impact-sub">Connected over the local-first mesh</div>
+                </div>
+              </div>
+            ) : <div className="demo-impact-grid">
               <div className="impact-card impact-red">
                 <div className="impact-kicker">Without Pierce · Current Conditions</div>
                 <div className="impact-main mono">{route.metrics.facilityWithoutMin} min</div>
@@ -4429,7 +4674,7 @@ export function InstrumentModel({
                   </strong>
                 </div>
               </div>
-            </div>
+            </div>}
 
             <div className="demo-impact-notes">
               <div>

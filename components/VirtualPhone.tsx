@@ -1,4 +1,5 @@
 "use client";
+import { SuitePhone, type SuiteDeviceProps } from "@/components/PierceSuite";
 
 import { useEffect, useState } from "react";
 import { GroupPhone } from "@/components/GroupPanel";
@@ -8,6 +9,7 @@ import type { DeviceSnapshot, ResolvedEncounter } from "@/lib/simDevices";
 import { EMERGENCY_TYPES } from "@/lib/buildingGraph";
 
 type Props = {
+  suiteDevice?: SuiteDeviceProps;
   groupBlue?: import("@/lib/groupSim").GroupSample[];
   groupRed?: import("@/lib/groupSim").GroupSample[];
   route: SolvedRoute;
@@ -103,7 +105,12 @@ function formatWalkTime(sec: number) {
   return m > 0 ? `${m}m ${s}s` : `${s}s`;
 }
 
-export function VirtualPhone({
+export function VirtualPhone(props: Props) {
+  if (props.suiteDevice) return <SuitePhone {...props.suiteDevice} />;
+  return <LegacyVirtualPhone {...props} />;
+}
+
+function LegacyVirtualPhone({
   route,
   activeStepIndex,
   onSelectStep,

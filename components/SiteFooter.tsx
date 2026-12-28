@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { PierceLegalDisclaimer } from "@/components/PierceLegalDisclaimer";
 import { EMAIL, FOOTER } from "@/lib/copy";
 
 export function SiteFooter() {
   return (
     <footer className="site-footer">
+      <PierceLegalDisclaimer site />
       <div className="shell footer-row">
         <div>
           <div>{FOOTER}</div>

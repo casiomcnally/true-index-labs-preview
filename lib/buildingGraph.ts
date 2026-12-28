@@ -253,6 +253,8 @@ export type SampleRouteOptions = {
 };
 
 export type EvacuationTimeline = {
+  durationSec?: number;
+  suiteMode?: "normal" | "emergency";
   redEvents: TimelineEvent[];
   blueEvents: TimelineEvent[];
   withoutPierceSec: number;
@@ -282,6 +284,12 @@ export function formatDuration(sec: number): string {
 }
 
 export type SolvedRoute = {
+  suite?: {
+    blue: import("@/lib/pierceSuite").Track;
+    red: import("@/lib/pierceSuite").Track;
+    duration: number;
+    emergency: boolean;
+  };
   env: EnvironmentId;
   fn: PierceFunction;
   baselineNodeIds: string[];

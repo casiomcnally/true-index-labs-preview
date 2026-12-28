@@ -328,6 +328,7 @@ export type ArchitectureFrame = {
   dt: number;
   night: boolean;
   emergency: EmergencyType;
+  suiteFunction?: string;
   hazard: HazardPlacement;
   fn: PierceFunction;
   duration: number;
@@ -2069,7 +2070,11 @@ void main() {
         medical: "MEDICAL", threat: "SECURITY", structural: "BLOCKED",
         custody: "CUSTODY HANDOFF", meetup: "MEET-UP",
       };
-      const tex = indicatorTexture(kind, (names[kind] ?? "ALERT") + " · " + floorName(b.env, anchor.level, true));
+      const suiteNames: Record<string, string> = {
+        missing: "MISSING CHILD", shelter: "SHELTER IN PLACE",
+      };
+      const indicatorName = (fr.suiteFunction && suiteNames[fr.suiteFunction]) || names[kind] || "ALERT";
+      const tex = indicatorTexture(kind, indicatorName + " · " + floorName(b.env, anchor.level, true));
       if (indicator.material.map !== tex) {
         indicator.material.map = tex;
         indicator.material.needsUpdate = true;
