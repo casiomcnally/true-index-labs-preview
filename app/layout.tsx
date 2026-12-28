@@ -6,6 +6,7 @@ import { CommandDock } from "@/components/CommandShell";
 import "./globals.css";
 import "./night.css";
 import "./command.css";
+import "./scroll-stability.css";
 
 export const metadata: Metadata = {
   title: "True Index Labs — Mission-Critical Positioning & Applied Software",

@@ -10,7 +10,7 @@ html[data-theme="day"] {
   --hairline: #E2E5EA;
   --hairline-strong: #D2D6DD;
   --on-ink: #FFFFFF;
-  --glass: rgba(255,255,255,.76);
+  --glass: #FFFFFF;
   --glass-border: rgba(17,19,23,.08);
   --shadow: 0 1px 2px rgba(17,19,23,.03), 0 12px 36px rgba(17,19,23,.055);
   --shadow-float: 0 2px 6px rgba(17,19,23,.05), 0 18px 50px rgba(17,19,23,.13);
@@ -32,7 +32,7 @@ html[data-theme="night"] {
   --hairline: rgba(255,255,255,.10);
   --hairline-strong: rgba(255,255,255,.18);
   --on-ink: #111317;
-  --glass: rgba(22,25,30,.78);
+  --glass: #16191E;
   --glass-border: rgba(255,255,255,.11);
   --shadow: 0 1px 2px rgba(0,0,0,.2), 0 12px 36px rgba(0,0,0,.22);
   --shadow-float: 0 2px 8px rgba(0,0,0,.3), 0 18px 50px rgba(0,0,0,.45);
@@ -49,7 +49,7 @@ html[data-theme="night"] {
   color-scheme: dark;
 }
 [hidden] { display: none !important; }
-html { scroll-behavior: smooth; background: var(--bg); }
+html { scroll-behavior: auto; background: var(--bg); }
 body {
   background: var(--bg);
   color: var(--ink);
@@ -148,8 +148,6 @@ html body .site-header {
   padding-top: 6px;
   padding-bottom: 6px;
   background: var(--glass);
-  backdrop-filter: blur(24px) saturate(150%);
-  -webkit-backdrop-filter: blur(24px) saturate(150%);
   border-bottom: 1px solid var(--hairline);
 }
 .header-row { min-height: 46px; }
@@ -366,8 +364,6 @@ html body .hud-pill {
   border: 1px solid var(--glass-border);
   border-radius: 999px;
   background: var(--glass);
-  backdrop-filter: blur(20px) saturate(140%);
-  -webkit-backdrop-filter: blur(20px) saturate(140%);
   box-shadow: 0 2px 10px rgba(17,19,23,.04);
   color: var(--ink);
   font-size: 12px;
@@ -420,8 +416,6 @@ input[type="range"] { accent-color: var(--ink); }
 html body .venue-jump-nav {
   top: calc(var(--header-h) + 12px);
   background: var(--glass);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
   border-color: var(--glass-border);
   border-radius: 999px;
   padding: 6px 8px 6px 18px;
@@ -468,8 +462,6 @@ html body .command-dock {
   border: 1px solid var(--glass-border);
   border-radius: 999px;
   background: var(--glass);
-  backdrop-filter: blur(28px) saturate(160%);
-  -webkit-backdrop-filter: blur(28px) saturate(160%);
   box-shadow: var(--shadow-float);
 }
 .dock-venues,.dock-actions { display: flex; align-items: center; gap: 2px; }
@@ -512,8 +504,6 @@ html body .command-dock .dock-toy:hover { background: var(--ink-secondary); colo
   border: 1px solid var(--glass-border);
   border-radius: 22px;
   background: var(--glass);
-  backdrop-filter: blur(28px);
-  -webkit-backdrop-filter: blur(28px);
   box-shadow: var(--shadow-float);
   animation: rise .25s var(--ease);
 }
@@ -525,7 +515,7 @@ html body .floating-telemetry-more { width: 100%; margin-top: 10px; min-height: 
 
 /* Toybox */
 .toybox-layer { position: fixed; inset: 0; z-index: 100; }
-.toybox-backdrop { position: absolute; inset: 0; background: rgba(10,12,15,.24); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); animation: fade .25s var(--ease); }
+.toybox-backdrop { position: absolute; inset: 0; background: rgba(10,12,15,.24);   animation: fade .25s var(--ease); }
 html body .toybox-drawer {
   position: absolute;
   top: 12px;

@@ -1,7 +1,8 @@
 "use client";
 
 import type React from "react";
-import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
+import { StableText } from "@/components/StableText";
+import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from "react";
 import { getCommandState, useCommand } from "@/lib/commandUi";
 import { BW, BH, DOORS, EXHIBITS, LAYER_META, NODES, ROOMS, drawBase, phoneGuidance, type Flow, type Info, type Layer, type Layers } from "@/lib/blueprint";
 import { drawDynamic, hitTest, type Frame } from "@/lib/blueprintDynamic";
@@ -150,9 +151,14 @@ export function BlueprintSimCanvas({
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
     const resize = () => {
-      width = Math.max(1, canvas.clientWidth);
-      height = Math.max(1, canvas.clientHeight);
-      dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 800 ? 2 : 2);
+      if (canvas.clientWidth <= 0 || canvas.clientHeight <= 0) return;
+      const nextW = canvas.clientWidth;
+      const nextH = canvas.clientHeight;
+      const nextDpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 800 ? 1.5 : 2);
+      if (width === nextW && height === nextH && dpr === nextDpr) return;
+      width = nextW;
+      height = nextH;
+      dpr = nextDpr;
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       base.width = canvas.width;
@@ -162,7 +168,10 @@ export function BlueprintSimCanvas({
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
     resize();
-    const io = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; });
+    const io = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      sync();
+    });
     io.observe(canvas);
     let alive = true;
     canvas.dataset.sprites = "loading";
@@ -174,9 +183,18 @@ export function BlueprintSimCanvas({
     const fontsReady = () => { dirty = true; };
     document.fonts?.ready.then(fontsReady);
 
+    const sync = () => {
+      if (visible && !document.hidden) {
+        if (!raf) raf = requestAnimationFrame(draw);
+      } else if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    };
     const draw = (now: number) => {
-      raf = requestAnimationFrame(draw);
+      raf = 0;
       if (!visible || document.hidden) return;
+      raf = requestAnimationFrame(draw);
       const mobile = window.innerWidth < 800;
       if (mobile && now - last < 1000 / 30) return;
       last = now;
@@ -200,9 +218,11 @@ export function BlueprintSimCanvas({
       }
       drawDynamic(ctx, { ...f, anim, opacity, mobile, compact, rainbow: getCommandState().rainbow, sprites: spritesRef.current, effects: effectsRef.current, now: now / 1000, reduced: motion.matches });
     };
-    raf = requestAnimationFrame(draw);
+    sync();
+    document.addEventListener("visibilitychange", sync);
     return () => {
       alive = false;
+      document.removeEventListener("visibilitychange", sync);
       cancelAnimationFrame(raf);
       ro.disconnect();
       io.disconnect();
@@ -328,9 +348,15 @@ export function BlueprintSimCanvas({
         </div>
         </div>
         <div className="bp-build-status">
+          <StableText alternatives={[
+            "Building your museum view…",
+            ...LAYER_META.map(l => "Showing " + l.label + " · Tap any layer to take control"),
+            "Choose which building layers to show. Live routes and phone guidance always stay on.",
+          ]}>
           {introLayer ? (
             <>{introLayer === "shell" ? "Building your museum view…" : "Showing " + LAYER_META.find(l => l.id === introLayer)?.label + " · Tap any layer to take control"}</>
           ) : "Choose which building layers to show. Live routes and phone guidance always stay on."}
+          </StableText>
         </div>
       </div>
 
@@ -406,7 +432,11 @@ export function BlueprintSimCanvas({
             <span><i className="bp-red" />Baseline</span>
             <span><i className={command.rainbow ? "bp-rainbow" : "bp-blue"} />{command.rainbow ? "Rainbow Pierce route" : "Pierce guided"}</span>
           </>}
-          <span className="bp-status">{status} · {activeCount - 1}/5 optional layers</span>
+          <span className="bp-status"><StableText alternatives={[
+                ...scenario.keyframes.map(k => k.title),
+                "Family meet-up · Grand Atrium",
+                "Crowd flow · distributing visitors toward open exits",
+              ].map(t => t + " · 5/5 optional layers")}>{status} · {activeCount - 1}/5 optional layers</StableText></span>
         </div>
         <div className="bp-explore">
           <label className="bp-sr" htmlFor={uid + "-select"}>Inspect blueprint item</label>
@@ -447,6 +477,14 @@ function PhoneReadout({ flow, time }: { flow: Flow; time: number }) {
   }, []);
 
   const g = phoneGuidance(flow, time);
+  const alternatives = useMemo(() => {
+    const instruction = new Set<string>(), zone = new Set<string>(), status = new Set<string>(), destination = new Set<string>();
+    for (let t = 0; t <= 22; t += .25) {
+      const v = phoneGuidance(flow, t);
+      instruction.add(v.instruction); zone.add(v.zone); status.add(v.status); destination.add(v.destination);
+    }
+    return { instruction: [...instruction], zone: [...zone], status: [...status], destination: [...destination] };
+  }, [flow]);
   return (
     <section className="bp-phone" aria-label="Sent to Your Phone" data-phone-time={time.toFixed(1)}>
       <div className="bp-phone-icon" aria-hidden="true">
@@ -460,33 +498,35 @@ function PhoneReadout({ flow, time }: { flow: Flow; time: number }) {
           <strong>Sent to Your Phone</strong>
           <span className="bp-phone-live"><i />Live</span>
         </div>
-        <p className="bp-phone-instruction">{g.instruction}</p>
+        <p className="bp-phone-instruction"><StableText alternatives={alternatives.instruction}>{g.instruction}</StableText></p>
         <div className="bp-phone-progress" aria-hidden="true"><span style={{ width: Math.round(g.progress * 100) + "%" }} /></div>
       </div>
       <div className="bp-phone-metrics">
         <div><span>ETA</span><strong>{g.eta}s</strong></div>
         <div><span>Distance</span><strong>{g.feet} ft</strong></div>
-        <div className="bp-phone-zone"><span>Current zone</span><strong>{g.zone}</strong></div>
+        <div className="bp-phone-zone"><span>Current zone</span><strong><StableText alternatives={alternatives.zone}>{g.zone}</StableText></strong></div>
       </div>
       <div className={"bp-phone-alert" + (g.alert ? " is-alert" : "")}>
-        <strong>{g.status}</strong>
-        <span>Destination: {g.destination} · Update {packet}</span>
+        <strong><StableText alternatives={alternatives.status}>{g.status}</StableText></strong>
+        <span><StableText alternatives={alternatives.destination.map(d => "Destination: " + d + " · Update 999")}>{"Destination: " + g.destination + " · Update " + packet}</StableText></span>
       </div>
     </section>
   );
 }
 
-export function BlueprintShowcase() {
-  const [scenario, setScenario] = useState<Scenario | null>(null);
+export function BlueprintShowcase({ initialScenario = null }: { initialScenario?: Scenario | null }) {
+  const [scenario, setScenario] = useState<Scenario | null>(initialScenario);
+  const showcaseRef = useRef<HTMLElement>(null);
   useEffect(() => {
+    if (initialScenario) return;
     let alive = true;
     loadSim("venue-cep-evac.json").then(d => { if (alive) setScenario(d.scenario); }).catch(() => undefined);
     return () => { alive = false; };
-  }, []);
-  const clock = useSimClock(scenario?.playback.duration_s ?? 22, true);
+  }, [initialScenario]);
+  const clock = useSimClock(scenario?.playback.duration_s ?? 22, true, showcaseRef);
   if (!scenario) return <div className="panel panel-pad muted">Loading museum blueprint…</div>;
   return (
-    <section className="section" id="museum-blueprint">
+    <section className="section" id="museum-blueprint" ref={showcaseRef}>
       <div className="shell">
         <div className="section-head">
           <div className="kicker">Pierce reference venue</div>

@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { loadServerSim } from "@/lib/serverSim";
 import { BlueprintShowcase } from "@/components/BlueprintSimCanvas";
 import { PiercePassShowcase } from "@/components/PiercePassShowcase";
 
-export default function ProductsPage() {
+export default async function ProductsPage() {
+  const initial = await loadServerSim("venue-cep-evac.json");
   return (
     <>
       <section className="section" style={{ borderTop: 0, paddingBottom: 36 }}>
@@ -42,7 +44,7 @@ export default function ProductsPage() {
       </section>
 
       <PiercePassShowcase variant="full" />
-      <BlueprintShowcase />
+      <BlueprintShowcase initialScenario={initial.scenario} />
     </>
   );
 }

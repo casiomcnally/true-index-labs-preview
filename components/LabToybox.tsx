@@ -518,7 +518,7 @@ export function LabToybox() {
     const previous = document.activeElement as HTMLElement | null;
     const oldOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    drawer.current?.focus();
+    drawer.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setCommandState({ toybox: false });
@@ -533,10 +533,10 @@ export function LabToybox() {
       const last = items[items.length - 1];
       if (e.shiftKey && (document.activeElement === first || document.activeElement === drawer.current)) {
         e.preventDefault();
-        last.focus();
+        last.focus({ preventScroll: true });
       } else if (!e.shiftKey && (document.activeElement === last || document.activeElement === drawer.current)) {
         e.preventDefault();
-        first.focus();
+        first.focus({ preventScroll: true });
       }
     };
     document.addEventListener("keydown", onKey);

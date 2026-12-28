@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { StablePanel } from "@/components/StablePanel";
+import { isMobileViewport, isPageScrolling } from "@/lib/scrollActivity";
+import { registerWebGL, updateWebGL, type WebGLSlot } from "@/lib/webglPool";
 import { clockText, durationText, frameStore, getCommandState, setCommandState, subscribeCommand, telemetryStore, useCommand } from "@/lib/commandUi";
 import * as THREE from "three";
 import { createArchitecturalVenues, floorName, hazardIntensity, type ArchitecturalVenues, type CutawayMode } from "@/components/ArchitecturalVenues";
@@ -518,21 +521,37 @@ export function InstrumentModel({
     resetSim();
   }, [envId, fn, startId, destId, emergencyType, hazardId, customHazard, facilityConfig]);
 
+  const webglSlot = useRef<WebGLSlot | null>(null);
   useEffect(() => {
     const el = mount.current;
     if (!el || typeof IntersectionObserver === "undefined") {
       setIsNearViewport(true);
       return;
     }
+    const slot: WebGLSlot = {
+      el,
+      near: false,
+      active: !lockedEnvId,
+      used: performance.now(),
+      set: setIsNearViewport,
+    };
+    webglSlot.current = slot;
+    const unregister = registerWebGL(slot);
     const obs = new IntersectionObserver(
       ([entry]) => {
-        setIsNearViewport(entry.isIntersecting);
+        // Keep recently viewed scenes alive within a small context budget.
+        // Off-screen scenes stop rendering; the least recently used one is released.
+        updateWebGL(slot, entry.isIntersecting);
       },
-      { rootMargin: "250px 0px" },
+      { rootMargin: "120px 0px" },
     );
     obs.observe(el);
-    return () => obs.disconnect();
-  }, []);
+    return () => {
+      obs.disconnect();
+      unregister();
+      webglSlot.current = null;
+    };
+  }, [lockedEnvId]);
 
   const maxSimSec = Math.max(1, route.timeline.withoutPierceSec, route.timeline.withPierceSec, suite?.duration ?? 0);
   const suiteGroupSamples = (track: "blue" | "red") => {
@@ -704,7 +723,9 @@ export function InstrumentModel({
       } else {
         simClock.current = Math.min(maxSimSec, simClock.current + (dt / 18000) * maxSimSec);
       }
-      if (now - lastPublished >= 32 || simClock.current === maxSimSec) {
+      const scrolling = isPageScrolling();
+      const interval = scrolling ? 250 : isMobileViewport() ? 100 : 66;
+      if (now - lastPublished >= interval || simClock.current === maxSimSec) {
         lastPublished = now;
         setSimTimeSec(simClock.current);
       }
@@ -869,7 +890,7 @@ export function InstrumentModel({
       preserveDrawingBuffer: true,
       powerPreference: "high-performance",
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth < 800 ? 1.5 : 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileViewport() ? 1.5 : 2));
     renderer.setSize(width, height);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.04;
@@ -3007,7 +3028,10 @@ export function InstrumentModel({
         rig.manual = true;
       },
       reset: () => focusCallbacks.current.resetCamera(true),
-      renderNow: () => renderFrame(performance.now(), false),
+      renderNow: () => {
+        const r = el.getBoundingClientRect();
+        if (!document.hidden && r.bottom > 0 && r.top < window.innerHeight) renderFrame(performance.now(), false);
+      },
     };
 
     const updateNdc = (e: PointerEvent) => {
@@ -3030,6 +3054,7 @@ export function InstrumentModel({
     let gestureMoved = false;
     let gestureMulti = false;
     let gesturePan = false;
+    let gesturePageScroll = false;
 
     const panBy = (dx: number, dy: number) => {
       const dist = camera.position.distanceTo(currentTarget);
@@ -3202,6 +3227,7 @@ export function InstrumentModel({
 
       if (e.pointerType === "mouse" && e.button !== 0 && e.button !== 1 && e.button !== 2) return;
       if (pointers.size === 0) {
+        gesturePageScroll = false;
         gestureStartX = e.clientX;
         gestureStartY = e.clientY;
         gestureMoved = false;
@@ -3249,7 +3275,14 @@ export function InstrumentModel({
       const dx = e.clientX - previous.x;
       const dy = e.clientY - previous.y;
       const threshold = e.pointerType === "touch" ? 10 : 5;
+      if (gesturePageScroll) return;
       if (!gestureMoved && Math.hypot(e.clientX - gestureStartX, e.clientY - gestureStartY) < threshold) return;
+      if (!gestureMoved && e.pointerType === "touch" && !stateRef.current.cameraLocked &&
+          Math.abs(e.clientY - gestureStartY) > Math.abs(e.clientX - gestureStartX)) {
+        gesturePageScroll = true;
+        gestureMoved = true;
+        return;
+      }
       gestureMoved = true;
       rig.manual = true;
       if (gesturePan) {
@@ -3306,42 +3339,71 @@ export function InstrumentModel({
     renderer.domElement.addEventListener("contextmenu", onContextMenu);
 
     let visible = true;
+    let syncVisibility: (() => void) | null = null;
     const io = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
+      syncVisibility?.();
     });
     io.observe(el);
+    const onDocumentVisibility = () => syncVisibility?.();
+    document.addEventListener("visibilitychange", onDocumentVisibility);
 
+    let lastW = el.clientWidth;
+    let lastH = el.clientHeight;
+    let lastDpr = renderer.getPixelRatio();
     const resize = () => {
-      const w = el.clientWidth || 680;
-      height = el.clientHeight || (window.innerWidth >= 1060 ? 600 : 470);
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      if (w <= 0 || h <= 0) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, isMobileViewport() ? 1.5 : 2);
+      // Mobile browser chrome changes the viewport height without changing the stage.
+      if (w === lastW && h === lastH && dpr === lastDpr) return;
+      lastW = w;
+      lastH = h;
+      height = h;
+      if (dpr !== lastDpr) {
+        renderer.setPixelRatio(dpr);
+        lastDpr = dpr;
+      }
       camera.aspect = w / height;
       camera.updateProjectionMatrix();
       renderer.setSize(w, height);
-      renderFrame(performance.now(), false);
+      if (visible && !document.hidden) renderFrame(performance.now(), false);
     };
-    window.addEventListener("resize", resize);
-    let lastW = el.clientWidth;
-    let lastH = el.clientHeight;
-    const sizeObserver = new ResizeObserver(() => {
-      if (el.clientWidth === lastW && el.clientHeight === lastH) return;
-      lastW = el.clientWidth;
-      lastH = el.clientHeight;
-      resize();
-    });
+    window.addEventListener("resize", resize, { passive: true });
+    const sizeObserver = new ResizeObserver(resize);
     sizeObserver.observe(el);
     const unsubscribeCommand = subscribeCommand(() => {
-      if (!renderer.getContext().isContextLost()) renderFrame(performance.now(), false);
+      if (visible && !document.hidden && !renderer.getContext().isContextLost()) renderFrame(performance.now(), false);
     });
 
     renderFrame(performance.now(), false);
 
     let raf = 0;
+    let lastRendered = 0;
     const tick = (now: number) => {
-      raf = requestAnimationFrame(tick);
+      raf = 0;
       if (!visible || document.hidden) return;
+      raf = requestAnimationFrame(tick);
+      const scrolling = isPageScrolling() && !draggingOrbit && !draggingGarage;
+      const interval = scrolling ? (isMobileViewport() ? 1000 / 15 : 1000 / 30) : 0;
+      if (interval && now - lastRendered < interval) return;
+      lastRendered = now;
       renderFrame(now, true);
     };
-    raf = requestAnimationFrame(tick);
+    const syncLoop = () => {
+      if (visible && !document.hidden) {
+        if (!raf) {
+          lastCameraFrame = performance.now();
+          raf = requestAnimationFrame(tick);
+        }
+      } else if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    };
+    syncVisibility = syncLoop;
+    syncLoop();
 
     return () => {
       cancelAnimationFrame(raf);
@@ -3355,6 +3417,7 @@ export function InstrumentModel({
       architecture?.dispose();
       architecture = null;
       io.disconnect();
+      document.removeEventListener("visibilitychange", onDocumentVisibility);
       window.removeEventListener("resize", resize);
       renderer.domElement.removeEventListener("pointerdown", onDown);
       renderer.domElement.removeEventListener("pointermove", onMove);
@@ -3583,6 +3646,33 @@ export function InstrumentModel({
       focusCamera({ key: "suite-focus-" + nodeId, kind: "node", label, nodeId });
     }
   };
+  const stableTimelineSamples = () => {
+    const events: number[] = [0, maxSimSec];
+    for (let i = 1; i < 8; i++) events.push((maxSimSec * i) / 8);
+    if (suite) {
+      events.push(...suite.events.map((e) => e.time));
+      if (suite.changeTime !== null) events.push(suite.changeTime);
+      events.push(suite.handoffTime, suite.dropUnlock);
+      const tracks = [
+        ...suite.actors.flatMap((a) => [a.blue, a.red]),
+        ...suite.responders.map((r) => r.track),
+      ];
+      for (const tr of tracks) {
+        events.push(tr.arrived);
+        for (const leg of tr.legs) events.push(leg.start, (leg.start + leg.end) / 2, leg.end);
+      }
+    } else {
+      events.push(...route.timeline.redEvents.map((e) => e.startSec), ...route.timeline.blueEvents.map((e) => e.startSec));
+      for (const e of resolvedEncounters) events.push(e.encounterTimeSec, e.redEventTimeSec);
+    }
+    const valid = Array.from(new Set(events
+      .filter((t) => Number.isFinite(t) && t >= 0 && t <= maxSimSec)
+      .map((t) => Math.min(maxSimSec, t + 0.01)))).sort((a, b) => a - b);
+    const limit = 48;
+    if (valid.length <= limit) return [0, ...valid];
+    return [0, ...Array.from({ length: limit }, (_, i) => valid[Math.round((i * (valid.length - 1)) / (limit - 1))])];
+  };
+
   const suiteDevice = suite ? {
     sim: suite, time: simTimeSec, playing, alert: suiteAlert,
     onAlert: sendSuiteAlert,
@@ -4296,7 +4386,11 @@ export function InstrumentModel({
                 <button
                   type="button"
                   className="btn btn-primary"
-                  onClick={() => setIsNearViewport(true)}
+                  onClick={() => {
+                    const slot = webglSlot.current;
+                    if (slot) updateWebGL(slot, slot.near, true);
+                    else setIsNearViewport(true);
+                  }}
                 >
                   Activate 3D Build
                 </button>
@@ -4472,10 +4566,25 @@ export function InstrumentModel({
               onToggle={toggleSim}
               onRestart={restartSim}
             />
+            <StablePanel
+              className="stable-scene-status"
+              deps={[route, env, maxSimSec, activeHazard]}
+              snapshots={() => stableTimelineSamples().map((t) => {
+                const red = redDeviceSnapshot(route, env, t, activeHazard);
+                const blue = deviceSnapshot(route, env, t);
+                return (
+                  <div className="dt-scene-status" key={t}>
+                    <span className="dt-red-text">● Without Pierce: {red.floor} · {red.status}</span>
+                    <span className={blue.safe ? "dt-green-text" : "dt-blue-text"}>● With Pierce: {blue.floor} · {blue.status}</span>
+                  </div>
+                );
+              })}
+            >
             <div className="dt-scene-status" aria-live="off">
               <span className="dt-red-text">● Without Pierce: {redSnap.floor} · {redSnap.status}</span>
               <span className={blueSnap.safe ? "dt-green-text" : "dt-blue-text"}>● With Pierce: {blueSnap.floor} · {blueSnap.status}</span>
             </div>
+            </StablePanel>
             <button className="btn" type="button" onClick={handleNextStep}>
               Next Step
             </button>
@@ -4577,6 +4686,29 @@ export function InstrumentModel({
                 <span>{suite && suite.mode === "normal" ? "Synchronized with the simulation timeline" : "Synchronized with the evacuation timeline"} · Illustrative simulation</span>
               </div>
               <div className="sim-devices-grid">
+                <StablePanel
+                  deps={[route, env, suite, maxSimSec, emergencyType, activeHazard, encounterAlerts, suiteAlert, groupSim]}
+                  snapshots={() => stableTimelineSamples().map((t) => (
+                  <VirtualPhone
+                    suiteDevice={suiteDevice ? { ...suiteDevice, time: t, playing: true } : undefined}
+                    groupBlue={sampleGroup(groupSim, t, explodeUi, totalLevels, "blue")}
+                    groupRed={sampleGroup(groupSim, t, explodeUi, totalLevels, "red")}
+                    route={route}
+                    activeStepIndex={deviceSnapshot(route, env, t).stepIndex}
+                    onSelectStep={handleSelectStep}
+                    emergencyType={emergencyType}
+                    hazard={activeHazard}
+                    walkProgress={walkProgress}
+                    simTimeSec={t}
+                    playing={true}
+                    snapshot={deviceSnapshot(route, env, t)}
+                    encounters={resolvedEncounters}
+                    encounterAlerts={encounterAlerts}
+                    onSendEncounterAlert={handleSendEncounterAlert}
+                    onResetEncounterAlert={handleResetEncounterAlert}
+                  />
+                  ))}
+                >
                 <VirtualPhone
                   suiteDevice={suiteDevice}
                   groupBlue={groupBlue}
@@ -4595,6 +4727,24 @@ export function InstrumentModel({
                   onSendEncounterAlert={handleSendEncounterAlert}
                   onResetEncounterAlert={handleResetEncounterAlert}
                 />
+                </StablePanel>
+                <StablePanel
+                  deps={[route, env, suite, maxSimSec, emergencyType, activeHazard, encounterAlerts, suiteAlert, groupSim]}
+                  snapshots={() => stableTimelineSamples().map((t) => (
+                  <ResponderDevice
+                    suiteDevice={suiteDevice ? { ...suiteDevice, time: t, playing: true } : undefined}
+                    route={route}
+                    env={env}
+                    emergencyType={emergencyType}
+                    hazard={activeHazard}
+                    simTimeSec={t}
+                    playing={true}
+                    encounters={resolvedEncounters}
+                    encounterAlerts={encounterAlerts}
+                    onAcknowledgeEncounter={handleAcknowledgeEncounter}
+                  />
+                  ))}
+                >
                 <ResponderDevice
                   suiteDevice={suiteDevice}
                   route={route}
@@ -4607,6 +4757,7 @@ export function InstrumentModel({
                   encounterAlerts={encounterAlerts}
                   onAcknowledgeEncounter={handleAcknowledgeEncounter}
                 />
+                </StablePanel>
               </div>
             </div>
 

@@ -102,7 +102,6 @@ img { max-width: 100%; display: block; }
 .site-header {
   padding: 10px var(--safe-r) 10px var(--safe-l);
   background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--hairline);
 }
 .header-row {
@@ -1884,7 +1883,6 @@ th {
   gap: 10px 14px;
   padding: 10px 14px;
   background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(10px);
   border: 1px solid var(--hairline);
   border-radius: var(--radius);
 }

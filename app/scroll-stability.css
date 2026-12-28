@@ -1,0 +1,73 @@
+/* Stable scrolling and compositing across desktop and mobile browsers. */
+html {
+  overflow-anchor: auto;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body { min-height: 100svh; }
+html body :is(.chrome, .site-header, .command-dock, .venue-jump-nav) {
+  background: var(--surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html body .chrome { background: var(--bg); }
+html body :is(.chrome, .command-dock) { isolation: isolate; }
+html body .floating-telemetry { background: var(--surface); }
+
+.stable-text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  vertical-align: top;
+}
+.stable-text > * { grid-area: 1 / 1; min-width: 0; }
+.stable-text-reserve {
+  visibility: hidden;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.bp-legend > .bp-status { display: block; flex: 1 1 100%; }
+.dt-live > span > .stable-text { flex: 1 1 auto; }
+
+.stable-panel { position: relative; min-width: 0; }
+.stable-panel-content { display: flow-root; min-width: 0; }
+.stable-panel-measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  visibility: hidden;
+  pointer-events: none;
+  contain: layout style;
+  z-index: -1;
+}
+.sim-devices-grid > .stable-panel > .stable-panel-content > .vphone-shell { width: 100%; }
+.sim-devices-grid > .stable-panel > .stable-panel-content > .responder-device { min-height: 0; }
+.sim-hud > .stable-scene-status { flex: 1 1 100%; order: 5; }
+.sim-hud .stable-scene-status .dt-scene-status { width: 100%; }
+
+.command-stage, .bp-stage, .sim-stage { isolation: isolate; }
+html body .cam-viewport:not(.is-locked) .instrument-wrap,
+html body .cam-viewport:not(.is-locked) .instrument-wrap canvas { touch-action: pan-y; }
+html body .cam-viewport.is-locked .instrument-wrap canvas { touch-action: none; }
+.command-venue .dt-scene-status,
+.bp-phone,
+.ps-phone,
+.ps-responder { font-variant-numeric: tabular-nums; }
+
+/* Allow vertical page scrolling to continue from nested device panels. */
+.ps-phone-screen { overscroll-behavior-y: auto; }
+.ps-log li > span.mono { white-space: nowrap; }
+
+@media (max-width: 720px) {
+  html body .command-hero-venue .command-stage .instrument-wrap.demo-canvas-wrap { height: 540px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
+}
+
+/* Let the responder surface fill the space reserved for its timeline. */
+.sim-devices-grid > .stable-panel { display: flex; flex-direction: column; }
+.sim-devices-grid > .stable-panel > .stable-panel-content:first-child { flex: 1 0 auto; display: flex; flex-direction: column; }
+.sim-devices-grid > .stable-panel > .stable-panel-content:first-child > .responder-device { flex: 1 0 auto; }

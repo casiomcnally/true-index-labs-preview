@@ -4,7 +4,8 @@ import { EMERGENCY_FUNCTIONS, type EmergencyFunction } from "@/lib/pierceEmergen
 
 export { GroupSelector, GroupTimeline } from "@/components/GroupPanel";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { StableText } from "@/components/StableText";
 import { SimCanvas } from "@/components/SimCanvas";
 import { useSimClock } from "@/components/useSimClock";
 import { ALERT_NOTICE, DISCLAIMERS, PRODUCT_RULES } from "@/lib/copy";
@@ -30,15 +31,16 @@ function MetricCard({ metric }: { metric: Metric }) {
   );
 }
 
-export function PierceLab({ compact = false, initialTab = "venues" }: { compact?: boolean; initialTab?: Tab }) {
+export function PierceLab({ compact = false, initialTab = "venues", initialVenue = null }: { compact?: boolean; initialTab?: Tab; initialVenue?: SimFile | null }) {
   const [tab, setTab] = useState<Tab>(initialTab);
-  const [venue, setVenue] = useState<SimFile | null>(null);
+  const [venue, setVenue] = useState<SimFile | null>(initialVenue);
   const [maritime, setMaritime] = useState<SimFile | null>(null);
   const [fec, setFec] = useState<SimFile | null>(null);
   const [cuas, setCuas] = useState<SimFile | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (compact && initialVenue) return;
     Promise.all([
       loadSim("venue-cep-evac.json"),
       loadSim("maritime-cruise-trial.json"),
@@ -52,10 +54,10 @@ export function PierceLab({ compact = false, initialTab = "venues" }: { compact?
         setCuas(c);
       })
       .catch(() => setError("Simulation data is unavailable. Retry after reconnecting."));
-  }, []);
+  }, [compact, initialVenue]);
 
   if (error) return <div className="panel panel-pad">{error}</div>;
-  if (!venue || !maritime || !fec || !cuas) {
+  if (!venue || (!(compact && initialVenue) && (!maritime || !fec || !cuas))) {
     return <div className="panel panel-pad muted">Loading sourced simulation packages…</div>;
   }
 
@@ -80,9 +82,9 @@ export function PierceLab({ compact = false, initialTab = "venues" }: { compact?
       <div style={{ height: 14 }} />
       <LabEmergencyGuide />
       {tab === "venues" ? <VenueLab data={venue} compact={compact} /> : null}
-      {tab === "maritime" ? <MaritimeLab data={maritime} /> : null}
-      {tab === "fec" ? <FecLab data={fec} /> : null}
-      {tab === "cuas" ? <CuasLab data={cuas} /> : null}
+      {tab === "maritime" && maritime ? <MaritimeLab data={maritime} /> : null}
+      {tab === "fec" && fec ? <FecLab data={fec} /> : null}
+      {tab === "cuas" && cuas ? <CuasLab data={cuas} /> : null}
     </div>
   );
 }
@@ -149,7 +151,8 @@ function LabEmergencyGuide() {
 
 function VenueLab({ data, compact }: { data: SimFile; compact: boolean }) {
   const scenario = data.scenario;
-  const clock = useSimClock(scenario.playback.duration_s, scenario.playback.loop);
+  const clockRoot = useRef<HTMLDivElement>(null);
+  const clock = useSimClock(scenario.playback.duration_s, scenario.playback.loop, clockRoot);
   const [showCep, setShowCep] = useState(true);
   const [showRoutes, setShowRoutes] = useState(true);
   const [showHazards, setShowHazards] = useState(true);
@@ -163,7 +166,7 @@ function VenueLab({ data, compact }: { data: SimFile; compact: boolean }) {
   const selected = multi.venues[venueKey].configurations[multi.default_configuration];
 
   return (
-    <div className="lab-grid bp-lab-grid">
+    <div className="lab-grid bp-lab-grid" ref={clockRoot}>
       <div className="panel">
         <div className="panel-pad" style={{ paddingBottom: 0 }}>
           <span className="badge badge-amber">{scenario.display_label}</span>
@@ -197,9 +200,9 @@ function VenueLab({ data, compact }: { data: SimFile; compact: boolean }) {
       </div>
       <aside className="panel panel-pad">
         <div className="kicker">Live incident</div>
-        <h3>{sample.discrete.title}</h3>
-        <p className="muted">{sample.discrete.caption}</p>
-        <p className="mono">Internet: {sample.discrete.internet}</p>
+        <h3><StableText alternatives={scenario.keyframes.map((k) => k.title)}>{sample.discrete.title}</StableText></h3>
+        <p className="muted"><StableText alternatives={scenario.keyframes.map((k) => k.caption)}>{sample.discrete.caption}</StableText></p>
+        <p className="mono"><StableText alternatives={scenario.keyframes.map((k) => "Internet: " + (k.internet ?? ""))}>{"Internet: " + sample.discrete.internet}</StableText></p>
         {commandView ? (
           <div className="disclaimer" style={{ borderColor: "rgba(34,211,238,.3)", color: "#a5f3fc", background: "rgba(34,211,238,.06)" }}>
             Super Sky responder command view concept: operators see group status, open routes, and remaining uncertainty. Designed to assist responders and operators.
@@ -272,7 +275,8 @@ function VenueLab({ data, compact }: { data: SimFile; compact: boolean }) {
 
 function MaritimeLab({ data }: { data: SimFile }) {
   const scenario = data.scenario;
-  const clock = useSimClock(scenario.playback.duration_s, scenario.playback.loop);
+  const clockRoot = useRef<HTMLDivElement>(null);
+  const clock = useSimClock(scenario.playback.duration_s, scenario.playback.loop, clockRoot);
   const [deck, setDeck] = useState<"all" | 1 | 2 | 3>("all");
   const [showCapacity, setShowCapacity] = useState(true);
   const [group, setGroup] = useState(data.field_data!.groups[data.field_data!.groups.length - 1].id);
@@ -282,7 +286,7 @@ function MaritimeLab({ data }: { data: SimFile }) {
   const replay = field.groups.find((g) => g.id === "dec24")!;
 
   return (
-    <div className="lab-grid">
+    <div className="lab-grid" ref={clockRoot}>
       <div className="panel">
         <div className="panel-pad" style={{ paddingBottom: 0 }}>
           <span className="badge badge-amber">{scenario.display_label}</span>
@@ -315,8 +319,8 @@ function MaritimeLab({ data }: { data: SimFile }) {
       </div>
       <aside className="panel panel-pad">
         <div className="kicker">Muster playback</div>
-        <h3>{sample.discrete.title}</h3>
-        <p className="muted">{sample.discrete.caption}</p>
+        <h3><StableText alternatives={scenario.keyframes.map((k) => k.title)}>{sample.discrete.title}</StableText></h3>
+        <p className="muted"><StableText alternatives={scenario.keyframes.map((k) => k.caption)}>{sample.discrete.caption}</StableText></p>
         {showCapacity && sample.discrete.lifeboats ? (
           <div className="table-wrap">
             <table>
@@ -366,11 +370,12 @@ function MaritimeLab({ data }: { data: SimFile }) {
 
 function FecLab({ data }: { data: SimFile }) {
   const scenario = data.scenario;
-  const clock = useSimClock(scenario.playback.duration_s, scenario.playback.loop);
+  const clockRoot = useRef<HTMLDivElement>(null);
+  const clock = useSimClock(scenario.playback.duration_s, scenario.playback.loop, clockRoot);
   const [perimeters, setPerimeters] = useState(true);
   const sample = sampleScenario(scenario, clock.time);
   return (
-    <div className="lab-grid">
+    <div className="lab-grid" ref={clockRoot}>
       <div className="panel">
         <div className="panel-pad" style={{ paddingBottom: 0 }}>
           <span className="badge badge-amber">{data.display_label || scenario.display_label}</span>
@@ -385,8 +390,8 @@ function FecLab({ data }: { data: SimFile }) {
       </div>
       <aside className="panel panel-pad">
         <div className="kicker">Illustrative custody scenario</div>
-        <h3>{sample.discrete.title}</h3>
-        <p className="muted">{sample.discrete.caption}</p>
+        <h3><StableText alternatives={scenario.keyframes.map((k) => k.title)}>{sample.discrete.title}</StableText></h3>
+        <p className="muted"><StableText alternatives={scenario.keyframes.map((k) => k.caption)}>{sample.discrete.caption}</StableText></p>
         <p className="mono">Session: {sample.discrete.custody_session} · Release: {sample.discrete.release} · Internet: {sample.discrete.internet}</p>
         {sample.discrete.cluster ? (
           <div className="stat">
@@ -407,11 +412,12 @@ function FecLab({ data }: { data: SimFile }) {
 function CuasLab({ data }: { data: SimFile }) {
   const [variant, setVariant] = useState<"main" | "ambiguous">("main");
   const scenario = variant === "main" ? data.scenario : data.alternate_scenarios!.ambiguous;
-  const clock = useSimClock(scenario.playback.duration_s, scenario.playback.loop);
+  const clockRoot = useRef<HTMLDivElement>(null);
+  const clock = useSimClock(scenario.playback.duration_s, scenario.playback.loop, clockRoot);
   const sample = sampleScenario(scenario, clock.time);
   const readout = sample.discrete.cep_readout;
   return (
-    <div className="lab-grid">
+    <div className="lab-grid" ref={clockRoot}>
       <div className="panel">
         <div className="panel-pad" style={{ paddingBottom: 0 }}>
           <span className="badge badge-amber">{scenario.display_label}</span>
@@ -432,8 +438,8 @@ function CuasLab({ data }: { data: SimFile }) {
       </div>
       <aside className="panel panel-pad">
         <div className="kicker">Receive-only localization</div>
-        <h3>{sample.discrete.title}</h3>
-        <p className="muted">{sample.discrete.caption}</p>
+        <h3><StableText alternatives={scenario.keyframes.map((k) => k.title)}>{sample.discrete.title}</StableText></h3>
+        <p className="muted"><StableText alternatives={scenario.keyframes.map((k) => k.caption)}>{sample.discrete.caption}</StableText></p>
         {readout ? (
           <>
             <div className="telemetry-strip" style={{ gridTemplateColumns: "1fr 1fr" }}>

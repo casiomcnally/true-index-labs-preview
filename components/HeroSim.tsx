@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { StableText } from "@/components/StableText";
 import { InstrumentGate } from "@/components/InstrumentGate";
 import { SimCanvas } from "@/components/SimCanvas";
 import { useSimClock } from "@/components/useSimClock";
@@ -14,19 +15,20 @@ function HeroMap() {
     loadSim("venue-cep-evac.json").then(setData).catch(() => undefined);
   }, []);
   const duration = data?.scenario.playback.duration_s ?? 22;
-  const clock = useSimClock(duration, true);
+  const root = useRef<HTMLDivElement>(null);
+  const clock = useSimClock(duration, true, root);
   if (!data) {
-    return <div className="panel panel-pad muted">Loading live telemetry canvas…</div>;
+    return <div className="panel panel-pad muted hero-loading">Loading live telemetry canvas…</div>;
   }
   const sample = sampleScenario(data.scenario, clock.time);
   return (
-    <div className="hero-map">
+    <div className="hero-map" ref={root}>
       <div className="hero-map-stage">
         <SimCanvas scenario={data.scenario} mode="venue" time={clock.time} showCep showRoutes showHazards />
       </div>
       <div className="sim-hud">
-        <strong>{sample.discrete.title}</strong>
-        <span className="muted">{sample.discrete.caption}</span>
+        <strong><StableText alternatives={data.scenario.keyframes.map((k) => k.title)}>{sample.discrete.title}</StableText></strong>
+        <span className="muted"><StableText alternatives={data.scenario.keyframes.map((k) => k.caption)}>{sample.discrete.caption}</StableText></span>
       </div>
     </div>
   );

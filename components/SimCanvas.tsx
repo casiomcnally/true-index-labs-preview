@@ -1,4 +1,5 @@
 "use client";
+import { isPageScrolling } from "@/lib/scrollActivity";
 
 import { useEffect, useRef } from "react";
 import { sampleScenario } from "@/lib/playback";
@@ -124,20 +125,30 @@ function LegacySimCanvas({
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
-    const io = new IntersectionObserver(([entry]) => {
-      visible.current = entry.isIntersecting;
-    });
-    io.observe(canvas);
-    return () => io.disconnect();
-  }, []);
-
-  useEffect(() => {
-    const canvas = ref.current;
-    if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const draw = () => {
+    let cachedWidth = canvas.clientWidth;
+    const ro = new ResizeObserver(() => { cachedWidth = canvas.clientWidth; });
+    ro.observe(canvas);
+    let lastDraw = 0;
+    const sync = () => {
+      if (visible.current && !document.hidden) {
+        if (!frame.current) frame.current = requestAnimationFrame(draw);
+      } else if (frame.current) {
+        cancelAnimationFrame(frame.current);
+        frame.current = 0;
+      }
+    };
+    const io = new IntersectionObserver(([entry]) => {
+      visible.current = entry.isIntersecting;
+      sync();
+    });
+    io.observe(canvas);
+    document.addEventListener("visibilitychange", sync);
+
+    const draw = (now: number) => {
+      frame.current = 0;
       const {
         scenario,
         mode,
@@ -151,12 +162,15 @@ function LegacySimCanvas({
         commandView,
         constellation,
       } = propsRef.current;
-      if (!visible.current || document.hidden) {
+      if (!visible.current || document.hidden) return;
+      const mobile = window.innerWidth < 800;
+      if (mobile && now - lastDraw < (isPageScrolling() ? 100 : 1000 / 30)) {
         frame.current = requestAnimationFrame(draw);
         return;
       }
-      const dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 800 ? 1.5 : 2);
-      const cssW = canvas.clientWidth || 640;
+      lastDraw = now;
+      const dpr = Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2);
+      const cssW = cachedWidth || 640;
       const cssH = canvas.closest(".hero-map-stage") ? (cssW < 720 ? 420 : 520) : Math.round(cssW * (2 / 3));
       if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
         canvas.width = Math.round(cssW * dpr);
@@ -424,7 +438,13 @@ function LegacySimCanvas({
     };
 
     frame.current = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(frame.current);
+    return () => {
+      cancelAnimationFrame(frame.current);
+      frame.current = 0;
+      ro.disconnect();
+      io.disconnect();
+      document.removeEventListener("visibilitychange", sync);
+    };
   }, []);
 
   return (

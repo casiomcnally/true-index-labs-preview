@@ -33,7 +33,7 @@ html body .bp-card .bp-pill[aria-pressed="true"] {
 .bp-stage { position: relative; width: 100%; overflow: hidden; border-radius: 14px; background: #0A2A4A; border: 1px solid rgba(125,211,252,.18); }
 html body .bp-stage canvas { display: block; width: 100%; height: auto; aspect-ratio: 1440 / 1080; max-width: none; touch-action: pan-y; }
 .bp-stage[data-zoomed="true"] { overflow: auto; max-height: 760px; overscroll-behavior-x: contain; }
-.bp-inspector { margin-top: 10px; min-height: 48px; display: flex; align-items: center; padding: 10px 14px; border-radius: 16px; background: var(--glass); border: 1px solid var(--hairline); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+.bp-inspector { margin-top: 10px; min-height: 48px; display: flex; align-items: center; padding: 10px 14px; border-radius: 16px; background: var(--glass); border: 1px solid var(--hairline);   }
 .bp-inspect-content { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; }
 .bp-inspect-content > div { flex: 1; min-width: 0; }
 .bp-inspect-content strong { display: block; color: var(--ink); font-size: 13px; font-weight: 600; }

@@ -9,8 +9,10 @@ import { PricingEstimator, QrKit } from "@/components/StudioPanels";
 import { VenueBuildsShowcase } from "@/components/VenueBuildsShowcase";
 import { DISCLAIMERS } from "@/lib/copy";
 import venue from "@/public/data/venue-cep-evac.json";
+import { loadServerSim } from "@/lib/serverSim";
 
-export default function HomePage() {
+export default async function HomePage() {
+  const initialVenue = await loadServerSim("venue-cep-evac.json");
   const overall = venue.benchmarks.flagship.scenarios.overall.metrics;
   const six = venue.benchmarks.multi_venue.venues.six_venue_aggregate.configurations.v5;
   return (
@@ -63,7 +65,7 @@ export default function HomePage() {
             <h2>Four operational models, sourced from the attached packages.</h2>
             <p className="lede">Commercial venues, maritime egress, youth custody, and strictly passive counter-drone awareness. Designed to assist responders and operators.</p>
           </div>
-          <PierceLab compact />
+          <PierceLab compact initialVenue={initialVenue} />
           <div className="hero-actions">
             <Link className="btn btn-primary" href="/lab">Open all four labs</Link>
           </div>

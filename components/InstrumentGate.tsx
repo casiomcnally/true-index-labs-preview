@@ -1,20 +1,9 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import type { InstrumentModelProps } from "@/components/InstrumentModel";
+import { InstrumentModel, type InstrumentModelProps } from "@/components/InstrumentModel";
 
-const InstrumentModel = dynamic(
-  () => import("@/components/InstrumentModel").then((m) => m.InstrumentModel),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="panel panel-pad muted" style={{ minHeight: 360 }}>
-        Loading interactive 3D venue build…
-      </div>
-    ),
-  },
-);
-
+// Render the complete layout in the initial HTML so loading the 3D scene
+// cannot move the rest of the page.
 export function InstrumentGate(props: InstrumentModelProps = {}) {
   return <InstrumentModel {...props} />;
 }

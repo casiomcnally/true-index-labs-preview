@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { StableText } from "@/components/StableText";
 import type { ExtraTimelineEvent } from "@/lib/cameraFocus";
 import {
   formatDuration,
@@ -575,7 +576,7 @@ export function StackedEvacuationTimeline(props: Props) {
             </div>
             {renderTrack("blue", blue, blueTop)}
 
-            <div className="dt-playhead" style={{ left: playX, top: 22, height: totalH - 22 }} aria-hidden="true">
+            <div className="dt-playhead" style={{ left: 0, transform: "translate3d(" + (playX - 1) + "px, 0, 0)", top: 22, height: totalH - 22 }} aria-hidden="true">
               <span
                 className="dt-playhead-label mono"
                 style={{
@@ -623,6 +624,9 @@ export function StackedEvacuationTimeline(props: Props) {
       ) : null}
 
       <div className="dt-status" title={detailEvent ? `${detailEvent.title}: ${detailEvent.detail}` : undefined}>
+<StableText alternatives={[...timeline.redEvents.map((ev) => ({ev, label: "Without Pierce"})), ...timeline.blueEvents.map((ev) => ({ev, label: "With Pierce"}))].map(({ev, label}) => (
+          <><b>{label} · {formatMinSec(ev.startSec)}–{formatMinSec(ev.endSec)}</b><span> · <strong>{ev.title}</strong> — {ev.detail}</span></>
+        ))}>
         {detailEvent ? (
           <>
             <b className={detailTrack === "red" ? "dt-red-text" : "dt-blue-text"}>
@@ -631,10 +635,11 @@ export function StackedEvacuationTimeline(props: Props) {
             <span> · <strong>{detailEvent.title}</strong> — {detailEvent.detail}</span>
           </>
         ) : null}
+</StableText>
       </div>
       <div className="dt-live">
-        <span><i style={{ background: "#DC2626" }} />Without Pierce: {simTimeSec >= timeline.withoutPierceSec ? "Arrived" : currentRed ? conciseTimelineLabel(currentRed) : ""}</span>
-        <span><i style={{ background: simTimeSec >= timeline.withPierceSec ? timeline.suiteMode ? "Arrived · " + formatMinSec(timeline.withPierceSec) : "#059669" : "#1D4ED8" }} />With Pierce: {simTimeSec >= timeline.withPierceSec ? `Safe at muster · ${formatMinSec(timeline.withPierceSec)}` : currentBlue ? conciseTimelineLabel(currentBlue) : ""}</span>
+        <span><i style={{ background: "#DC2626" }} /><StableText alternatives={timeline.redEvents.map((ev) => "Without Pierce: " + conciseTimelineLabel(ev)).concat("Without Pierce: Arrived")}>Without Pierce: {simTimeSec >= timeline.withoutPierceSec ? "Arrived" : currentRed ? conciseTimelineLabel(currentRed) : ""}</StableText></span>
+        <span><i style={{ background: simTimeSec >= timeline.withPierceSec ? timeline.suiteMode ? "Arrived · " + formatMinSec(timeline.withPierceSec) : "#059669" : "#1D4ED8" }} /><StableText alternatives={timeline.blueEvents.map((ev) => "With Pierce: " + conciseTimelineLabel(ev)).concat("With Pierce: Safe at muster · " + formatMinSec(timeline.withPierceSec))}>With Pierce: {simTimeSec >= timeline.withPierceSec ? `Safe at muster · ${formatMinSec(timeline.withPierceSec)}` : currentBlue ? conciseTimelineLabel(currentBlue) : ""}</StableText></span>
       </div>
       <div className="evac-gantt-legend">
         <span><i style={{ background: "#A77F86" }} />Alarm / Move / Stairs</span>
