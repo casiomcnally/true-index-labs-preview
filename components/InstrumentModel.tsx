@@ -3,6 +3,12 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { clockText, durationText, frameStore, getCommandState, setCommandState, subscribeCommand, telemetryStore, useCommand } from "@/lib/commandUi";
 import * as THREE from "three";
+import "@/app/camera-focus.css";
+import {
+  autoFocusAt, clampCam, encounterFocus, extraTimelineEvents, focusText,
+  primaryExitNode, responsePhases, responseStatus, timelineFocus, venueHotspots,
+  type CameraFocus, type FocusTrack,
+} from "@/lib/cameraFocus";
 import { VirtualPhone } from "@/components/VirtualPhone";
 import { ResponderDevice } from "@/components/ResponderDevice";
 import {
@@ -51,6 +57,31 @@ import {
 } from "@/lib/buildingGraph";
 
 type CanvasTool = "orbit" | "inject" | "drag-garage";
+
+type CameraRig = {
+  envId: EnvironmentId;
+  rotY: number;
+  rotX: number;
+  goalY: number;
+  goalX: number;
+  zoom: number;
+  goalZoom: number;
+  focus: CameraFocus | null;
+  local: THREE.Vector3;
+  blend: number;
+  pan: THREE.Vector3;
+  goalPan: THREE.Vector3;
+  manual: boolean;
+};
+
+function createCameraRig(envId: EnvironmentId): CameraRig {
+  return {
+    envId, rotY: 0.42, rotX: 0.24, goalY: 0.42, goalX: 0.24,
+    zoom: 1, goalZoom: 1, focus: null,
+    local: new THREE.Vector3(), blend: 0,
+    pan: new THREE.Vector3(), goalPan: new THREE.Vector3(), manual: false,
+  };
+}
 
 const ALL_ENVS: { id: EnvironmentId; label: string }[] = [
   { id: "building", label: "High-Rise & Casino" },
@@ -253,6 +284,16 @@ export function InstrumentModel({
   const [fn, setFn] = useState<PierceFunction>("guidance");
   const [facilityConfig, setFacilityConfig] = useState<FacilityConfig>(DEFAULT_FACILITY_CONFIG);
   const [canvasTool, setCanvasTool] = useState<CanvasTool>("orbit");
+  const cameraRig = useRef<CameraRig | null>(null);
+  if (!cameraRig.current) cameraRig.current = createCameraRig(lockedEnvId ?? "building");
+  const [cameraFocus, setCameraFocus] = useState<CameraFocus | null>(null);
+  const [autoFocus, setAutoFocus] = useState(false);
+  const [dragMode, setDragMode] = useState<"orbit" | "pan">("orbit");
+  const [cameraLocked, setCameraLocked] = useState(false);
+  const [closeUp, setCloseUp] = useState(false);
+  const zoomReadout = useRef<HTMLOutputElement>(null);
+  const focusCallout = useRef<HTMLDivElement>(null);
+  const focusCalloutText = useRef<HTMLSpanElement>(null);
   const [customHazard, setCustomHazard] = useState<CustomHazardPoint | null>(null);
 
   const env = useMemo(() => buildEnvironmentConfig(envId, facilityConfig), [envId, facilityConfig]);
@@ -585,6 +626,9 @@ export function InstrumentModel({
     totalLevels,
     resolvedEncounters,
     encounterAlerts,
+    dragMode,
+    cameraLocked,
+    autoFocus,
   });
   stateRef.current = {
     envId,
@@ -599,6 +643,9 @@ export function InstrumentModel({
     totalLevels,
     resolvedEncounters,
     encounterAlerts,
+    dragMode,
+    cameraLocked,
+    autoFocus,
   };
 
   const callbacksRef = useRef({
@@ -616,6 +663,48 @@ export function InstrumentModel({
   });
 
   const api = useRef<{ zoom: (d: number) => void; reset: () => void; renderNow?: () => void } | null>(null);
+
+  const focusCamera = (focus: CameraFocus, manual = true) => {
+    const rig = cameraRig.current!;
+    if (manual) setAutoFocus(false);
+    const changed = !rig.focus || rig.focus.key !== focus.key;
+    rig.focus = focus;
+    rig.manual = true;
+    if (changed || manual) {
+      rig.goalPan.set(0, 0, 0);
+      rig.goalZoom = focus.kind === "point" || focus.kind === "node" ? 3.0 : 3.5;
+    }
+    setCameraFocus(focus);
+  };
+
+  const zoomCamera = (factor: number) => {
+    const rig = cameraRig.current!;
+    rig.goalZoom = clampCam(rig.goalZoom * factor, 0.5, 8);
+    rig.manual = true;
+    // Zooming in from the overview centers on the current guided person,
+    // keeping the time-matched action in view.
+    if (factor > 1 && !rig.focus && rig.goalZoom > 1.8) {
+      const f: CameraFocus = { key: "person", kind: "person", label: "Your Person", track: "blue" };
+      rig.focus = f;
+      setCameraFocus(f);
+    }
+  };
+
+  const resetCamera = (resetExplode = false) => {
+    const rig = cameraRig.current!;
+    rig.focus = null;
+    rig.goalZoom = 1;
+    rig.goalY = 0.42;
+    rig.goalX = 0.24;
+    rig.goalPan.set(0, 0, 0);
+    rig.manual = false;
+    setCameraFocus(null);
+    setAutoFocus(false);
+    if (resetExplode) setExplodeUi(0.2);
+  };
+
+  const focusCallbacks = useRef({ focusCamera, resetCamera });
+  focusCallbacks.current = { focusCamera, resetCamera };
 
   useEffect(() => {
     if (!isNearViewport) return;
@@ -1296,10 +1385,13 @@ export function InstrumentModel({
       mesh: THREE.Mesh | null;
       tubular: number;
     };
+    type ScenePick = { focus: CameraFocus; position: THREE.Vector3; label?: THREE.Sprite; priority: number };
     type SimScene = {
       update: (t: number, now: number) => void;
       cleanup: () => void;
       layoutLabels: () => void;
+      resolve: (focus: CameraFocus, t: number) => THREE.Vector3;
+      picks: () => ScenePick[];
     };
     let simScene: SimScene | null = null;
     const rainbowTime = { value: 0 };
@@ -1830,6 +1922,10 @@ export function InstrumentModel({
       responderLabel.position.y = 0.54 * S;
       responderGroup.visible = false;
 
+      const responderArrivedLabel = makeLabel("RESPONDER ON SCENE", "#047857", responderGroup, 1.65);
+      responderArrivedLabel.position.y = 0.54 * S;
+      responderArrivedLabel.visible = false;
+
       const interceptLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
       const interceptLineMat = new THREE.LineBasicMaterial({ color: 0x059669, transparent: true, opacity: 0.9, depthTest: false });
       const interceptLine = new THREE.Line(interceptLineGeo, interceptLineMat);
@@ -1863,6 +1959,118 @@ export function InstrumentModel({
             dot.position.y += 0.08 * S;
           }
         });
+      };
+
+      const hazardBlueFrac = simClosest(bluePoly, hz).fraction;
+      const responderAt = (t: number) => {
+        const phases = responsePhases(curRoute, curEm, stateRef.current.resolvedEncounters, stateRef.current.encounterAlerts);
+        let fraction = 1;
+        let targetFrac = 1;
+        let active = false;
+        let arrived = false;
+        for (let i = 0; i < phases.length; i++) {
+          const phase = phases[i];
+          if (t < phase.start) break;
+          const next = phases[i + 1];
+          const until = next ? Math.min(t, next.start) : t;
+          targetFrac = phase.encounter ? phase.encounter.encounterFrac : hazardBlueFrac;
+          const u = clampCam((until - phase.start) / Math.max(0.001, phase.end - phase.start), 0, 1);
+          fraction = fraction + (targetFrac - fraction) * u;
+          active = true;
+          arrived = until >= phase.end;
+        }
+        return {
+          pos: simPoint(bluePoly, fraction),
+          target: simPoint(bluePoly, targetFrac),
+          active,
+          arrived,
+        };
+      };
+
+      const headingGeo = new THREE.ConeGeometry(0.085 * S, 0.25 * S, 16);
+      const redArrow = addMesh(overlayGroup, headingGeo, basic(0xdc2626), 0, 0, 0, 36);
+      const blueArrow = addMesh(overlayGroup, headingGeo, basic(0x1d4ed8), 0, 0, 0, 36);
+      const responderArrow = addMesh(overlayGroup, headingGeo, basic(0x059669), 0, 0, 0, 36);
+      const upAxis = new THREE.Vector3(0, 1, 0);
+      const setHeading = (arrow: THREE.Mesh, pos: THREE.Vector3, dir: THREE.Vector3, show: boolean) => {
+        arrow.visible = show && dir.lengthSq() > 1e-8;
+        if (!arrow.visible) return;
+        const d = dir.clone().normalize();
+        const scale = Math.max(0.55, 1.8 / cameraRig.current!.zoom);
+        arrow.scale.setScalar(scale);
+        arrow.position.copy(pos).addScaledVector(d, 0.34 * S * scale);
+        arrow.quaternion.setFromUnitVectors(upAxis, d);
+      };
+
+      const sampleAt = (track: FocusTrack, t: number) => {
+        const sample = track === "red"
+          ? sampleRouteAtTime(red3DEvents, redFullPts3D, t, { track: "red" })
+          : sampleRouteAtTime(timeline.blueEvents, bluePts3D, t, { track: "blue" });
+        return new THREE.Vector3(...sample.position3D);
+      };
+
+      const resolveFocus = (focus: CameraFocus, t: number): THREE.Vector3 => {
+        const track = focus.track ?? "blue";
+        switch (focus.kind) {
+          case "person":
+            return (track === "red" ? redWalker.group.position : blueWalker.group.position).clone();
+          case "responder":
+            return responderGroup.position.clone();
+          case "incident":
+            return emergency ? hz.clone() : blueWalker.group.position.clone();
+          case "exit":
+          case "node": {
+            const n = focus.nodeId ? nMap[focus.nodeId] : undefined;
+            return n ? toVec(n.id, 0.22) : muster.position.clone();
+          }
+          case "finish":
+            return track === "red" ? simPoint(redFullPoly, 1) : muster.position.clone();
+          case "point": {
+            const pt = focus.point ?? [0, 0, 0];
+            return new THREE.Vector3(pt[0], focus.level !== undefined ? getLevelY(curEnvId, focus.level, explode, totL) + 0.12 : pt[1], pt[2]);
+          }
+          case "encounter": {
+            const enc = stateRef.current.resolvedEncounters.find((e) => e.id === focus.encounterId);
+            if (!enc) return sampleAt(track, focus.time ?? t);
+            return track === "red" ? simPoint(redFullPoly, enc.redFrac) : simPoint(bluePoly, enc.encounterFrac);
+          }
+          case "event": {
+            const events = track === "red" ? timeline.redEvents : timeline.blueEvents;
+            const ev = events.find((e) => e.id === focus.eventId);
+            const at = focus.time ?? t;
+            if (ev && emergency && (ev.kind === "alert" || ev.kind === "blockage" || ev.kind === "bottleneck")) {
+              if (ev.kind === "alert") return hz.clone();
+              return sampleAt(track, at);
+            }
+            // Begin at the event's exact coordinates, then follow that track
+            // while playback remains inside the selected event.
+            if (ev && t >= ev.startSec && t < ev.endSec) return sampleAt(track, t);
+            return sampleAt(track, at);
+          }
+        }
+      };
+
+      const picks = (): ScenePick[] => {
+        const out: ScenePick[] = [
+          { focus: { key: "person", kind: "person", label: "Your Person", track: "blue" }, position: blueWalker.group.position, label: blueWalker.label.visible ? blueWalker.label : safeLabel, priority: 0 },
+          { focus: { key: "red-person", kind: "person", label: "Person without Pierce", track: "red" }, position: redWalker.group.position, label: redWalker.label, priority: 0 },
+        ];
+        if (responderGroup.visible) {
+          out.push({ focus: { key: "responder", kind: "responder", label: "Responder", track: "blue" }, position: responderGroup.position, label: responderLabel.visible ? responderLabel : undefined, priority: 0 });
+        }
+        stateRef.current.resolvedEncounters.forEach((enc, i) => {
+          if (i >= MAX_3D_ENCOUNTERS) return;
+          out.push({ focus: { ...encounterFocus(enc, "blue"), time: undefined }, position: blueBeacons[i].g.position, label: blueBeacons[i].label.visible ? blueBeacons[i].label : undefined, priority: 1 });
+          out.push({ focus: { ...encounterFocus(enc, "red"), time: undefined }, position: redStallMarkers[i].g.position, priority: 1 });
+        });
+        if (emergency) {
+          out.push({ focus: { key: "incident", kind: "incident", label: curHz.label }, position: hz, priority: 1 });
+        }
+        out.push({ focus: { key: "finish-blue", kind: "finish", label: curRoute.targetLabel || "Primary Exit", track: "blue" }, position: muster.position, label: musterLabel, priority: 2 });
+        if (partnerGroup.visible) {
+          out.push({ focus: { key: "partner", kind: "point", label: curRoute.partnerName ? "Rendezvous · " + curRoute.partnerName : "Rendezvous", point: partnerGroup.position.toArray() as [number, number, number] }, position: partnerGroup.position, priority: 0 });
+        }
+        return out;
       };
 
       const update = (t: number, now: number) => {
@@ -1995,25 +2203,58 @@ export function InstrumentModel({
           rm.core.rotation.y = reduced ? 0 : now * 0.003 + i;
         }
 
-        if (primaryAlertedPt) {
-          const entryPt = bluePts[bluePts.length - 1].clone();
-          const pulse = reduced ? 0.5 : (Math.sin(now * 0.009) + 1) / 2;
-          const conv = reduced ? 0.62 : (primaryConfirmed ? 0.35 + ((now * 0.00038) % 0.6) : 0.15 + ((now * 0.00022) % 0.55));
-          const rPos = entryPt.clone().lerp(primaryAlertedPt, conv);
-          responderGroup.position.copy(rPos);
-          responderGroup.position.y += 0.12 * S;
-          responderHalo.scale.setScalar(1 + pulse * 0.3);
-          responderGroup.visible = true;
-
+        const response = responderAt(t);
+        responderGroup.position.copy(response.pos);
+        responderGroup.position.y += 0.12 * S;
+        const closeDetail = cameraRig.current!.zoom > 1.8;
+        const focusResponder = cameraRig.current!.focus?.kind === "responder";
+        responderGroup.visible = !!primaryAlertedPt || ((closeDetail || focusResponder) && (emergency || curEncounters.length > 0));
+        const responderPulse = reduced ? 0.5 : (Math.sin(now * 0.009) + 1) / 2;
+        responderHalo.scale.setScalar(1 + responderPulse * 0.3);
+        interceptLine.visible = responderGroup.visible && response.active && !response.arrived;
+        if (interceptLine.visible) {
           const posAttr = interceptLineGeo.attributes.position as THREE.BufferAttribute;
-          posAttr.setXYZ(0, rPos.x, rPos.y + 0.08 * S, rPos.z);
-          posAttr.setXYZ(1, primaryAlertedPt.x, primaryAlertedPt.y + 0.12 * S, primaryAlertedPt.z);
+          const rp = responderGroup.position;
+          posAttr.setXYZ(0, rp.x, rp.y + 0.08 * S, rp.z);
+          posAttr.setXYZ(1, response.target.x, response.target.y + 0.12 * S, response.target.z);
           posAttr.needsUpdate = true;
-          interceptLine.visible = true;
-        } else {
-          responderGroup.visible = false;
-          interceptLine.visible = false;
         }
+        responderLabel.visible = (response.active || !!primaryAlertedPt) && !response.arrived;
+        responderArrivedLabel.visible = response.active && response.arrived;
+        void primaryConfirmed;
+
+        // Directional headings are derived from the same timeline samples.
+        const headings = [
+          { arrow: redArrow, walker: redWalker.group, sample: r, track: "red" as const },
+          { arrow: blueArrow, walker: blueWalker.group, sample: b, track: "blue" as const },
+        ];
+        for (const h of headings) {
+          const events = h.track === "red" ? red3DEvents : timeline.blueEvents;
+          const pts = h.track === "red" ? redFullPts3D : bluePts3D;
+          const ahead = sampleRouteAtTime(events, pts, t + 0.6, { track: h.track }).position3D;
+          let dir = new THREE.Vector3(...ahead).sub(h.sample.pos);
+          if (dir.lengthSq() < 1e-8) {
+            const behind = sampleRouteAtTime(events, pts, Math.max(0, t - 0.6), { track: h.track }).position3D;
+            dir = h.sample.pos.clone().sub(new THREE.Vector3(...behind));
+          }
+          setHeading(h.arrow, h.walker.position, dir, closeDetail);
+        }
+        const respAhead = responderAt(t + 0.6).pos;
+        let respDir = respAhead.sub(response.pos);
+        if (respDir.lengthSq() < 1e-8) respDir = response.target.clone().sub(response.pos);
+        setHeading(responderArrow, responderGroup.position, respDir, closeDetail && responderGroup.visible);
+
+        const markerScale = closeDetail ? Math.max(0.48, 1.65 / cameraRig.current!.zoom) : 1;
+        redWalker.group.scale.setScalar(markerScale);
+        blueWalker.group.scale.setScalar(markerScale);
+        responderGroup.scale.setScalar(markerScale);
+        hazardFx.scale.setScalar(S * 0.88 * (closeDetail ? Math.max(0.45, 1.5 / cameraRig.current!.zoom) : 1));
+        blueBeacons.forEach((bb, i) => {
+          bb.g.scale.setScalar(markerScale);
+          redStallMarkers[i].g.scale.setScalar(markerScale);
+        });
+        crowd.scale.setScalar(closeDetail ? Math.max(0.65, markerScale) : 1);
+        muster.scale.setScalar(closeDetail ? Math.max(0.65, markerScale) : 1);
       };
 
       const layoutLabels = () => {
@@ -2022,6 +2263,23 @@ export function InstrumentModel({
         const cw = renderer.domElement.clientWidth || 680;
         const ch = renderer.domElement.clientHeight || 470;
         const occupied: { x: number; y: number; w: number; h: number }[] = [];
+        const callout = focusCallout.current;
+        if (callout && !callout.hidden) {
+          const cr = callout.getBoundingClientRect();
+          const mr = renderer.domElement.getBoundingClientRect();
+          occupied.push({ x: cr.left - mr.left + cr.width / 2, y: cr.top - mr.top + cr.height / 2, w: cr.width, h: cr.height });
+        }
+        const closeLabels = cameraRig.current!.zoom > 1.8;
+        let labelTop = 0;
+        let labelBottom = ch;
+        if (closeLabels) {
+          const mr = renderer.domElement.getBoundingClientRect();
+          const viewport = renderer.domElement.closest(".cam-viewport");
+          const bottom = viewport?.querySelector(".cam-bottom")?.getBoundingClientRect();
+          const top = viewport?.querySelector(".cam-readout")?.getBoundingClientRect();
+          if (bottom) labelBottom = bottom.top - mr.top - 4;
+          if (top) labelTop = top.bottom - mr.top + 4;
+        }
         for (const sprite of labels) {
           let visible = true;
           let obj: THREE.Object3D | null = sprite;
@@ -2043,12 +2301,19 @@ export function InstrumentModel({
 
           const ax = (projected.x * 0.5 + 0.5) * cw;
           const ay = (-projected.y * 0.5 + 0.5) * ch;
+          const outside = cameraRig.current!.zoom > 1.8 &&
+            (depth <= 0 || ax < -10 || ax > cw + 10 || ay < -10 || ay > ch + 10);
+          // Scale to zero rather than changing simulation-controlled visibility.
+          if (outside) {
+            sprite.scale.set(0, 0, 0);
+            continue;
+          }
           let chosen = { x: ax, y: ay };
           const offsets = [0, -1, 1, -2, 2, -3, 3, -4, 4];
           let found = false;
           for (const o of offsets) {
             const x = Math.max(pw / 2 + 4, Math.min(cw - pw / 2 - 4, ax));
-            const y = Math.max(ph / 2 + 4, Math.min(ch - ph / 2 - 4, ay + o * (ph + 3)));
+            const y = Math.max(labelTop + ph / 2 + 4, Math.min(labelBottom - ph / 2 - 4, ay + o * (ph + 3)));
             const hit = occupied.some((r) =>
               Math.abs(r.x - x) < (r.w + pw) / 2 + 3 &&
               Math.abs(r.y - y) < (r.h + ph) / 2 + 2);
@@ -2058,10 +2323,16 @@ export function InstrumentModel({
               break;
             }
           }
-          if (!found) chosen = {
-            x: Math.max(pw / 2 + 4, Math.min(cw - pw / 2 - 4, ax)),
-            y: Math.max(ph / 2 + 4, Math.min(ch - ph / 2 - 4, ay)),
-          };
+          if (!found) {
+            if (closeLabels) {
+              sprite.scale.set(0, 0, 0);
+              continue;
+            }
+            chosen = {
+              x: Math.max(pw / 2 + 4, Math.min(cw - pw / 2 - 4, ax)),
+              y: Math.max(ph / 2 + 4, Math.min(ch - ph / 2 - 4, ay)),
+            };
+          }
           occupied.push({ ...chosen, w: pw, h: ph });
           sprite.center.set(0.5 - (chosen.x - ax) / pw, 0.5 + (chosen.y - ay) / ph);
         }
@@ -2084,6 +2355,8 @@ export function InstrumentModel({
       simScene = {
         update: updateWithTheme,
         layoutLabels,
+        resolve: resolveFocus,
+        picks,
         cleanup: () => {
           const materials = new Set<THREE.Material>();
           overlayGroup.traverse((obj) => {
@@ -2116,11 +2389,7 @@ export function InstrumentModel({
 
     let draggingOrbit = false;
     let draggingGarage = false;
-    let lastX = 0;
-    let lastY = 0;
-    let rotY = 0.42;
-    let rotX = 0.24;
-    let zoom = 1;
+    const rig = cameraRig.current!;
 
     let appliedTheme = "";
     const nightMaterials: [THREE.MeshStandardMaterial, number][] = [
@@ -2158,34 +2427,224 @@ export function InstrumentModel({
       gridColors.needsUpdate = true;
     };
 
+    // Reusable close-up inspection graphics.
+    const detailGroup = new THREE.Group();
+    root.add(detailGroup);
+    const detailMaterial = (color: number, opacity: number) =>
+      new THREE.MeshBasicMaterial({
+        color, transparent: true, opacity, depthTest: false, depthWrite: false,
+        side: THREE.DoubleSide, toneMapped: false,
+      });
+    const detailRingMat = detailMaterial(0x2563eb, 0.95);
+    const detailPulseMat = detailMaterial(0x2563eb, 0.65);
+    const detailFillMat = detailMaterial(0x2563eb, 0.13);
+    const detailRing = new THREE.Mesh(new THREE.RingGeometry(0.43, 0.49, 64), detailRingMat);
+    const detailPulse = new THREE.Mesh(new THREE.RingGeometry(0.47, 0.52, 64), detailPulseMat);
+    const detailFill = new THREE.Mesh(new THREE.CircleGeometry(0.43, 48), detailFillMat);
+    [detailRing, detailPulse, detailFill].forEach((m, i) => {
+      m.rotation.x = -Math.PI / 2;
+      m.renderOrder = 37 + i;
+      m.frustumCulled = false;
+      detailGroup.add(m);
+    });
+    const cueGeo = new THREE.SphereGeometry(0.065, 12, 12);
+    const cueParticles = Array.from({ length: 8 }, (_, i) => {
+      const m = new THREE.Mesh(cueGeo, detailMaterial(i % 2 ? 0x64748b : 0xf59e0b, 0.6));
+      m.renderOrder = 36;
+      m.frustumCulled = false;
+      detailGroup.add(m);
+      return m;
+    });
+    detailGroup.visible = false;
+
+    let lastCameraFrame = performance.now();
+    let lastReadout = "";
+    let lastClose = false;
+    let lastDataWrite = 0;
+    const currentTarget = new THREE.Vector3();
+
+    const isShown = (obj: THREE.Object3D) => {
+      let o: THREE.Object3D | null = obj;
+      while (o) {
+        if (!o.visible) return false;
+        o = o.parent;
+      }
+      return true;
+    };
+
     const renderFrame = (now: number, allowSpin: boolean) => {
       if (renderer.getContext().isContextLost()) return;
       const { envId: curEnvId, explode, totalLevels: totL, canvasTool: tool } = stateRef.current;
+      const frameTime = performance.now();
+      const dt = Math.max(0, Math.min(200, frameTime - lastCameraFrame));
+      lastCameraFrame = frameTime;
+      const k = reduced ? 1 : 1 - Math.exp(-dt / 145);
+      const fastK = reduced ? 1 : 1 - Math.exp(-dt / 65);
 
-      if (allowSpin && !draggingOrbit && !draggingGarage && tool === "orbit" && !reduced) {
-        rotY += 0.0012;
+      if (allowSpin && !draggingOrbit && !draggingGarage && tool === "orbit" && !reduced && !rig.focus && !rig.manual) {
+        rig.goalY += 0.0012;
+        rig.rotY = rig.goalY;
       }
+
+      const angle = Math.atan2(Math.sin(rig.goalY - rig.rotY), Math.cos(rig.goalY - rig.rotY));
+      rig.rotY += angle * fastK;
+      rig.rotX += (rig.goalX - rig.rotX) * fastK;
+      rig.zoom = Math.exp(Math.log(rig.zoom) + (Math.log(rig.goalZoom) - Math.log(rig.zoom)) * k);
+      if (Math.abs(rig.zoom - rig.goalZoom) < 0.0005) rig.zoom = rig.goalZoom;
 
       rebuildFacility();
       rebuildOverlays();
 
-      simScene?.update(stateRef.current.simClock.current, now);
+      const t = stateRef.current.simClock.current;
+      simScene?.update(t, now);
 
-      root.rotation.y = rotY;
-      root.rotation.x = rotX;
+      root.rotation.y = rig.rotY;
+      root.rotation.x = rig.rotX;
+      root.updateMatrixWorld(true);
 
-      // Auto-fit camera distance smoothly for 2F..100F supertalls and 3D..20D mega-vessels!
       const topHeight = getLevelY(curEnvId, Math.max(0, totL - 1), explode, totL);
       const targetY = curEnvId === "daycare" ? 0.35 : Math.max(0.7, topHeight * 0.48);
       const baseDist = venueCameraFactor(curEnvId, totL, explode);
-
       const narrowFit = camera.aspect < 1.4 ? Math.min(1.65, Math.sqrt(1.4 / Math.max(0.3, camera.aspect)) * 1.12) : 0.9;
-      camera.position.set(
-        (6.0 * baseDist * narrowFit) / zoom,
-        (4.1 * baseDist * narrowFit) / zoom,
-        (6.4 * baseDist * narrowFit) / zoom,
-      );
-      camera.lookAt(0, targetY, 0);
+      const overview = new THREE.Vector3(0, targetY, 0);
+      const baseCamera = new THREE.Vector3(6.0 * baseDist * narrowFit, 4.1 * baseDist * narrowFit, 6.4 * baseDist * narrowFit);
+      const offset = baseCamera.clone().sub(overview);
+
+      let focusPoint: THREE.Vector3 | null = null;
+      if (rig.focus && simScene) {
+        focusPoint = simScene.resolve(rig.focus, t);
+        if (rig.blend < 1) {
+          const effective = overview.clone().lerp(root.localToWorld(rig.local.clone()), rig.blend);
+          rig.local.copy(root.worldToLocal(effective));
+          rig.blend = 1;
+        }
+        rig.local.lerp(focusPoint, k);
+        if (rig.local.distanceToSquared(focusPoint) < 1e-8) rig.local.copy(focusPoint);
+      } else {
+        rig.blend += (0 - rig.blend) * k;
+        if (rig.blend < 0.001) rig.blend = 0;
+      }
+      rig.pan.lerp(rig.goalPan, fastK);
+
+      currentTarget.copy(overview).lerp(root.localToWorld(rig.local.clone()), rig.blend);
+      currentTarget.add(rig.pan.clone().applyQuaternion(root.quaternion));
+      camera.position.copy(currentTarget).addScaledVector(offset, 1 / rig.zoom);
+      camera.lookAt(currentTarget);
+      camera.updateMatrixWorld(true);
+
+      const close = rig.zoom > 1.8;
+      if (close !== lastClose) {
+        lastClose = close;
+        setCloseUp(close);
+      }
+
+      const detailFocus: CameraFocus = rig.focus ?? { key: "person", kind: "person", label: "Your Person", track: "blue" };
+      const detailPoint = focusPoint ?? (simScene ? simScene.resolve(detailFocus, t) : null);
+      const cw = el.clientWidth || 680;
+      const ch = el.clientHeight || height;
+      const callout = focusCallout.current;
+
+      detailGroup.visible = close && !!detailPoint;
+      if (detailPoint && close) {
+        const st = stateRef.current;
+        const f = detailFocus;
+        const enc = f.encounterId ? st.resolvedEncounters.find((e) => e.id === f.encounterId) : undefined;
+        const encTime = enc ? (f.track === "red" ? enc.redEventTimeSec : enc.encounterTimeSec) : 0;
+        const incident = f.kind === "incident" || (f.kind === "event" && st.emergencyType !== "none" && detailPoint.distanceTo(
+          new THREE.Vector3(st.activeHazard.x, getLevelY(curEnvId, st.activeHazard.level, explode, totL) + 0.12, st.activeHazard.z),
+        ) < 0.08);
+        let color = f.track === "red" ? 0xdc2626 : 0x2563eb;
+        if (incident) color = st.emergencyType === "medical" ? 0x059669 : 0xdc2626;
+        if (enc) color = t + 1e-6 >= encTime ? (f.track === "red" ? 0xdc2626 : 0xd97706) : 0x64748b;
+        if (f.kind === "responder" || f.kind === "finish" || f.kind === "exit") color = 0x059669;
+
+        const world = root.localToWorld(detailPoint.clone());
+        const depth = Math.max(0.1, -world.clone().applyMatrix4(camera.matrixWorldInverse).z);
+        const unitsPerPixel = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * depth / ch;
+        const pixelRadius = cw < 500 ? 34 : 46;
+        detailGroup.position.copy(detailPoint);
+        detailGroup.position.y -= 0.04;
+        detailGroup.scale.setScalar((unitsPerPixel * pixelRadius) / 0.46);
+
+        const cycle = reduced ? 0.35 : (now % 1400) / 1400;
+        detailRingMat.color.setHex(color);
+        detailPulseMat.color.setHex(color);
+        detailFillMat.color.setHex(color);
+        detailPulse.scale.setScalar(1 + cycle * 0.85);
+        detailPulseMat.opacity = reduced ? 0.45 : 0.8 * (1 - cycle);
+
+        const smokeCue = (incident && st.emergencyType === "fire") || (enc?.type === "secondary-smoke" && t >= encTime);
+        const cueActive = incident || (enc ? t >= encTime : false);
+        cueParticles.forEach((m, i) => {
+          m.visible = cueActive;
+          if (!cueActive) return;
+          const phase = reduced ? i / cueParticles.length : ((now / 1800) + i / cueParticles.length) % 1;
+          const a = i * 2.399 + (reduced ? 0 : now * 0.0005);
+          const mat = m.material as THREE.MeshBasicMaterial;
+          if (smokeCue) {
+            m.position.set(Math.cos(a) * 0.22, 0.25 + phase * 1.25, Math.sin(a) * 0.22);
+            m.scale.setScalar(0.8 + phase * 2.2);
+            mat.color.setHex(0x64748b);
+            mat.opacity = 0.48 * (1 - phase);
+          } else {
+            m.position.set(Math.cos(a) * 0.46, 0.04 + Math.sin(phase * Math.PI) * 0.16, Math.sin(a) * 0.46);
+            m.scale.setScalar(0.65);
+            mat.color.setHex(color);
+            mat.opacity = reduced ? 0.8 : 0.35 + 0.6 * Math.sin(phase * Math.PI);
+          }
+        });
+
+        if (callout) {
+          const projected = world.project(camera);
+          const x = (projected.x * 0.5 + 0.5) * cw;
+          const y = (-projected.y * 0.5 + 0.5) * ch;
+          const onScreen = projected.z < 1 && x >= 0 && x <= cw && y >= 0 && y <= ch;
+          callout.hidden = !onScreen;
+          if (onScreen) {
+            let text = f.label;
+            if (f.kind === "finish") text = st.route.fn === "pass" ? "Custody handoff" : st.route.fn === "meetup" ? "Meet up" : "Destination";
+            if (enc) text = enc.shortLabel + " · " + (t + 1e-6 >= encTime ? "Active" : "Upcoming");
+            else if (f.kind === "person") text = f.track === "red" ? "Person without Pierce" : "Your Person";
+            const badge = formatMinSec(t) + " · " + text;
+            if (focusCalloutText.current && focusCalloutText.current.textContent !== badge) {
+              focusCalloutText.current.textContent = badge;
+            }
+            callout.style.setProperty("--cue", "#" + color.toString(16).padStart(6, "0"));
+            const bw = callout.offsetWidth || 160;
+            const bx = clampCam(x, bw / 2 + 8, Math.max(bw / 2 + 8, cw - bw / 2 - 8));
+            const by = clampCam(y - pixelRadius - 18, 112, ch - 150);
+            callout.style.transform = "translate(" + Math.round(bx - bw / 2) + "px, " + Math.round(by - 28) + "px)";
+          }
+        }
+      } else if (callout) {
+        callout.hidden = true;
+      }
+
+      const readout = rig.zoom.toFixed(1) + "×";
+      if (readout !== lastReadout) {
+        lastReadout = readout;
+        if (zoomReadout.current) zoomReadout.current.textContent = readout;
+      }
+      el.dataset.cameraZoom = rig.zoom.toFixed(3);
+      el.dataset.cameraTarget = currentTarget.toArray().map((v) => v.toFixed(3)).join(",");
+      el.dataset.cameraPosition = camera.position.toArray().map((v) => v.toFixed(3)).join(",");
+      el.dataset.cameraFocus = rig.focus?.key ?? "overview";
+      if (focusPoint) el.dataset.cameraFocusLocal = focusPoint.toArray().map((v) => v.toFixed(3)).join(",");
+      else delete el.dataset.cameraFocusLocal;
+
+      if (now - lastDataWrite > 150 && simScene) {
+        lastDataWrite = now;
+        const projectedPicks: Record<string, [number, number]> = {};
+        for (const pick of simScene.picks()) {
+          const v = root.localToWorld(pick.position.clone()).project(camera);
+          projectedPicks[pick.focus.key] = [
+            Math.round((v.x * 0.5 + 0.5) * cw),
+            Math.round((-v.y * 0.5 + 0.5) * ch),
+          ];
+        }
+        el.dataset.cameraPicks = JSON.stringify(projectedPicks);
+      }
+
       simScene?.layoutLabels();
       applySceneTheme();
       renderer.render(scene, camera);
@@ -2202,15 +2661,10 @@ export function InstrumentModel({
 
     api.current = {
       zoom: (d: number) => {
-        zoom = Math.min(2.2, Math.max(0.5, zoom + d));
-        renderFrame(performance.now(), false);
+        rig.goalZoom = clampCam(rig.goalZoom * Math.exp(d * 1.8), 0.5, 8);
+        rig.manual = true;
       },
-      reset: () => {
-        rotY = 0.42;
-        rotX = 0.24;
-        zoom = 1;
-        setExplodeUi(0.2);
-      },
+      reset: () => focusCallbacks.current.resetCamera(true),
       renderNow: () => renderFrame(performance.now(), false),
     };
 
@@ -2226,6 +2680,111 @@ export function InstrumentModel({
       const worldHit = new THREE.Vector3();
       if (!raycaster.ray.intersectPlane(groundPlane, worldHit)) return null;
       return root.worldToLocal(worldHit);
+    };
+
+    const pointers = new Map<number, { x: number; y: number }>();
+    let gestureStartX = 0;
+    let gestureStartY = 0;
+    let gestureMoved = false;
+    let gestureMulti = false;
+    let gesturePan = false;
+
+    const panBy = (dx: number, dy: number) => {
+      const dist = camera.position.distanceTo(currentTarget);
+      const upp = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * dist / Math.max(1, el.clientHeight || height);
+      const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).normalize();
+      const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1).normalize();
+      const delta = right.multiplyScalar(-dx * upp).add(up.multiplyScalar(dy * upp));
+      delta.applyQuaternion(root.quaternion.clone().invert());
+      rig.goalPan.add(delta);
+      const limit = 12;
+      if (rig.goalPan.length() > limit) rig.goalPan.setLength(limit);
+      rig.manual = true;
+    };
+
+    const selectAt = (e: PointerEvent) => {
+      updateNdc(e);
+      root.updateMatrixWorld(true);
+      camera.updateMatrixWorld(true);
+      raycaster.setFromCamera(pointerNdc, camera);
+      const rect = renderer.domElement.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const tolerance = e.pointerType === "touch" ? 25 : 18;
+
+      let best: CameraFocus | null = null;
+      let bestScore = Infinity;
+      for (const pick of simScene?.picks() ?? []) {
+        const v = root.localToWorld(pick.position.clone()).project(camera);
+        if (v.z < -1 || v.z > 1) continue;
+        const px = (v.x * 0.5 + 0.5) * rect.width;
+        const py = (-v.y * 0.5 + 0.5) * rect.height;
+        let d = Math.hypot(px - x, py - y);
+        if (pick.label && isShown(pick.label) && pick.label.scale.x > 0) {
+          const lv = pick.label.getWorldPosition(new THREE.Vector3()).project(camera);
+          const lw = (pick.label.userData.labelWidth as number) * 76 * (rect.width < 500 ? 0.82 : 1);
+          const lh = lw * 112 / 512;
+          const lx = (lv.x * 0.5 + 0.5) * rect.width + (0.5 - pick.label.center.x) * lw;
+          const ly = (-lv.y * 0.5 + 0.5) * rect.height - (0.5 - pick.label.center.y) * lh;
+          if (Math.abs(x - lx) <= lw / 2 && Math.abs(y - ly) <= lh / 2) d = Math.min(d, tolerance * 0.65);
+        }
+        if (d <= tolerance) {
+          const score = d + pick.priority * 3;
+          if (score < bestScore) {
+            bestScore = score;
+            best = pick.focus;
+          }
+        }
+      }
+      if (best) {
+        focusCallbacks.current.focusCamera(best);
+        return;
+      }
+
+      const hits = raycaster.intersectObjects([facilityGroup], true);
+      const hit = hits.find((h) => {
+        if (!(h.object as THREE.Mesh).isMesh || !isShown(h.object)) return false;
+        const mat = (h.object as THREE.Mesh).material;
+        const material = Array.isArray(mat) ? mat[0] : mat;
+        return !material || !material.transparent || material.opacity >= 0.15;
+      });
+      if (!hit) return;
+      const local = root.worldToLocal(hit.point.clone());
+      const st = stateRef.current;
+      const ud = hit.object.userData as {
+        level?: number; floorTag?: string; zoneLabel?: string;
+        isInstancedTower?: boolean; isInstancedGarage?: boolean; isInstancedShip?: boolean; startLevel?: number;
+      };
+      let level = ud.level;
+      if (hit.instanceId !== undefined && ud.startLevel !== undefined) level = ud.startLevel + hit.instanceId;
+
+      let nearest = st.env.nodes[0];
+      let nearestScore = Infinity;
+      for (const n of st.env.nodes) {
+        const ny = getLevelY(st.envId, n.level, st.explode, st.totalLevels);
+        const score = Math.hypot(n.x - local.x, n.z - local.z) + Math.abs(ny - local.y) * 2.2 +
+          (level !== undefined && !ud.isInstancedGarage && n.level !== level ? 1.5 : 0);
+        if (score < nearestScore) {
+          nearestScore = score;
+          nearest = n;
+        }
+      }
+      let label = nearest?.label ?? st.env.label;
+      if (ud.zoneLabel) {
+        const nearNode = nearest && Math.hypot(nearest.x - local.x, nearest.z - local.z) < 1.1;
+        const floor = level !== undefined
+          ? ud.isInstancedShip ? "Deck " + (level + 1) : ud.isInstancedGarage ? "P" + (level + 1) : ud.floorTag ?? "L" + (level + 1)
+          : "";
+        label = nearNode && nearest && (level === undefined || nearest.level === level)
+          ? nearest.label
+          : ud.zoneLabel + (floor ? " · " + floor : "");
+      }
+      focusCallbacks.current.focusCamera({
+        key: "point-" + local.x.toFixed(2) + "-" + local.y.toFixed(2) + "-" + local.z.toFixed(2),
+        kind: "point",
+        label,
+        point: [local.x, local.y, local.z],
+      });
     };
 
     const onDown = (e: PointerEvent) => {
@@ -2252,10 +2811,10 @@ export function InstrumentModel({
           if (hit.instanceId !== undefined && ud.startLevel !== undefined) {
             level = ud.startLevel + hit.instanceId;
             floorTag = ud.isInstancedShip
-              ? `Deck ${level + 1}`
+              ? "Deck " + (level + 1)
               : ud.isInstancedGarage
-                ? `P${level + 1}`
-                : `L${level + 1}`;
+                ? "P" + (level + 1)
+                : "L" + (level + 1);
           }
           callbacksRef.current.onInjectHazard({
             x: Number(localPt.x.toFixed(2)),
@@ -2279,9 +2838,21 @@ export function InstrumentModel({
         return;
       }
 
+      if (e.pointerType === "mouse" && e.button !== 0 && e.button !== 1 && e.button !== 2) return;
+      if (pointers.size === 0) {
+        gestureStartX = e.clientX;
+        gestureStartY = e.clientY;
+        gestureMoved = false;
+        gestureMulti = false;
+        gesturePan = stateRef.current.dragMode === "pan" || e.button === 1 || e.button === 2 || e.shiftKey;
+      }
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size > 1) {
+        gestureMulti = true;
+        gestureMoved = true;
+      }
+      try { renderer.domElement.setPointerCapture(e.pointerId); } catch { /* pointer may already be released */ }
       draggingOrbit = true;
-      lastX = e.clientX;
-      lastY = e.clientY;
     };
 
     const onMove = (e: PointerEvent) => {
@@ -2294,15 +2865,40 @@ export function InstrumentModel({
         }
         return;
       }
-      if (!draggingOrbit) return;
-      rotY += (e.clientX - lastX) * 0.008;
-      rotX = Math.max(-0.22, Math.min(0.8, rotX + (e.clientY - lastY) * 0.006));
-      lastX = e.clientX;
-      lastY = e.clientY;
-      renderFrame(performance.now(), false);
+      const previous = pointers.get(e.pointerId);
+      if (!previous) return;
+      const before = Array.from(pointers.values()).map((p) => ({ ...p }));
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (pointers.size >= 2) {
+        const after = Array.from(pointers.values());
+        const d0 = Math.hypot(before[1].x - before[0].x, before[1].y - before[0].y);
+        const d1 = Math.hypot(after[1].x - after[0].x, after[1].y - after[0].y);
+        if (d0 > 2 && d1 > 2) {
+          rig.goalZoom = clampCam(rig.goalZoom * (d1 / d0), 0.5, 8);
+        }
+        const mx = (after[0].x + after[1].x - before[0].x - before[1].x) / 2;
+        const my = (after[0].y + after[1].y - before[0].y - before[1].y) / 2;
+        panBy(mx, my);
+        rig.manual = true;
+        return;
+      }
+
+      const dx = e.clientX - previous.x;
+      const dy = e.clientY - previous.y;
+      const threshold = e.pointerType === "touch" ? 10 : 5;
+      if (!gestureMoved && Math.hypot(e.clientX - gestureStartX, e.clientY - gestureStartY) < threshold) return;
+      gestureMoved = true;
+      rig.manual = true;
+      if (gesturePan) {
+        panBy(dx, dy);
+      } else {
+        rig.goalY += dx * 0.008;
+        rig.goalX = Math.max(-0.22, Math.min(0.8, rig.goalX + dy * 0.006));
+      }
     };
 
-    const onUp = () => {
+    const onUp = (e: PointerEvent) => {
       if (draggingGarage && garageRootGroup) {
         draggingGarage = false;
         const dx = garageRootGroup.position.x - -1.0;
@@ -2313,12 +2909,39 @@ export function InstrumentModel({
         garageRootGroup.position.set(gx, 0, gz);
         callbacksRef.current.onDockGarage(nextSide);
       }
-      draggingOrbit = false;
+      if (!pointers.has(e.pointerId)) {
+        if (pointers.size === 0) draggingOrbit = false;
+        return;
+      }
+      pointers.delete(e.pointerId);
+      if (e.type !== "pointercancel" && !gestureMoved && !gestureMulti && e.button === 0) {
+        selectAt(e);
+      }
+      draggingOrbit = pointers.size > 0;
     };
+
+    const onWheel = (e: WheelEvent) => {
+      if (!stateRef.current.cameraLocked && !e.ctrlKey && !e.metaKey && !e.altKey) return;
+      e.preventDefault();
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1;
+      const delta = clampCam(e.deltaY * unit, -180, 180);
+      rig.goalZoom = clampCam(rig.goalZoom * Math.exp(-delta * (e.ctrlKey ? 0.008 : 0.0025)), 0.5, 8);
+      rig.manual = true;
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length >= 2 || stateRef.current.cameraLocked) {
+        if (e.cancelable) e.preventDefault();
+      }
+    };
+    const onContextMenu = (e: Event) => e.preventDefault();
 
     renderer.domElement.addEventListener("pointerdown", onDown);
     renderer.domElement.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    renderer.domElement.addEventListener("wheel", onWheel, { passive: false });
+    renderer.domElement.addEventListener("touchmove", onTouchMove, { passive: false });
+    renderer.domElement.addEventListener("contextmenu", onContextMenu);
 
     let visible = true;
     const io = new IntersectionObserver(([entry]) => {
@@ -2369,6 +2992,10 @@ export function InstrumentModel({
       renderer.domElement.removeEventListener("pointerdown", onDown);
       renderer.domElement.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      renderer.domElement.removeEventListener("wheel", onWheel);
+      renderer.domElement.removeEventListener("touchmove", onTouchMove);
+      renderer.domElement.removeEventListener("contextmenu", onContextMenu);
       scene.traverse((obj) => {
         if ((obj as THREE.Mesh).geometry) (obj as THREE.Mesh).geometry.dispose();
         const mat = (obj as THREE.Mesh).material;
@@ -2390,6 +3017,119 @@ export function InstrumentModel({
   useEffect(() => {
     if (!playing) api.current?.renderNow?.();
   }, [simTimeSec, playing]);
+
+  const hotspots = useMemo(() => venueHotspots(env), [env]);
+  const exitNode = useMemo(() => primaryExitNode(env, route), [env, route]);
+  const extraEvents = useMemo(
+    () => extraTimelineEvents(route, emergencyType, resolvedEncounters, encounterAlerts),
+    [route, emergencyType, resolvedEncounters, encounterAlerts],
+  );
+
+  useEffect(() => {
+    const rig = cameraRig.current!;
+    if (rig.envId === envId) return;
+    Object.assign(rig, createCameraRig(envId));
+    setCameraFocus(null);
+    setAutoFocus(false);
+    setCloseUp(false);
+  }, [envId]);
+
+  useEffect(() => {
+    if (!autoFocus) return;
+    const next = autoFocusAt(route, emergencyType, resolvedEncounters, encounterAlerts, simTimeSec);
+    const current = cameraRig.current!.focus;
+    if (!current || current.key !== next.key || current.label !== next.label) {
+      // Keep the user's zoom level while automatically following events.
+      const rig = cameraRig.current!;
+      rig.focus = next;
+      rig.manual = true;
+      rig.goalPan.set(0, 0, 0);
+      if (rig.goalZoom < 1.9) rig.goalZoom = 3.5;
+      setCameraFocus(next);
+    }
+  }, [autoFocus, route, emergencyType, resolvedEncounters, encounterAlerts, simTimeSec]);
+
+  const previousEncounterIds = useRef<string[]>([]);
+  useEffect(() => {
+    const previous = previousEncounterIds.current;
+    const ids = resolvedEncounters.map((e) => e.id);
+    previousEncounterIds.current = ids;
+    const added = resolvedEncounters.filter((e) => !previous.includes(e.id));
+    if (added.length > 0 && autoFocus) {
+      const enc = added[added.length - 1];
+      const f = { ...encounterFocus(enc, "blue"), auto: true };
+      cameraRig.current!.focus = f;
+      cameraRig.current!.goalPan.set(0, 0, 0);
+      cameraRig.current!.goalZoom = 3.5;
+      setCameraFocus(f);
+    }
+    const current = cameraRig.current!.focus;
+    if (current?.encounterId && !ids.includes(current.encounterId)) {
+      const f: CameraFocus = { key: "person", kind: "person", label: "Your Person", track: "blue" };
+      cameraRig.current!.focus = f;
+      setCameraFocus(f);
+    }
+    // Only react to changes in the stacked event list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resolvedEncounters]);
+
+  const inspectTimeline = (focus: CameraFocus, time: number) => {
+    seekSim(time);
+    if (autoFocus) {
+      const f = { ...focus, auto: true };
+      cameraRig.current!.focus = f;
+      cameraRig.current!.goalPan.set(0, 0, 0);
+      cameraRig.current!.goalZoom = 3.5;
+      cameraRig.current!.manual = true;
+      setCameraFocus(f);
+    } else {
+      focusCamera(focus);
+    }
+    const stage = mount.current;
+    if (stage) {
+      const rect = stage.getBoundingClientRect();
+      const visibleHeight = Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0);
+      if (visibleHeight < Math.min(rect.height, window.innerHeight) * 0.55) {
+        stage.scrollIntoView({
+          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+          block: "center",
+        });
+      }
+    }
+  };
+
+  const toggleAutoFocus = () => {
+    if (autoFocus) {
+      setAutoFocus(false);
+      return;
+    }
+    const f = autoFocusAt(route, emergencyType, resolvedEncounters, encounterAlerts, simClock.current);
+    focusCamera(f, false);
+    setAutoFocus(true);
+  };
+
+  const captionTrack: FocusTrack = cameraFocus?.track ?? "blue";
+  const captionSnap = captionTrack === "red" ? redSnap : blueSnap;
+  let captionText = `${captionSnap.floor} · ${captionSnap.activeEvent.title} — ${captionSnap.safe ? "Arrived" : captionSnap.status}`;
+  const captionEncounter = cameraFocus?.encounterId
+    ? resolvedEncounters.find((e) => e.id === cameraFocus.encounterId)
+    : resolvedEncounters.find((e) => {
+        const at = captionTrack === "red" ? e.redEventTimeSec : e.encounterTimeSec;
+        return simTimeSec >= at && simTimeSec <= at + Math.max(20, captionTrack === "red" ? e.redDelaySec : e.blueDelaySec);
+      });
+  const responderText = responseStatus(route, emergencyType, resolvedEncounters, encounterAlerts, simTimeSec);
+  if (captionEncounter) {
+    const at = captionTrack === "red" ? captionEncounter.redEventTimeSec : captionEncounter.encounterTimeSec;
+    captionText = simTimeSec + 1e-6 >= at
+      ? `Encounter: ${captionEncounter.shortLabel} · ${captionTrack === "red" ? captionEncounter.redFloor : captionEncounter.venueSpot} — ${responderText}`
+      : `Upcoming encounter: ${captionEncounter.shortLabel} at ${formatMinSec(at)} — ${captionSnap.status}`;
+  } else if (cameraFocus?.kind === "incident" || cameraFocus?.kind === "responder") {
+    captionText = `${emergencyType === "none" ? "Normal operations" : activeHazard.label} — ${responderText}`;
+  } else if (cameraFocus?.kind === "finish" && fn === "pass") {
+    captionText = blueSnap.safe
+      ? `Custody handoff completed at ${route.targetLabel}`
+      : `Custody handoff at ${route.targetLabel} — ${durationText(blueSnap.remainingSec)} remaining`;
+  }
 
   const normalAlarm = useMemo(
     () => getNormalAlarms(envId, emergencyType, activeHazard.label),
@@ -2967,7 +3707,7 @@ export function InstrumentModel({
                     <button
                       type="button"
                       className="event-chip-main"
-                      onClick={() => seekSim(enc.encounterTimeSec)}
+                      onClick={() => inspectTimeline(encounterFocus(enc, "blue"), enc.encounterTimeSec)}
                       title={`Jump timeline to T+${formatMinSec(enc.encounterTimeSec)}`}
                     >
                       <span className="mono">T+{formatMinSec(enc.encounterTimeSec)}</span>
@@ -3058,6 +3798,7 @@ export function InstrumentModel({
           </div>
 
           <div className="command-stage">
+          <div className={"cam-viewport" + (cameraLocked ? " is-locked" : "") + (dragMode === "pan" ? " is-pan" : "")}>
           <div
             className={"instrument-wrap demo-canvas-wrap tool-cursor-" + canvasTool}
             ref={mount}
@@ -3105,10 +3846,81 @@ export function InstrumentModel({
               {hero ? (
                 <span className="hud-pill hud-hero-controls">
                   <button type="button" onClick={toggleSim} aria-label={playing ? "Pause hero simulation" : "Play hero simulation"}>{playing ? "Pause" : "Play"}</button>
-                  <button type="button" onClick={() => api.current?.reset()} aria-label="Reset hero camera">Reset view</button>
+                  <button type="button" onClick={() => resetCamera(true)} aria-label="Reset hero camera">Reset view</button>
                 </span>
               ) : null}
             </div>
+          </div>
+
+          <div className="cam-overlay">
+            <div className="cam-readout">
+              <output ref={zoomReadout} className="cam-zoom mono" aria-label="Current 3D zoom">1.0×</output>
+              <span className="cam-focus" data-testid="camera-focus-label" title={focusText(cameraFocus)}>{focusText(cameraFocus)}</span>
+            </div>
+
+            <div className="cam-callout" ref={focusCallout} hidden>
+              <i aria-hidden="true" />
+              <span ref={focusCalloutText} />
+            </div>
+
+            <div className="cam-bottom">
+              {closeUp ? (
+                <div className={"cam-caption" + (captionTrack === "red" ? " is-red" : "")} data-testid="camera-caption" data-sim-time={simTimeSec.toFixed(2)}>
+                  <b className="mono">{formatMinSec(simTimeSec)}</b>
+                  <span>{captionText}</span>
+                </div>
+              ) : null}
+              <div className="cam-toolbar" role="toolbar" aria-label="3D camera controls">
+                <button type="button" className="cam-icon" onClick={() => zoomCamera(1.4)} aria-label="Zoom in" title="Zoom in">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                </button>
+                <button type="button" className="cam-icon" onClick={() => zoomCamera(1 / 1.4)} aria-label="Zoom out" title="Zoom out">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = dragMode === "orbit" ? "pan" : "orbit";
+                    setDragMode(next);
+                    if (next === "pan" && window.matchMedia("(pointer: coarse)").matches) setCameraLocked(true);
+                  }}
+                  aria-label={dragMode === "orbit" ? "Camera mode: Orbit. Switch to Pan" : "Camera mode: Pan. Switch to Orbit"}
+                  title="Switch between orbit and pan. Right-drag or Shift-drag also pans."
+                >
+                  {dragMode === "orbit" ? "Orbit" : "Pan"}
+                </button>
+                <button type="button" onClick={() => resetCamera(false)} aria-label="Reset View" title="Reset to full venue overview">
+                  <span className="cam-desktop-text">Reset View</span><span className="cam-mobile-text">Reset</span>
+                </button>
+                <button type="button" className="cam-auto" onClick={toggleAutoFocus} aria-pressed={autoFocus} aria-label="Auto-Focus Events" title="Automatically follow timeline events">
+                  <span className="cam-desktop-text">Auto-Focus Events</span><span className="cam-mobile-text">Auto-Focus</span>
+                </button>
+                <button
+                  type="button"
+                  className="cam-lock"
+                  onClick={() => setCameraLocked((v) => !v)}
+                  aria-pressed={cameraLocked}
+                  aria-label="Lock 3D View"
+                  title={cameraLocked ? "3D view locked: scroll or swipe to manipulate the model. Click to release page scrolling." : "Lock 3D view to zoom with the mouse wheel and drag in every direction. Trackpad pinch always zooms."}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" /><path d={cameraLocked ? "M8 10V7a4 4 0 0 1 8 0v3" : "M8 10V7a4 4 0 0 1 7.5-2"} /></svg>
+                  <span className="cam-desktop-text">{cameraLocked ? "3D View Locked" : "Lock 3D View"}</span>
+                  <span className="cam-mobile-text">{cameraLocked ? "Unlock" : "Lock 3D"}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+          </div>
+
+          <div className="cam-chips" role="group" aria-label="Quick-focus areas">
+            <button type="button" aria-pressed={!cameraFocus} onClick={(e) => { resetCamera(false); e.currentTarget.parentElement?.scrollTo({ left: 0, behavior: "auto" }); }}>Overview</button>
+            <button type="button" aria-pressed={cameraFocus?.key === "incident"} onClick={() => focusCamera({ key: "incident", kind: "incident", label: emergencyType === "none" ? "No active incident" : activeHazard.label })}>Active Incident</button>
+            <button type="button" aria-pressed={cameraFocus?.key === "person"} onClick={() => focusCamera({ key: "person", kind: "person", label: "Your Person", track: "blue" })}>Your Person</button>
+            <button type="button" aria-pressed={cameraFocus?.key === "responder"} onClick={() => focusCamera({ key: "responder", kind: "responder", label: "Responder", track: "blue" })}>Responder</button>
+            <button type="button" aria-pressed={cameraFocus?.key === "exit"} onClick={() => focusCamera({ key: "exit", kind: "exit", label: exitNode?.label ?? "Primary Exit", nodeId: exitNode?.id })}>Primary Exit / Stairwell</button>
+            {hotspots.map((h) => (
+              <button key={h.key} type="button" aria-pressed={cameraFocus?.key === h.key} onClick={() => focusCamera({ key: h.key, kind: "node", label: h.label, nodeId: h.nodeId })}>{h.label}</button>
+            ))}
           </div>
           </div>
 
@@ -3127,13 +3939,13 @@ export function InstrumentModel({
             <button className="btn" type="button" onClick={handleNextStep}>
               Next Step
             </button>
-            <button className="btn" type="button" onClick={() => api.current?.zoom(0.16)}>
+            <button className="btn" type="button" onClick={() => zoomCamera(1.35)}>
               Zoom +
             </button>
-            <button className="btn" type="button" onClick={() => api.current?.zoom(-0.16)}>
+            <button className="btn" type="button" onClick={() => zoomCamera(1 / 1.35)}>
               Zoom −
             </button>
-            <button className="btn" type="button" onClick={() => api.current?.reset()}>
+            <button className="btn" type="button" onClick={() => resetCamera(true)}>
               Reset
             </button>
             {totalLevels > 1 ? (
@@ -3179,6 +3991,23 @@ export function InstrumentModel({
                 onToggle={toggleSim}
                 onRestart={restartSim}
                 onSeek={seekSim}
+                onInspectEvent={(ev, track) => inspectTimeline(timelineFocus(ev, track), ev.startSec)}
+                onInspectEncounter={(id, track) => {
+                  const enc = resolvedEncounters.find((e) => e.id === id);
+                  if (enc) inspectTimeline(encounterFocus(enc, track), track === "red" ? enc.redEventTimeSec : enc.encounterTimeSec);
+                }}
+                onInspectFinish={(track) => {
+                  const time = track === "red" ? route.timeline.withoutPierceSec : route.timeline.withPierceSec;
+                  inspectTimeline({
+                    key: "finish-" + track,
+                    kind: "finish",
+                    label: track === "blue" && fn === "pass" ? "Custody handoff" : track === "blue" ? route.targetLabel : "Secondary exit arrival",
+                    track,
+                    time,
+                  }, time);
+                }}
+                extraEvents={extraEvents}
+                onInspectExtra={(ev) => inspectTimeline(ev.focus, ev.timeSec)}
                 encounterPins={resolvedEncounters.map((enc) => ({
                   id: enc.id,
                   timeSec: enc.encounterTimeSec,

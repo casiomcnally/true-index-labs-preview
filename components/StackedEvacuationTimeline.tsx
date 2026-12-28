@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { ExtraTimelineEvent } from "@/lib/cameraFocus";
 import {
   formatDuration,
   formatMinSec,
@@ -207,6 +208,11 @@ type Props = {
   onRestart: () => void;
   onSeek: (sec: number) => void;
   encounterPins?: TimelineEncounterPin[];
+  onInspectEvent?: (ev: TimelineEvent, track: Track) => void;
+  onInspectEncounter?: (id: string, track: Track) => void;
+  onInspectFinish?: (track: Track) => void;
+  extraEvents?: ExtraTimelineEvent[];
+  onInspectExtra?: (ev: ExtraTimelineEvent) => void;
 };
 
 export function SimPlaybackControls({
@@ -310,6 +316,13 @@ export function StackedEvacuationTimeline(props: Props) {
             <div
               key={ev.id}
               className="dt-segment"
+              data-testid={"timeline-segment-" + track}
+              onClick={(e) => {
+                if (!props.onInspectEvent) return;
+                e.stopPropagation();
+                setInspected({ track, id: ev.id });
+                props.onInspectEvent(ev, track);
+              }}
               style={{
                 left: (ev.startSec / Math.max(1, endSec)) * 100 + "%",
                 width: (ev.durationSec / Math.max(1, endSec)) * 100 + "%",
@@ -342,6 +355,11 @@ export function StackedEvacuationTimeline(props: Props) {
               return (
                 <div key={`${track}-${pin.id}`}>
                   <span
+                    onClick={(e) => {
+                      if (!props.onInspectEncounter) return;
+                      e.stopPropagation();
+                      props.onInspectEncounter(pin.id, track);
+                    }}
                     className={"dt-encounter-dot" + (track === "red" ? " is-red" : pin.acknowledged ? " is-confirmed" : pin.alerted ? " is-alerted" : "")}
                     style={{ left: pinX }}
                     aria-hidden="true"
@@ -353,7 +371,8 @@ export function StackedEvacuationTimeline(props: Props) {
                     data-testid={track === "blue" ? "blue-timeline-encounter-pin" : "red-timeline-encounter-pin"}
                     onClick={(e) => {
                       e.stopPropagation();
-                      onSeek(tVal);
+                      if (props.onInspectEncounter) props.onInspectEncounter(pin.id, track);
+                      else onSeek(tVal);
                     }}
                     title={`Jump to T+${formatMinSec(tVal)} · ${pin.label}`}
                   >
@@ -406,8 +425,24 @@ export function StackedEvacuationTimeline(props: Props) {
           if (c.finish) {
             return (
               <div key={c.key}>
-                <div className="dt-pin dt-pin-finish" style={{ left: c.x, top: layout.rail }} />
-                <div className="dt-finish" style={{ left: c.left, top: c.top, width: c.w, height: c.h }}>
+                <div
+                  className={"dt-pin dt-pin-finish" + (props.onInspectFinish ? " dt-pin-clickable" : "")}
+                  style={{ left: c.x, top: layout.rail }}
+                  onClick={(e) => { if (props.onInspectFinish) { e.stopPropagation(); props.onInspectFinish("blue"); } }}
+                />
+                <div
+                  className={"dt-finish" + (props.onInspectFinish ? " dt-pin-clickable" : "")}
+                  style={{ left: c.left, top: c.top, width: c.w, height: c.h }}
+                  role={props.onInspectFinish ? "button" : undefined}
+                  tabIndex={props.onInspectFinish ? 0 : undefined}
+                  onClick={(e) => { if (props.onInspectFinish) { e.stopPropagation(); props.onInspectFinish("blue"); } }}
+                  onKeyDown={(e) => {
+                    if (props.onInspectFinish && (e.key === "Enter" || e.key === " ")) {
+                      e.preventDefault();
+                      props.onInspectFinish("blue");
+                    }
+                  }}
+                >
                   ✓ SAFE AT MUSTER · {formatMinSec(timeline.withPierceSec)}
                 </div>
               </div>
@@ -420,11 +455,19 @@ export function StackedEvacuationTimeline(props: Props) {
           return (
             <div key={c.key}>
               <div
-                className={"dt-pin" + (isActive ? " is-active" : "")}
+                className={"dt-pin" + (isActive ? " is-active" : "") + (props.onInspectEvent ? " dt-pin-clickable" : "")}
                 style={{ left: c.x, top: layout.rail, background: color }}
+                title={formatMinSec(ev.startSec) + " · " + ev.title}
+                onClick={(e) => {
+                  if (!props.onInspectEvent) return;
+                  e.stopPropagation();
+                  setInspected({ track, id: ev.id });
+                  props.onInspectEvent(ev, track);
+                }}
               />
               <button
                 type="button"
+                data-testid={"timeline-event-" + track}
                 className={"dt-callout" + (isActive ? " is-active" : "") + (isInspected ? " is-inspected" : "")}
                 style={{ left: c.left, top: c.top, width: c.w, height: c.h, borderTopColor: color }}
                 title={`${formatMinSec(ev.startSec)}–${formatMinSec(ev.endSec)} · ${ev.title}. ${ev.detail}`}
@@ -433,7 +476,8 @@ export function StackedEvacuationTimeline(props: Props) {
                 onClick={(e) => {
                   e.stopPropagation();
                   setInspected({ track, id: ev.id });
-                  onSeek(ev.startSec);
+                  if (props.onInspectEvent) props.onInspectEvent(ev, track);
+                  else onSeek(ev.startSec);
                 }}
               >
                 <span className="dt-callout-top">
@@ -446,7 +490,10 @@ export function StackedEvacuationTimeline(props: Props) {
           );
         })}
         {track === "red" ? (
-          <div className="dt-pin dt-pin-red-end" style={{ left: endX, top: layout.rail }} title={`Without Pierce arrival · ${formatMinSec(endSec)}`} />
+          <div
+                  onClick={(e) => { if (props.onInspectFinish) { e.stopPropagation(); props.onInspectFinish("red"); } }}
+                  className={"dt-pin dt-pin-red-end" + (props.onInspectFinish ? " dt-pin-clickable" : "")}
+                  style={{ left: endX, top: layout.rail }} title={`Without Pierce arrival · ${formatMinSec(endSec)}`} />
         ) : (
           <div className="dt-finish-stem" style={{ left: endX, top: layout.rail, height: layout.savedTop + layout.savedHeight - layout.rail }} />
         )}
@@ -555,6 +602,25 @@ export function StackedEvacuationTimeline(props: Props) {
           aria-valuetext={formatMinSec(simTimeSec)}
         />
       </label>
+
+      {props.extraEvents && props.extraEvents.length > 0 ? (
+        <div className="dt-extra-events" role="group" aria-label="Response and handoff events">
+          <span className="dt-extra-title">Response &amp; handoffs</span>
+          {props.extraEvents.map((ev) => (
+            <button
+              type="button"
+              key={ev.id}
+              className={"dt-extra-event" + (Math.abs(simTimeSec - ev.timeSec) < 0.5 ? " is-active" : "")}
+              data-testid="timeline-response-event"
+              onClick={() => props.onInspectExtra?.(ev)}
+              title={"Show in 3D at T+" + formatMinSec(ev.timeSec)}
+            >
+              <span className="mono">{formatMinSec(ev.timeSec)}</span>
+              {ev.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       <div className="dt-status" title={detailEvent ? `${detailEvent.title}: ${detailEvent.detail}` : undefined}>
         {detailEvent ? (

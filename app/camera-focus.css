@@ -1,0 +1,174 @@
+
+.cam-viewport { position: relative; isolation: isolate; overflow: hidden; }
+.cam-overlay { position: absolute; inset: 0; z-index: 4; pointer-events: none; color: var(--ink); }
+.cam-readout {
+  position: absolute;
+  top: 62px;
+  left: max(16px, env(safe-area-inset-left, 0px));
+  max-width: min(62%, 620px);
+  display: flex; align-items: center; gap: 9px;
+  padding: 5px 12px 5px 5px;
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  background: var(--glass);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--shadow);
+  font-size: 12px; font-weight: 550; line-height: 1.3;
+}
+.cam-zoom {
+  flex: none; min-width: 42px; padding: 4px 7px; border-radius: 8px;
+  background: var(--ink); color: var(--on-ink); text-align: center;
+  font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums;
+}
+.cam-focus { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cam-bottom {
+  position: absolute; left: max(12px, env(safe-area-inset-left, 0px));
+  right: max(12px, env(safe-area-inset-right, 0px));
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+}
+.cam-toolbar {
+  display: flex; align-items: center; justify-content: center; gap: 3px;
+  max-width: 100%; padding: 5px;
+  border: 1px solid var(--glass-border); border-radius: 16px;
+  background: var(--glass); backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  box-shadow: var(--shadow-float); pointer-events: auto;
+}
+html body .cam-toolbar button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-width: 40px; min-height: 40px; padding: 0 12px;
+  border: 0; border-radius: 11px; background: transparent; color: var(--ink);
+  font: inherit; font-size: 12px; font-weight: 550; white-space: nowrap;
+  cursor: pointer; touch-action: manipulation;
+}
+html body .cam-toolbar button:hover { background: var(--surface-subtle); }
+html body .cam-toolbar button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+html body .cam-toolbar button:focus-visible,
+html body .cam-chips button:focus-visible,
+html body .dt-extra-event:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+.cam-toolbar svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+html body .cam-toolbar .cam-icon { padding: 0; }
+.cam-mobile-text { display: none; }
+
+.cam-caption {
+  display: flex; align-items: baseline; gap: 9px;
+  width: fit-content; max-width: min(100%, 720px);
+  padding: 9px 13px; border-radius: 12px;
+  border: 1px solid var(--glass-border); border-left: 3px solid #2563eb;
+  background: var(--glass); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--shadow); color: var(--ink);
+  font-size: 12px; line-height: 1.4;
+}
+.cam-caption.is-red { border-left-color: #dc2626; }
+.cam-caption b { flex: none; font-variant-numeric: tabular-nums; }
+.cam-callout {
+  position: absolute; top: 0; left: 0;
+  display: flex; align-items: center; gap: 7px;
+  max-width: min(280px, calc(100% - 16px));
+  min-height: 28px; padding: 5px 11px;
+  border-radius: 999px; border: 1px solid var(--cue, #2563eb);
+  background: var(--surface); color: var(--ink);
+  box-shadow: var(--shadow-float);
+  font-size: 11.5px; font-weight: 650; line-height: 1.2;
+  will-change: transform;
+}
+.cam-callout[hidden] { display: none; }
+.cam-callout i { width: 8px; height: 8px; border-radius: 50%; background: var(--cue, #2563eb); flex: none; }
+.cam-callout span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.cam-chips {
+  display: flex; flex-wrap: wrap; gap: 6px;
+  padding: 10px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px));
+  border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline);
+  background: var(--surface);
+}
+html body .cam-chips button {
+  flex: none; min-height: 34px; padding: 5px 12px;
+  border: 1px solid var(--hairline-strong); border-radius: 999px;
+  background: var(--surface); color: var(--ink-secondary);
+  font: inherit; font-size: 12px; font-weight: 500;
+  cursor: pointer; white-space: nowrap; touch-action: manipulation;
+}
+html body .cam-chips button:hover { border-color: var(--ink-secondary); color: var(--ink); }
+html body .cam-chips button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+
+html body .cam-viewport .instrument-wrap canvas { touch-action: pan-y; cursor: grab; }
+html body .cam-viewport.is-locked .instrument-wrap canvas { touch-action: none; }
+html body .cam-viewport.is-pan .instrument-wrap canvas { cursor: move; }
+html body .cam-viewport .instrument-wrap canvas:active { cursor: grabbing; }
+
+html body .cam-viewport .stage-hud-bottom {
+  position: absolute; top: 62px; right: 16px; left: auto;
+  justify-content: flex-end; max-width: calc(36% - 16px);
+}
+html body .command-hero-venue .cam-viewport .stage-hud-bottom { max-width: calc(100% - 32px); }
+
+.dt-pin-clickable { pointer-events: auto !important; cursor: pointer; }
+.dt-pin.dt-pin-clickable::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; }
+.dt-segment { cursor: pointer; }
+.dt-encounter-dot { pointer-events: auto; cursor: pointer; }
+.dt-extra-events { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.dt-extra-title { font-size: 11px; font-weight: 650; color: var(--muted); margin-right: 3px; }
+html body .dt-extra-event {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 32px; padding: 4px 10px;
+  border: 1px solid var(--hairline-strong); border-radius: 999px;
+  background: var(--surface); color: var(--ink-secondary);
+  font: inherit; font-size: 11px; cursor: pointer; touch-action: manipulation;
+}
+html body .dt-extra-event:hover, html body .dt-extra-event.is-active { border-color: #059669; color: var(--ink); background: var(--surface-subtle); }
+.dt-extra-event .mono { color: var(--green-text); font-weight: 650; }
+
+@media (max-width: 1100px) {
+  .cam-readout { max-width: calc(100% - 32px); }
+  html body .cam-viewport .stage-hud-bottom { display: none; }
+  html body .command-hero-venue .cam-viewport .stage-hud-bottom {
+    display: flex; top: auto; bottom: 70px; right: 12px; left: auto;
+  }
+}
+@media (max-width: 720px) {
+  html body .cam-viewport .instrument-wrap.demo-canvas-wrap,
+  html body .command-hero-venue .cam-viewport .instrument-wrap.demo-canvas-wrap { height: 540px; }
+  .cam-readout {
+    top: 48px; left: max(8px, env(safe-area-inset-left, 0px));
+    right: max(8px, env(safe-area-inset-right, 0px));
+    max-width: none; font-size: 11.5px;
+  }
+  .cam-focus { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .cam-bottom {
+    left: max(8px, env(safe-area-inset-left, 0px));
+    right: max(8px, env(safe-area-inset-right, 0px));
+    bottom: max(8px, env(safe-area-inset-bottom, 0px));
+    gap: 6px;
+  }
+  .cam-toolbar { width: 100%; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; padding: 4px; }
+  html body .cam-toolbar button:nth-child(3),
+  html body .cam-toolbar button:nth-child(4) { grid-column: span 2; }
+  html body .cam-toolbar button { min-width: 42px; min-height: 42px; padding: 0 5px; font-size: 11.5px; }
+  html body .cam-toolbar .cam-auto { grid-column: span 4; }
+  html body .cam-toolbar .cam-lock { grid-column: span 2; }
+  .cam-desktop-text { display: none; }
+  .cam-mobile-text { display: inline; }
+  .cam-caption { width: 100%; box-sizing: border-box; font-size: 11.5px; padding: 8px 10px; }
+  .cam-chips {
+    flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain;
+    padding: 8px; scrollbar-width: thin; -webkit-overflow-scrolling: touch;
+  }
+  html body .cam-chips button { min-height: 42px; padding: 6px 13px; }
+  html body .command-hero-venue .cam-viewport .stage-hud-bottom { bottom: 112px; right: 8px; }
+  .dt-extra-events { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; max-width: 100%; }
+  .dt-extra-title { flex: none; }
+  html body .dt-extra-event { flex: none; min-height: 42px; }
+}
+@media (pointer: coarse) {
+  html body .cam-toolbar button, html body .cam-chips button, html body .dt-extra-event { min-height: 42px; min-width: 42px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cam-callout, .cam-toolbar, .cam-caption { transition: none; animation: none; }
+}
+
+html body .cam-readout,
+html body .cam-caption,
+html body .cam-toolbar { background: color-mix(in srgb, var(--surface) 92%, transparent); }
