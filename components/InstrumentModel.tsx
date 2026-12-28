@@ -1,6 +1,5 @@
 "use client";
 import { CompactDisclaimer } from "@/components/CompactDisclaimer";
-import { PierceFeatureStrip } from "@/components/PierceFeatureStrip";
 import { ScenarioEstimates } from "@/components/ScenarioEstimates";
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -5353,7 +5352,6 @@ export function InstrumentModel({
         </div>
 
       </div>
-      {unified && waypointSlot ? <PierceFeatureStrip /> : null}
     </div>
   );
 }

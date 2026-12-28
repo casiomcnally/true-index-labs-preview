@@ -22,9 +22,9 @@ export const PRODUCT_RULES = [
 ];
 
 export const NAV = [
-  { href: "/#overlay-studio", label: "Overlay" },
-  { href: "/#venue-builds", label: "3D Lab" },
-  { href: "/#pierce-pass", label: "Pierce Pass" },
-  { href: "/#licensing", label: "Licensing" },
+  { href: "/?for=families", label: "Families" },
+  { href: "/?for=venues", label: "Venues" },
+  { href: "/?for=responders", label: "Responders" },
+  { href: "/studio", label: "Studio" },
   { href: "/contact", label: "Contact" },
 ];

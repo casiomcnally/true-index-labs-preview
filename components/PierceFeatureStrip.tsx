@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import "@/app/feature-strip.css";
 
-type Mode = "everyday" | "emergency";
+export type Mode = "everyday" | "emergency";
 
 /* ------------------------------------------------------------------ */
 /* Card 1 — Emergency Response Coordination (Super Sky Command)        */
@@ -85,7 +85,7 @@ function actionLabel(scenario: Scenario, step: number): string {
   return "Advance Zone Clearance";
 }
 
-function ResponderCard({ mode }: { mode: Mode }) {
+export function ResponderCard({ mode }: { mode: Mode }) {
   const [scenario, setScenario] = useState<Scenario>("headcount");
   const [step, setStep] = useState(0);
   const zones = INITIAL[scenario].map((z) => advanceZone(z, step));
@@ -188,7 +188,7 @@ const MEET_STEPS = [
   { label: "3. Exact Floor & Room", dist: "6 m", bearing: "→", cue: "Floor change cue: take lift to Floor 3 · Room 312", a: [192, 57], b: [214, 57], mid: [252, 55] },
 ] as const;
 
-function MeetupCard({ mode }: { mode: Mode }) {
+export function MeetupCard({ mode }: { mode: Mode }) {
   const [step, setStep] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [secs, setSecs] = useState(29 * 60 + 45);
@@ -336,7 +336,7 @@ const WAITS = [
   { name: "Orbit Carousel", min: 5, level: 0.2 },
 ];
 
-function ConstellationCard({ mode }: { mode: Mode }) {
+export function ConstellationCard({ mode }: { mode: Mode }) {
   const [phase, setPhase] = useState<ParkPhase>("together");
   const [meetPin, setMeetPin] = useState(false);
 

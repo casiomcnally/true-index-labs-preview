@@ -8,6 +8,36 @@ const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 10
 const venues = Object.entries(benchmark.venues);
 const buckets = benchmark.lookup_buckets as Record<string, number>;
 
+export function FieldTestingCompact() {
+  return (
+    <section className="til-minimal-proof" id="field-testing" aria-label="Real-world field testing" data-testid="field-testing-compact">
+      <div className="shell til-minimal-proof-inner">
+        <p className="til-minimal-proof-line">
+          <strong>Real-life tested across multiple devices on land and at sea</strong> — 83+ hours of real-world data and 30M+ data points powering 120M+ simulations.{" "}
+          <CompactDisclaimer
+            summary="Verified land & sea field-test breakdown"
+            title="Real-World Multi-Device Field Data & Simulations"
+            asteriskOnly
+            label="Real-world field-test data details"
+            testId="field-testing-trigger"
+          >
+            <p>
+              <strong>Real-world multi-device field data (land &amp; sea):</strong> Over 83 hours of non-overlapping multi-device recordings and over 30 million 100 Hz motion sample epochs plus 107,199 Pierce Pass field-log rows collected across commercial venues on land and aboard vessels at sea in December 2026 (including 69.59 summed hours / 24.94M sample epochs across 4 phones in the final sea-to-port batch and 14+ hours / 5.06M sample epochs across multi-phone land and port trials).
+            </p>
+            <p>
+              <strong>Simulation suite:</strong> 120,000,000 audited 3D venue Monte Carlo trials (20,000,000 per venue across 6 venue models) informing precomputed route responses.
+            </p>
+            <p>
+              Anonymized independent field-test data, separate from simulated benchmarks. {field.anonymization} Pierce is designed to assist responders and operators; results do not predict or assure the outcome of any real incident.
+            </p>
+            <ul>{[...field.final_limitations, ...field.replay_limitations].map((l) => <li key={l}>{l}</li>)}</ul>
+          </CompactDisclaimer>
+        </p>
+      </div>
+    </section>
+  );
+}
+
 export function PierceBuild36Validation() {
   return (
     <>
