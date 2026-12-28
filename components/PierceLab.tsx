@@ -139,7 +139,7 @@ function VenueLab({ data, compact }: { data: SimFile; compact: boolean }) {
   const selected = multi.venues[venueKey].configurations[multi.default_configuration];
 
   return (
-    <div className="lab-grid">
+    <div className="lab-grid bp-lab-grid">
       <div className="panel">
         <div className="panel-pad" style={{ paddingBottom: 0 }}>
           <span className="badge badge-amber">{scenario.display_label}</span>
@@ -152,6 +152,7 @@ function VenueLab({ data, compact }: { data: SimFile; compact: boolean }) {
           time={clock.time}
           showCep={showCep}
           showRoutes={showRoutes}
+          onRoutesChange={setShowRoutes}
           showHazards={showHazards}
           baseline={baseline}
           commandView={commandView}

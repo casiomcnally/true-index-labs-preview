@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BlueprintShowcase } from "@/components/BlueprintSimCanvas";
 import { PiercePassShowcase } from "@/components/PiercePassShowcase";
 
 export default function ProductsPage() {
@@ -41,6 +42,7 @@ export default function ProductsPage() {
       </section>
 
       <PiercePassShowcase variant="full" />
+      <BlueprintShowcase />
     </>
   );
 }

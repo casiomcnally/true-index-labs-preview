@@ -6,7 +6,6 @@ import { SimCanvas } from "@/components/SimCanvas";
 import { useSimClock } from "@/components/useSimClock";
 import { loadSim } from "@/lib/load";
 import { sampleScenario } from "@/lib/playback";
-import { clockText } from "@/lib/commandUi";
 import type { SimFile } from "@/lib/types";
 
 function HeroMap() {
@@ -24,12 +23,6 @@ function HeroMap() {
     <div className="hero-map">
       <div className="hero-map-stage">
         <SimCanvas scenario={data.scenario} mode="venue" time={clock.time} showCep showRoutes showHazards />
-        <div className="stage-hud">
-          <div className="stage-hud-top">
-            <span className="hud-pill hud-clock"><i className={clock.playing ? "is-live" : ""} />{clockText(clock.time)}</span>
-            <span className="hud-pill">{data.scenario.display_label}</span>
-          </div>
-        </div>
       </div>
       <div className="sim-hud">
         <strong>{sample.discrete.title}</strong>
@@ -47,9 +40,9 @@ export function HeroSim() {
       <div className="hero-view-switch">
         <div className="hero-view-segment" role="group" aria-label="Hero visualization">
           <button type="button" aria-pressed={view === "3d"} onClick={() => setView("3d")}>3D view</button>
-          <button type="button" aria-pressed={view === "map"} onClick={() => setView("map")}>Telemetry map</button>
+          <button type="button" aria-pressed={view === "map"} onClick={() => setView("map")}>Museum blueprint</button>
         </div>
-        <span>Drag to orbit · Illustrative simulation</span>
+        <span>{view === "3d" ? "Drag to orbit" : "Tap to explore"} · Illustrative simulation</span>
       </div>
     </div>
   );

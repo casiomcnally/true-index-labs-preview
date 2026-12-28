@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { sampleScenario } from "@/lib/playback";
 import type { Scenario, Vec3 } from "@/lib/types";
+import { BlueprintSimCanvas } from "@/components/BlueprintSimCanvas";
 
 type Mode = "venue" | "maritime" | "fec" | "cuas";
 
@@ -19,6 +20,7 @@ type Props = {
   showPerimeters?: boolean;
   commandView?: boolean;
   constellation?: boolean;
+  onRoutesChange?: (show: boolean) => void;
 };
 
 function project(p: Vec3 | number[], w: number, h: number, pad: number) {
@@ -68,7 +70,12 @@ function drawHudTag(ctx: CanvasRenderingContext2D, text: string, x: number, y: n
   ctx.fillText(text, x + padX, y);
 }
 
-export function SimCanvas({
+export function SimCanvas(props: Props) {
+  if (props.mode === "venue") return <BlueprintSimCanvas {...props} />;
+  return <LegacySimCanvas {...props} />;
+}
+
+function LegacySimCanvas({
   scenario,
   mode,
   time,
