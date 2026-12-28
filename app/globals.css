@@ -1667,3 +1667,145 @@ th {
   background: var(--surface);
   border-left: 3px solid var(--charcoal);
 }
+
+/* === PARAMETRIC FACILITY CONFIGURATOR & 3D TOOL STRIP === */
+.cfg-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--hairline);
+  background: var(--surface-subtle);
+}
+.cfg-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cfg-label {
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.cfg-stepper {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+.cfg-val {
+  min-width: 28px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.cfg-dock-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.cfg-btn {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cfg-stepper .cfg-btn {
+  border: 0;
+  border-radius: 0;
+}
+.cfg-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.cfg-btn.active,
+.cfg-pill.active {
+  background: var(--charcoal);
+  border-color: var(--charcoal);
+  color: #ffffff;
+}
+.cfg-pill {
+  min-height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 520;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tool-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--hairline);
+}
+.tool-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tool-btn {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--hairline-strong);
+  background: var(--surface);
+  color: var(--ink-secondary);
+  font-size: 12.5px;
+  font-weight: 520;
+  cursor: pointer;
+}
+.tool-btn.active {
+  background: var(--charcoal);
+  border-color: var(--charcoal);
+  color: #ffffff;
+}
+.tool-btn-danger.active {
+  background: var(--vermilion);
+  border-color: var(--vermilion);
+  color: #ffffff;
+}
+.tool-run-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+.tool-hint {
+  padding: 8px 14px;
+  background: var(--amber-bg);
+  border-bottom: 1px solid var(--amber-border);
+  color: #78350f;
+  font-size: 12.5px;
+}
+.tool-cursor-inject canvas {
+  cursor: crosshair;
+}
+.tool-cursor-drag-garage canvas {
+  cursor: grab;
+}
+.tool-cursor-drag-garage canvas:active {
+  cursor: grabbing;
+}

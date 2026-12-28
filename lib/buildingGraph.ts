@@ -1,6 +1,43 @@
-export type EnvironmentId = "building" | "ship" | "daycare";
+export type EnvironmentId = "building" | "ship" | "hospital" | "arena" | "museum" | "daycare";
+export type ArenaScale = "compact" | "pro" | "mega";
 export type PierceFunction = "guidance" | "meetup" | "pass";
 export type EmergencyType = "none" | "fire" | "threat" | "structural" | "medical";
+export type GarageDockSide = "east" | "west" | "south" | "north";
+export type DaycareScale = "compact" | "standard" | "multiwing";
+
+export type FacilityConfig = {
+  buildingFloors: number; // 2..100
+  garageEnabled: boolean;
+  garageDecks: number; // 1..8
+  garageSide: GarageDockSide;
+  shipDecks: number; // 3..20
+  shipDocked: boolean;
+  hospitalFloors: number; // 3..12
+  arenaScale: ArenaScale;
+  museumFloors: number; // 2..5
+  daycareScale: DaycareScale;
+};
+
+export const DEFAULT_FACILITY_CONFIG: FacilityConfig = {
+  buildingFloors: 6,
+  garageEnabled: true,
+  garageDecks: 4,
+  garageSide: "east",
+  shipDecks: 11,
+  shipDocked: true,
+  hospitalFloors: 6,
+  arenaScale: "pro",
+  museumFloors: 3,
+  daycareScale: "standard",
+};
+
+export type CustomHazardPoint = {
+  x: number;
+  z: number;
+  level: number;
+  floorTag: string;
+  zoneLabel: string;
+};
 
 export type StepIcon =
   | "straight"
@@ -144,332 +181,1063 @@ export const EMERGENCY_TYPES: {
   { id: "none", label: "None (Normal Guidance)", shortLabel: "Normal", severity: "none", delayMult: 0 },
 ];
 
-// ============================================================================
-// ENVIRONMENT 1: MULTI-STORY BUILDING + ATTACHED PARKING GARAGE (ON LAND)
-// ============================================================================
-const BUILDING_ENV: EnvironmentConfig = {
-  id: "building",
-  label: "Building + Parking Garage",
-  shortLabel: "On Land",
-  subtitle: "4-floor main building with attached 3-deck parking garage, L2 Skybridge, Ground Breezeway, and exterior muster plazas.",
-  occupantLabel: "~420 building & garage occupants (illustrative model)",
-  baseClearMin: 11.4,
-  benchmarkRef: "Audited 10,000-incident venue benchmark: 30.92 min mean clearance with Pierce vs. 33.9 min baseline; 60M-scenario mean CEP 4.00 m.",
-  defaultStart: "l3_west_suite",
-  defaultGuidanceDest: "muster_north",
-  defaultMeetupDest: "meet_alex",
-  defaultPassDest: "pass_land_muster",
-  defaultHazard: "hz_west_stair",
-  musterNodeIds: ["muster_north", "muster_south"],
-  nodes: [
-    // Main Building L1
-    { id: "l1_lobby", label: "L1 Main Lobby", zone: "building", level: 0, floorTag: "L1", x: -1.35, z: 0.35 },
-    { id: "l1_west_stair", label: "West Stairwell (L1)", zone: "building", level: 0, floorTag: "L1", x: -2.45, z: -0.35 },
-    { id: "l1_east_stair", label: "East Stairwell (L1)", zone: "building", level: 0, floorTag: "L1", x: -0.25, z: -0.35 },
-    { id: "l1_elev", label: "Central Elevator (L1)", zone: "building", level: 0, floorTag: "L1", x: -1.35, z: -0.55 },
-    { id: "l1_north_exit", label: "North Lobby Exit", zone: "building", level: 0, floorTag: "L1", x: -1.35, z: -1.12 },
-    { id: "l1_east_door", label: "L1 East Breezeway Door", zone: "building", level: 0, floorTag: "L1", x: 0.25, z: 0.35 },
-    // L2
-    { id: "l2_atrium", label: "L2 Central Atrium", zone: "building", level: 1, floorTag: "L2", x: -1.35, z: 0.35 },
-    { id: "l2_west_stair", label: "West Stairwell (L2)", zone: "building", level: 1, floorTag: "L2", x: -2.45, z: -0.35 },
-    { id: "l2_east_stair", label: "East Stairwell (L2)", zone: "building", level: 1, floorTag: "L2", x: -0.25, z: -0.35 },
-    { id: "l2_elev", label: "Central Elevator (L2)", zone: "building", level: 1, floorTag: "L2", x: -1.35, z: -0.55 },
-    { id: "l2_east_lounge", label: "L2 East Lounge", zone: "building", level: 1, floorTag: "L2", x: 0.15, z: 0.45 },
-    { id: "l2_skybridge_w", label: "L2 Skybridge West", zone: "building", level: 1, floorTag: "L2", x: 0.35, z: 0.0 },
-    // L3
-    { id: "l3_west_suite", label: "L3 West Suite", zone: "building", level: 2, floorTag: "L3", x: -2.35, z: 0.65 },
-    { id: "l3_center", label: "L3 Central Corridor", zone: "building", level: 2, floorTag: "L3", x: -1.35, z: 0.35 },
-    { id: "l3_east_corr", label: "L3 East Corridor", zone: "building", level: 2, floorTag: "L3", x: -0.25, z: 0.55 },
-    { id: "l3_west_stair", label: "West Stairwell (L3)", zone: "building", level: 2, floorTag: "L3", x: -2.45, z: -0.35 },
-    { id: "l3_east_stair", label: "East Stairwell (L3)", zone: "building", level: 2, floorTag: "L3", x: -0.25, z: -0.35 },
-    { id: "l3_elev", label: "Central Elevator (L3)", zone: "building", level: 2, floorTag: "L3", x: -1.35, z: -0.55 },
-    // L4
-    { id: "l4_north_conf", label: "L4 North Conference", zone: "building", level: 3, floorTag: "L4", x: -1.35, z: 0.65 },
-    { id: "l4_west_stair", label: "West Stairwell (L4)", zone: "building", level: 3, floorTag: "L4", x: -2.45, z: -0.35 },
-    { id: "l4_east_stair", label: "East Stairwell (L4)", zone: "building", level: 3, floorTag: "L4", x: -0.25, z: -0.35 },
-    { id: "l4_elev", label: "Central Elevator (L4)", zone: "building", level: 3, floorTag: "L4", x: -1.35, z: -0.55 },
-    // Garage P1
-    { id: "p1_lobby", label: "Garage P1 Lobby", zone: "garage", level: 0, floorTag: "P1", x: 1.25, z: 0.35 },
-    { id: "p1_stair", label: "Garage Stair Tower (P1)", zone: "garage", level: 0, floorTag: "P1", x: 1.35, z: -0.55 },
-    { id: "p1_east_ramp", label: "Garage P1 East Ramp", zone: "garage", level: 0, floorTag: "P1", x: 2.65, z: 0.35 },
-    { id: "p1_south_exit", label: "Garage South Exit", zone: "garage", level: 0, floorTag: "P1", x: 2.05, z: 1.15 },
-    // Garage P2
-    { id: "p2_skybridge_entry", label: "Garage P2 Skybridge Entry", zone: "garage", level: 1, floorTag: "P2", x: 1.12, z: 0.0 },
-    { id: "p2_stair", label: "Garage Stair Tower (P2)", zone: "garage", level: 1, floorTag: "P2", x: 1.35, z: -0.55 },
-    { id: "p2_ramp", label: "Garage P2 Ramp", zone: "garage", level: 1, floorTag: "P2", x: 2.65, z: 0.35 },
-    // Garage P3
-    { id: "p3_upper", label: "Garage P3 Upper Deck", zone: "garage", level: 2, floorTag: "P3", x: 2.15, z: 0.45 },
-    { id: "p3_stair", label: "Garage Stair Tower (P3)", zone: "garage", level: 2, floorTag: "P3", x: 1.35, z: -0.55 },
-    { id: "p3_ramp", label: "Garage P3 Ramp Top", zone: "garage", level: 2, floorTag: "P3", x: 2.65, z: 0.35 },
-    // Muster
-    { id: "muster_north", label: "North Plaza Muster", zone: "exterior", level: 0, floorTag: "Exterior", x: -1.35, z: -2.05 },
-    { id: "muster_south", label: "South Garage Apron Muster", zone: "exterior", level: 0, floorTag: "Exterior", x: 2.05, z: 2.02 },
-  ],
-  edges: [
-    { from: "l1_lobby", to: "l1_west_stair", kind: "corridor", distFt: 48 },
-    { from: "l1_lobby", to: "l1_east_stair", kind: "corridor", distFt: 48 },
-    { from: "l1_lobby", to: "l1_elev", kind: "corridor", distFt: 32 },
-    { from: "l1_lobby", to: "l1_north_exit", kind: "corridor", distFt: 54 },
-    { from: "l1_west_stair", to: "l1_north_exit", kind: "corridor", distFt: 52 },
-    { from: "l1_east_stair", to: "l1_north_exit", kind: "corridor", distFt: 52 },
-    { from: "l1_lobby", to: "l1_east_door", kind: "corridor", distFt: 56 },
-    { from: "l1_east_stair", to: "l1_east_door", kind: "corridor", distFt: 34 },
-    { from: "l1_north_exit", to: "muster_north", kind: "exit", distFt: 45, label: "North Lobby Exit" },
-    { from: "l1_east_door", to: "p1_lobby", kind: "breezeway", distFt: 44, label: "Ground Breezeway" },
-    { from: "l2_atrium", to: "l2_west_stair", kind: "corridor", distFt: 48 },
-    { from: "l2_atrium", to: "l2_east_stair", kind: "corridor", distFt: 48 },
-    { from: "l2_atrium", to: "l2_elev", kind: "corridor", distFt: 32 },
-    { from: "l2_atrium", to: "l2_east_lounge", kind: "corridor", distFt: 52 },
-    { from: "l2_east_stair", to: "l2_east_lounge", kind: "corridor", distFt: 32 },
-    { from: "l2_east_stair", to: "l2_skybridge_w", kind: "corridor", distFt: 28 },
-    { from: "l2_east_lounge", to: "l2_skybridge_w", kind: "corridor", distFt: 24 },
-    { from: "l2_west_stair", to: "l2_elev", kind: "corridor", distFt: 42 },
-    { from: "l2_east_stair", to: "l2_elev", kind: "corridor", distFt: 42 },
-    { from: "l2_skybridge_w", to: "p2_skybridge_entry", kind: "skybridge", distFt: 46, label: "L2 Garage Skybridge" },
-    { from: "l3_west_suite", to: "l3_west_stair", kind: "corridor", distFt: 38 },
-    { from: "l3_west_suite", to: "l3_center", kind: "corridor", distFt: 44 },
-    { from: "l3_center", to: "l3_west_stair", kind: "corridor", distFt: 46 },
-    { from: "l3_center", to: "l3_east_corr", kind: "corridor", distFt: 44 },
-    { from: "l3_center", to: "l3_elev", kind: "corridor", distFt: 32 },
-    { from: "l3_east_corr", to: "l3_east_stair", kind: "corridor", distFt: 34 },
-    { from: "l3_west_stair", to: "l3_elev", kind: "corridor", distFt: 42 },
-    { from: "l3_east_stair", to: "l3_elev", kind: "corridor", distFt: 42 },
-    { from: "l4_north_conf", to: "l4_west_stair", kind: "corridor", distFt: 52 },
-    { from: "l4_north_conf", to: "l4_east_stair", kind: "corridor", distFt: 52 },
-    { from: "l4_north_conf", to: "l4_elev", kind: "corridor", distFt: 40 },
-    { from: "l4_west_stair", to: "l4_elev", kind: "corridor", distFt: 42 },
-    { from: "l4_east_stair", to: "l4_elev", kind: "corridor", distFt: 42 },
-    { from: "l1_west_stair", to: "l2_west_stair", kind: "stairs", distFt: 28, label: "West Stairwell" },
-    { from: "l2_west_stair", to: "l3_west_stair", kind: "stairs", distFt: 28, label: "West Stairwell" },
-    { from: "l3_west_stair", to: "l4_west_stair", kind: "stairs", distFt: 28, label: "West Stairwell" },
-    { from: "l1_east_stair", to: "l2_east_stair", kind: "stairs", distFt: 28, label: "East Stairwell" },
-    { from: "l2_east_stair", to: "l3_east_stair", kind: "stairs", distFt: 28, label: "East Stairwell" },
-    { from: "l3_east_stair", to: "l4_east_stair", kind: "stairs", distFt: 28, label: "East Stairwell" },
-    { from: "l1_elev", to: "l2_elev", kind: "elevator", distFt: 18, label: "Central Elevator" },
-    { from: "l2_elev", to: "l3_elev", kind: "elevator", distFt: 18, label: "Central Elevator" },
-    { from: "l3_elev", to: "l4_elev", kind: "elevator", distFt: 18, label: "Central Elevator" },
-    { from: "p1_lobby", to: "p1_stair", kind: "corridor", distFt: 36 },
-    { from: "p1_lobby", to: "p1_east_ramp", kind: "corridor", distFt: 54 },
-    { from: "p1_lobby", to: "p1_south_exit", kind: "corridor", distFt: 44 },
-    { from: "p1_east_ramp", to: "p1_south_exit", kind: "corridor", distFt: 42 },
-    { from: "p1_stair", to: "p1_east_ramp", kind: "corridor", distFt: 58 },
-    { from: "p1_south_exit", to: "muster_south", kind: "exit", distFt: 42, label: "Garage South Exit" },
-    { from: "p2_skybridge_entry", to: "p2_stair", kind: "corridor", distFt: 28 },
-    { from: "p2_skybridge_entry", to: "p2_ramp", kind: "corridor", distFt: 58 },
-    { from: "p2_stair", to: "p2_ramp", kind: "corridor", distFt: 56 },
-    { from: "p3_upper", to: "p3_stair", kind: "corridor", distFt: 48 },
-    { from: "p3_upper", to: "p3_ramp", kind: "corridor", distFt: 28 },
-    { from: "p1_stair", to: "p2_stair", kind: "stairs", distFt: 26, label: "Garage Stair Tower" },
-    { from: "p2_stair", to: "p3_stair", kind: "stairs", distFt: 26, label: "Garage Stair Tower" },
-    { from: "p1_east_ramp", to: "p2_ramp", kind: "ramp", distFt: 44, label: "Garage Vehicle Ramp" },
-    { from: "p2_ramp", to: "p3_ramp", kind: "ramp", distFt: 44, label: "Garage Vehicle Ramp" },
-  ],
-  starts: [
-    { id: "l4_north_conf", label: "L4 North Conference", group: "Main Building" },
-    { id: "l3_west_suite", label: "L3 West Suite", group: "Main Building" },
-    { id: "l2_atrium", label: "L2 Central Atrium", group: "Main Building" },
-    { id: "l1_lobby", label: "L1 Main Lobby", group: "Main Building" },
-    { id: "p3_upper", label: "Garage P3 Upper Deck", group: "Parking Garage" },
-    { id: "p2_skybridge_entry", label: "Garage P2 Skybridge Entry", group: "Parking Garage" },
-    { id: "p1_east_ramp", label: "Garage P1 East Ramp", group: "Parking Garage" },
-  ],
-  destinations: [
-    { id: "muster_north", label: "North Plaza Muster", mode: "guidance", nodeId: "muster_north" },
-    { id: "muster_south", label: "South Garage Apron Muster", mode: "guidance", nodeId: "muster_south" },
-    { id: "nearest_exit", label: "Nearest Safe Exit", mode: "guidance", nodeId: "nearest_exit" },
-    { id: "meet_alex", label: "Meet Alex — L2 East Lounge", mode: "meetup", nodeId: "l2_east_lounge", partnerName: "Alex", partnerLocationLabel: "L2 East Lounge" },
-    { id: "meet_jordan", label: "Meet Jordan — Garage P1 Lobby", mode: "meetup", nodeId: "p1_lobby", partnerName: "Jordan", partnerLocationLabel: "Garage P1 Lobby" },
-    { id: "meet_sam", label: "Meet Sam — L3 West Suite", mode: "meetup", nodeId: "l3_west_suite", partnerName: "Sam", partnerLocationLabel: "L3 West Suite" },
-    { id: "meet_taylor", label: "Meet Taylor — North Plaza Muster", mode: "meetup", nodeId: "muster_north", partnerName: "Taylor", partnerLocationLabel: "North Plaza Muster" },
-    {
-      id: "pass_land_muster",
-      label: "North Plaza Muster Check-In",
-      mode: "pass",
-      nodeId: "muster_north",
-      passCode: "TIL-LAND-4092",
-      passRole: "Verified Occupant · Suite 3B",
-      passDetail: "Offline venue & garage accountability check-in at North Plaza Muster.",
-    },
-    {
-      id: "pass_garage_gate",
-      label: "Garage P1 Express Release",
-      mode: "pass",
-      nodeId: "muster_south",
-      passCode: "TIL-GARAGE-8140",
-      passRole: "Verified Visitor · P2 Pass",
-      passDetail: "Offline garage egress verification & South Apron headcount clearance.",
-    },
-  ],
-  hazards: [
-    { id: "hz_l2_atrium", label: "L2 Central Atrium", level: 1, floorTag: "L2", x: -1.35, z: 0.35, size: [1.05, 0.34, 0.85], blockedNodes: ["l2_atrium", "l2_elev"], wideStandOffNodes: ["l2_atrium", "l2_elev", "l2_west_stair"], bottleneckPenaltyMin: 3.1 },
-    { id: "hz_west_stair", label: "West Stairwell Core", level: 1, floorTag: "L1–L4", x: -2.45, z: -0.35, size: [0.68, 0.52, 0.68], blockedNodes: ["l1_west_stair", "l2_west_stair", "l3_west_stair", "l4_west_stair"], wideStandOffNodes: ["l1_west_stair", "l2_west_stair", "l3_west_stair", "l4_west_stair", "l3_west_suite"], bottleneckPenaltyMin: 4.2 },
-    { id: "hz_skybridge", label: "L2 Garage Skybridge", level: 1, floorTag: "L2", x: 0.72, z: 0.0, size: [0.85, 0.36, 0.58], blockedNodes: ["l2_skybridge_w", "p2_skybridge_entry"], wideStandOffNodes: ["l2_skybridge_w", "p2_skybridge_entry", "l2_east_lounge"], bottleneckPenaltyMin: 2.8 },
-    { id: "hz_l3_east", label: "L3 East Corridor", level: 2, floorTag: "L3", x: -0.25, z: 0.45, size: [0.82, 0.34, 0.82], blockedNodes: ["l3_east_corr", "l3_east_stair"], wideStandOffNodes: ["l3_east_corr", "l3_east_stair", "l3_center"], bottleneckPenaltyMin: 2.9 },
-    { id: "hz_l1_lobby", label: "L1 Main Lobby", level: 0, floorTag: "L1", x: -1.35, z: 0.25, size: [1.15, 0.36, 0.95], blockedNodes: ["l1_lobby", "l1_elev"], wideStandOffNodes: ["l1_lobby", "l1_elev", "l1_north_exit"], bottleneckPenaltyMin: 4.6 },
-    { id: "hz_p2_ramp", label: "Garage P2 Ramp", level: 1, floorTag: "P2", x: 2.65, z: 0.35, size: [0.76, 0.38, 0.86], blockedNodes: ["p2_ramp"], wideStandOffNodes: ["p2_ramp", "p3_ramp"], bottleneckPenaltyMin: 2.5 },
-  ],
-};
+export function getGarageAnchor(side: GarageDockSide): { gx: number; gz: number } {
+  switch (side) {
+    case "east":
+      return { gx: 3.35, gz: 0.1 };
+    case "west":
+      return { gx: -5.35, gz: 0.1 };
+    case "south":
+      return { gx: -1.0, gz: 3.85 };
+    case "north":
+      return { gx: -1.0, gz: -3.75 };
+  }
+}
+
+export function getShipScale(shipDecks: number) {
+  const decks = Math.max(3, Math.min(20, shipDecks));
+  const t = (decks - 3) / 17; // 0 for 3D -> 1 for 20D
+  const baseLength = 3.9 + t * 4.3; // 3.9 -> 8.2
+  const baseBeam = 1.38 + t * 0.92; // 1.38 -> 2.30
+  return { decks, baseLength, baseBeam, t };
+}
+
+export function getLevelY(
+  envId: EnvironmentId,
+  level: number,
+  explode: number,
+  totalLevels = 6,
+) {
+  if (envId === "daycare") {
+    return 0.12 + level * (0.62 + explode * 0.42);
+  }
+  if (envId === "arena") {
+    return 0.14 + level * (0.52 + explode * 0.36);
+  }
+  if (envId === "museum") {
+    return 0.14 + level * (0.54 + explode * 0.34);
+  }
+  if (envId === "hospital") {
+    const step = totalLevels > 8 ? 0.34 : 0.44;
+    const exp = totalLevels > 8 ? 0.2 : 0.28;
+    return 0.14 + level * (step + explode * exp);
+  }
+  if (envId === "ship") {
+    // Port terminal levels use negative or 0..1 on pier; ship decks use 0..totalLevels-1
+    const baseStep =
+      totalLevels <= 6 ? 0.44 : totalLevels <= 12 ? 0.3 : 0.21;
+    const expStep =
+      totalLevels <= 6 ? 0.28 : totalLevels <= 12 ? 0.18 : 0.11;
+    return 0.22 + level * (baseStep + explode * expStep);
+  }
+  // Building: Grand Resort Podium L1-L3 have generous height; upper tower floors scale cleanly up to 100F
+  const podiumStep = 0.52 + explode * 0.22;
+  if (level <= 2) {
+    return 0.14 + level * podiumStep;
+  }
+  const podiumTop = 0.14 + 2 * podiumStep;
+  const towerPitch =
+    totalLevels <= 10
+      ? 0.46 + explode * 0.24
+      : totalLevels <= 30
+        ? 0.24 + explode * 0.12
+        : totalLevels <= 65
+          ? 0.135 + explode * 0.065
+          : 0.088 + explode * 0.042;
+  return podiumTop + (level - 2) * towerPitch;
+}
 
 // ============================================================================
-// ENVIRONMENT 2: COMMERCIAL SHIP (4-DECK MARITIME CUTAWAY)
+// GENERATOR 1: 2-TO-100-FLOOR VEGAS RESORT-CASINO HIGH-RISE + FULL SITE
 // ============================================================================
-const SHIP_ENV: EnvironmentConfig = {
-  id: "ship",
-  label: "Commercial Ship",
-  shortLabel: "Maritime",
-  subtitle: "4-deck tapered commercial vessel hull cutaway with vertical stair cores, watertight corridors, and Promenade muster stations.",
-  occupantLabel: "~1,800 passengers & crew (illustrative vessel model)",
-  baseClearMin: 24.5,
-  benchmarkRef: "Audited 7-day commercial cruise vessel field trial (69.59 recorded hrs): 99.6% / 99.7% deck accuracy vs. 77.8% baseline (tuned on recorded replay).",
-  defaultStart: "s_d1_mid",
-  defaultGuidanceDest: "s_muster_stbd",
-  defaultMeetupDest: "s_meet_maya",
-  defaultPassDest: "s_pass_muster",
-  defaultHazard: "s_hz_d2_mid",
-  musterNodeIds: ["s_muster_stbd", "s_muster_aft"],
-  nodes: [
-    // Deck 1 (Lower)
-    { id: "s_d1_aft", label: "Lower Deck Aft Stair", zone: "ship", level: 0, floorTag: "Deck 1", x: -1.35, z: 0.0 },
-    { id: "s_d1_mid", label: "Lower Deck Cabins (Mid)", zone: "ship", level: 0, floorTag: "Deck 1", x: -0.15, z: 0.35 },
-    { id: "s_d1_fwd", label: "Lower Deck Forward Stair", zone: "ship", level: 0, floorTag: "Deck 1", x: 0.95, z: 0.0 },
-    // Deck 2 (Main)
-    { id: "s_d2_aft", label: "Main Deck Aft Stair", zone: "ship", level: 1, floorTag: "Deck 2", x: -1.35, z: 0.0 },
-    { id: "s_d2_mid", label: "Main Deck Dining Atrium", zone: "ship", level: 1, floorTag: "Deck 2", x: -0.15, z: 0.25 },
-    { id: "s_d2_port", label: "Main Deck Port Passage", zone: "ship", level: 1, floorTag: "Deck 2", x: -0.15, z: -0.45 },
-    { id: "s_d2_fwd", label: "Main Deck Forward Stair", zone: "ship", level: 1, floorTag: "Deck 2", x: 0.95, z: 0.0 },
-    // Deck 3 (Promenade / Muster)
-    { id: "s_d3_aft", label: "Promenade Aft Stair", zone: "ship", level: 2, floorTag: "Deck 3", x: -1.35, z: 0.0 },
-    { id: "s_d3_fwd", label: "Promenade Forward Stair", zone: "ship", level: 2, floorTag: "Deck 3", x: 0.95, z: 0.0 },
-    { id: "s_muster_aft", label: "Muster Station A (Aft)", zone: "exterior", level: 2, floorTag: "Deck 3 Muster", x: -1.35, z: 0.72 },
-    { id: "s_muster_stbd", label: "Muster Station B (Starboard)", zone: "exterior", level: 2, floorTag: "Deck 3 Muster", x: 0.35, z: 0.74 },
-    // Deck 4 (Upper / Bridge)
-    { id: "s_d4_lounge", label: "Upper Observation Lounge", zone: "ship", level: 3, floorTag: "Deck 4", x: -0.45, z: 0.0 },
-    { id: "s_d4_aft", label: "Upper Deck Aft Stair", zone: "ship", level: 3, floorTag: "Deck 4", x: -1.35, z: 0.0 },
-    { id: "s_d4_fwd", label: "Upper Deck Forward Stair", zone: "ship", level: 3, floorTag: "Deck 4", x: 0.95, z: 0.0 },
-  ],
-  edges: [
-    { from: "s_d1_aft", to: "s_d1_mid", kind: "corridor", distFt: 64 },
-    { from: "s_d1_mid", to: "s_d1_fwd", kind: "corridor", distFt: 62 },
-    { from: "s_d2_aft", to: "s_d2_mid", kind: "corridor", distFt: 64 },
-    { from: "s_d2_mid", to: "s_d2_fwd", kind: "corridor", distFt: 62 },
-    { from: "s_d2_aft", to: "s_d2_port", kind: "corridor", distFt: 68 },
-    { from: "s_d2_port", to: "s_d2_fwd", kind: "corridor", distFt: 66 },
-    { from: "s_d3_aft", to: "s_muster_aft", kind: "exit", distFt: 38, label: "Starboard Muster Door A" },
-    { from: "s_d3_fwd", to: "s_muster_stbd", kind: "exit", distFt: 42, label: "Starboard Muster Door B" },
-    { from: "s_muster_aft", to: "s_muster_stbd", kind: "corridor", distFt: 84 },
-    { from: "s_d4_aft", to: "s_d4_lounge", kind: "corridor", distFt: 50 },
-    { from: "s_d4_lounge", to: "s_d4_fwd", kind: "corridor", distFt: 72 },
-    { from: "s_d1_aft", to: "s_d2_aft", kind: "stairs", distFt: 26, label: "Aft Stair Core" },
-    { from: "s_d2_aft", to: "s_d3_aft", kind: "stairs", distFt: 26, label: "Aft Stair Core" },
-    { from: "s_d3_aft", to: "s_d4_aft", kind: "stairs", distFt: 26, label: "Aft Stair Core" },
-    { from: "s_d1_fwd", to: "s_d2_fwd", kind: "stairs", distFt: 26, label: "Forward Stair Core" },
-    { from: "s_d2_fwd", to: "s_d3_fwd", kind: "stairs", distFt: 26, label: "Forward Stair Core" },
-    { from: "s_d3_fwd", to: "s_d4_fwd", kind: "stairs", distFt: 26, label: "Forward Stair Core" },
-  ],
-  starts: [
-    { id: "s_d1_mid", label: "Deck 1 — Lower Cabins (Mid)", group: "Passenger Decks" },
-    { id: "s_d2_mid", label: "Deck 2 — Dining Atrium", group: "Passenger Decks" },
-    { id: "s_d4_lounge", label: "Deck 4 — Observation Lounge", group: "Upper Decks" },
-  ],
-  destinations: [
-    { id: "s_muster_stbd", label: "Muster Station B (Starboard)", mode: "guidance", nodeId: "s_muster_stbd" },
-    { id: "s_muster_aft", label: "Muster Station A (Aft)", mode: "guidance", nodeId: "s_muster_aft" },
-    { id: "nearest_exit", label: "Nearest Open Muster Station", mode: "guidance", nodeId: "nearest_exit" },
-    { id: "s_meet_maya", label: "Meet Maya — Deck 2 Dining", mode: "meetup", nodeId: "s_d2_mid", partnerName: "Maya", partnerLocationLabel: "Deck 2 Dining Atrium" },
-    { id: "s_meet_liam", label: "Meet Liam — Muster Station A", mode: "meetup", nodeId: "s_muster_aft", partnerName: "Liam", partnerLocationLabel: "Muster Station A" },
+function buildBuildingEnvironment(cfg: FacilityConfig): EnvironmentConfig {
+  const floors = Math.max(2, Math.min(100, cfg.buildingFloors));
+  const garageOn = cfg.garageEnabled;
+  const gDecks = garageOn ? Math.max(1, Math.min(8, cfg.garageDecks)) : 0;
+  const side = cfg.garageSide;
+  const { gx, gz } = getGarageAnchor(side);
+
+  const nodes: GraphNode[] = [];
+  const edges: GraphEdge[] = [];
+  const starts: StartOption[] = [];
+
+  // Select key modeled floors so Dijkstra stays < 1ms even at 100F while preserving exact vertical distances
+  const keyLevelsSet = new Set<number>([0, 1]);
+  if (floors >= 3) keyLevelsSet.add(2);
+  if (floors >= 10) keyLevelsSet.add(Math.floor(floors / 2) - 1);
+  if (floors >= 25) keyLevelsSet.add(24); // L25 Sky-Lobby / Refuge Floor
+  if (floors >= 50) keyLevelsSet.add(49); // L50 Sky-Lobby / Refuge Floor
+  if (floors >= 75) keyLevelsSet.add(74); // L75 Sky-Lobby / Refuge Floor
+  keyLevelsSet.add(floors - 1); // Top floor / Penthouse / Helipad
+  const keyLevels = Array.from(keyLevelsSet).sort((a, b) => a - b);
+
+  for (let idx = 0; idx < keyLevels.length; idx++) {
+    const lv = keyLevels[idx];
+    const k = lv + 1;
+    const tag = `L${k}`;
+    const isTop = lv === floors - 1;
+    const isSkyLobby = k === 25 || k === 50 || k === 75;
+
+    // 4 Pressurized Stairwell Cores + Express Elevator Bank + Central Core
+    const centerLabel =
+      k === 1
+        ? "L1 Grand Lobby & Casino Floor"
+        : k === 2
+          ? "L2 Retail Promenade & Atrium"
+          : k === 3
+            ? "L3 Resort Pool & Ballroom Deck"
+            : isTop
+              ? `${tag} Penthouse & Rooftop Helipad`
+              : isSkyLobby
+                ? `${tag} Sky-Lobby & Refuge Floor`
+                : `${tag} Tower Guest Corridor`;
+
+    nodes.push(
+      { id: `l${k}_center`, label: centerLabel, zone: "building", level: lv, floorTag: tag, x: -1.0, z: 0.1 },
+      { id: `l${k}_nw_stair`, label: `NW Pressurized Stair (${tag})`, zone: "building", level: lv, floorTag: tag, x: -2.05, z: -0.65 },
+      { id: `l${k}_ne_stair`, label: `NE Pressurized Stair (${tag})`, zone: "building", level: lv, floorTag: tag, x: 0.05, z: -0.65 },
+      { id: `l${k}_sw_stair`, label: `SW Pressurized Stair (${tag})`, zone: "building", level: lv, floorTag: tag, x: -2.05, z: 0.85 },
+      { id: `l${k}_se_stair`, label: `SE Pressurized Stair (${tag})`, zone: "building", level: lv, floorTag: tag, x: 0.05, z: 0.85 },
+      { id: `l${k}_elev`, label: `Express Elevator Bank (${tag})`, zone: "building", level: lv, floorTag: tag, x: -1.0, z: -0.55 },
+    );
+
+    edges.push(
+      { from: `l${k}_center`, to: `l${k}_nw_stair`, kind: "corridor", distFt: 62 },
+      { from: `l${k}_center`, to: `l${k}_ne_stair`, kind: "corridor", distFt: 62 },
+      { from: `l${k}_center`, to: `l${k}_sw_stair`, kind: "corridor", distFt: 62 },
+      { from: `l${k}_center`, to: `l${k}_se_stair`, kind: "corridor", distFt: 62 },
+      { from: `l${k}_center`, to: `l${k}_elev`, kind: "corridor", distFt: 32 },
+      { from: `l${k}_nw_stair`, to: `l${k}_sw_stair`, kind: "corridor", distFt: 74 },
+      { from: `l${k}_ne_stair`, to: `l${k}_se_stair`, kind: "corridor", distFt: 74 },
+    );
+
+    // Connect vertical stairwell & express elevator shafts weighted by EXACT floor delta
+    if (idx > 0) {
+      const prevLv = keyLevels[idx - 1];
+      const pk = prevLv + 1;
+      const floorDelta = lv - prevLv;
+      const stairDist = floorDelta * 26;
+      const elevDist = Math.max(18, floorDelta * 8);
+      edges.push(
+        { from: `l${pk}_nw_stair`, to: `l${k}_nw_stair`, kind: "stairs", distFt: stairDist, label: "NW Pressurized Stair" },
+        { from: `l${pk}_ne_stair`, to: `l${k}_ne_stair`, kind: "stairs", distFt: stairDist, label: "NE Pressurized Stair" },
+        { from: `l${pk}_sw_stair`, to: `l${k}_sw_stair`, kind: "stairs", distFt: stairDist, label: "SW Pressurized Stair" },
+        { from: `l${pk}_se_stair`, to: `l${k}_se_stair`, kind: "stairs", distFt: stairDist, label: "SE Pressurized Stair" },
+        { from: `l${pk}_elev`, to: `l${k}_elev`, kind: "elevator", distFt: elevDist, label: "Express Elevator Bank" },
+      );
+    }
+
+    if (isTop) {
+      starts.unshift({ id: `l${k}_center`, label: `${tag} Penthouse / Sky Deck (Top)`, group: "High-Rise Tower" });
+    } else if (isSkyLobby) {
+      starts.push({ id: `l${k}_center`, label: `${tag} Sky-Lobby / Refuge Floor`, group: "High-Rise Tower" });
+    }
+  }
+
+  // Grand Resort Podium Wings & Supporting Site Infrastructure (L1)
+  const northMusterZ = garageOn && side === "north" ? -5.6 : -2.95;
+  const southMusterX = garageOn && side === "east" ? 3.35 : garageOn && side === "west" ? -5.35 : -1.0;
+  const southMusterZ = garageOn && side === "south" ? 5.65 : 2.95;
+
+  nodes.push(
+    { id: "l1_casino", label: "L1 Main Casino / Gaming Floor", zone: "building", level: 0, floorTag: "L1", x: -1.0, z: 1.05 },
+    { id: "l1_convention", label: "L1 Convention & Ballroom Wing", zone: "building", level: 0, floorTag: "L1", x: -2.95, z: 0.25 },
+    { id: "l1_theater", label: "L1 Theater & Arena Pavilion", zone: "building", level: 0, floorTag: "L1", x: 1.15, z: -0.75 },
+    { id: "l1_porte_cochere", label: "Grand Porte-Cochère / Valet Loop", zone: "building", level: 0, floorTag: "L1", x: -1.0, z: -1.85 },
+    { id: "l1_loading_dock", label: "Rear Loading Dock & Service Bay", zone: "building", level: 0, floorTag: "L1", x: -3.15, z: -1.45 },
+    { id: "l1_clinic", label: "L1 In-Building Medical Clinic / Urgent Care", zone: "building", level: 0, floorTag: "L1 Clinic", x: -2.25, z: 1.45 },
+    { id: "l2_daycare", label: "L2 In-Building Daycare & Youth Wing", zone: "building", level: 1, floorTag: "L2 Daycare", x: 1.05, z: 0.95 },
+    { id: "muster_north", label: "North Valet Plaza Muster", zone: "exterior", level: 0, floorTag: "Exterior", x: -1.0, z: northMusterZ },
+    { id: "muster_south", label: garageOn ? "South Garage & Fire-Lane Muster" : "South Promenade Muster", zone: "exterior", level: 0, floorTag: "Exterior", x: southMusterX, z: southMusterZ },
+  );
+
+  edges.push(
+    { from: "l1_center", to: "l1_casino", kind: "corridor", distFt: 65 },
+    { from: "l1_sw_stair", to: "l1_casino", kind: "corridor", distFt: 48 },
+    { from: "l1_se_stair", to: "l1_casino", kind: "corridor", distFt: 48 },
+    { from: "l1_sw_stair", to: "l1_convention", kind: "corridor", distFt: 68 },
+    { from: "l1_nw_stair", to: "l1_convention", kind: "corridor", distFt: 68 },
+    { from: "l1_ne_stair", to: "l1_theater", kind: "corridor", distFt: 72 },
+    { from: "l1_se_stair", to: "l1_theater", kind: "corridor", distFt: 72 },
+    { from: "l1_center", to: "l1_porte_cochere", kind: "corridor", distFt: 75 },
+    { from: "l1_elev", to: "l1_porte_cochere", kind: "corridor", distFt: 58 },
+    { from: "l1_convention", to: "l1_loading_dock", kind: "corridor", distFt: 64 },
+    { from: "l1_porte_cochere", to: "muster_north", kind: "exit", distFt: 72, label: "Grand Valet Plaza Doors" },
+    { from: "l1_loading_dock", to: "muster_north", kind: "exit", distFt: 95, label: "Service Fire-Lane Gate" },
+    { from: "l1_casino", to: "muster_south", kind: "exit", distFt: 84, label: "South Promenade Exit" },
+    { from: "l1_theater", to: "muster_south", kind: "exit", distFt: 88, label: "Theater East Exit" },
+    { from: "l1_clinic", to: "l1_sw_stair", kind: "corridor", distFt: 42 },
+    { from: "l1_clinic", to: "l1_casino", kind: "corridor", distFt: 54 },
+    { from: "l1_clinic", to: "muster_south", kind: "exit", distFt: 62, label: "Clinic Ambulance Priority Exit" },
+    { from: "l2_daycare", to: "l2_se_stair", kind: "corridor", distFt: 38 },
+    { from: "l2_daycare", to: "l2_ne_stair", kind: "corridor", distFt: 48 },
+  );
+
+  starts.push(
+    { id: "l1_casino", label: "L1 Casino / Gaming Floor", group: "Resort Podium" },
+    { id: "l1_convention", label: "L1 Convention & Ballroom Wing", group: "Resort Podium" },
+    { id: "l1_theater", label: "L1 Theater & Arena Pavilion", group: "Resort Podium" },
+    { id: "l2_daycare", label: "L2 In-Building Daycare & Youth Wing", group: "Embedded Facilities" },
+    { id: "l1_clinic", label: "L1 In-Building Medical Clinic / Urgent Care", group: "Embedded Facilities" },
+  );
+
+  // Draggable / Dockable Multi-Deck Parking Garage (1..8 decks)
+  if (garageOn && gDecks > 0) {
+    const gKeyLevels = Array.from(new Set([0, ...(gDecks >= 2 ? [1] : []), gDecks - 1])).sort((a, b) => a - b);
+    for (let gi = 0; gi < gKeyLevels.length; gi++) {
+      const lv = gKeyLevels[gi];
+      const k = lv + 1;
+      const tag = `P${k}`;
+      const entryX = side === "east" ? gx - 0.85 : side === "west" ? gx + 0.85 : gx;
+      const entryZ = side === "south" ? gz - 0.85 : side === "north" ? gz + 0.85 : gz + 0.1;
+
+      nodes.push(
+        { id: `p${k}_entry`, label: `Garage ${tag} Connector Lobby`, zone: "garage", level: lv, floorTag: tag, x: entryX, z: entryZ },
+        { id: `p${k}_stair`, label: `Garage Stair Tower (${tag})`, zone: "garage", level: lv, floorTag: tag, x: gx - 0.65, z: gz - 0.65 },
+        { id: `p${k}_ramp`, label: `Garage ${tag} Deck / Ramp`, zone: "garage", level: lv, floorTag: tag, x: gx + 0.65, z: gz + 0.2 },
+      );
+
+      edges.push(
+        { from: `p${k}_entry`, to: `p${k}_stair`, kind: "corridor", distFt: 38 },
+        { from: `p${k}_entry`, to: `p${k}_ramp`, kind: "corridor", distFt: 54 },
+        { from: `p${k}_stair`, to: `p${k}_ramp`, kind: "corridor", distFt: 56 },
+      );
+
+      if (gi > 0) {
+        const prevLv = gKeyLevels[gi - 1];
+        const pk = prevLv + 1;
+        const delta = lv - prevLv;
+        edges.push(
+          { from: `p${pk}_stair`, to: `p${k}_stair`, kind: "stairs", distFt: delta * 26, label: "Garage Stair Tower" },
+          { from: `p${pk}_ramp`, to: `p${k}_ramp`, kind: "ramp", distFt: delta * 44, label: "Garage Vehicle Ramp" },
+        );
+      }
+    }
+
+    const gExitTarget = side === "north" ? "muster_north" : "muster_south";
+    edges.push(
+      { from: "p1_entry", to: gExitTarget, kind: "exit", distFt: 54, label: "Garage Ground Exit" },
+      { from: "p1_ramp", to: gExitTarget, kind: "exit", distFt: 58, label: "Garage Fire-Lane Exit" },
+    );
+
+    const bldgL1Anchor =
+      side === "east"
+        ? "l1_theater"
+        : side === "west"
+          ? "l1_convention"
+          : side === "north"
+            ? "l1_porte_cochere"
+            : "l1_casino";
+    edges.push({ from: bldgL1Anchor, to: "p1_entry", kind: "breezeway", distFt: 42, label: "Ground Covered Breezeway" });
+
+    if (gDecks >= 2) {
+      const bldgL2Anchor = side === "east" ? "l2_se_stair" : side === "west" ? "l2_sw_stair" : "l2_center";
+      edges.push({ from: bldgL2Anchor, to: "p2_entry", kind: "skybridge", distFt: 44, label: "L2 Glass Skybridge" });
+    }
+
+    starts.push({ id: `p${gDecks}_ramp`, label: `Parking Garage P${gDecks} Top Deck`, group: "Parking Garage" });
+  }
+
+  const nwAll = keyLevels.map((lv) => `l${lv + 1}_nw_stair`);
+  const neAll = keyLevels.map((lv) => `l${lv + 1}_ne_stair`);
+  const topTag = `L${floors}`;
+
+  const hazards: HazardPlacement[] = [
     {
-      id: "s_pass_muster",
-      label: "Muster Station B Embarkation Pass",
-      mode: "pass",
-      nodeId: "s_muster_stbd",
-      passCode: "TIL-SEA-7714",
-      passRole: "Cabin 412 · Party of 4",
-      passDetail: "Offline cabin-to-muster accountability scan & lifeboat capacity balancing.",
+      id: "hz_nw_stair",
+      label: `NW Pressurized Stair Core (L1–${topTag})`,
+      level: Math.min(2, floors - 1),
+      floorTag: `L1–${topTag}`,
+      x: -2.05,
+      z: -0.65,
+      size: [0.78, 0.62, 0.78],
+      blockedNodes: nwAll,
+      wideStandOffNodes: [...nwAll, "l1_convention"],
+      bottleneckPenaltyMin: Number((3.6 + floors * 0.14).toFixed(1)),
     },
-  ],
-  hazards: [
-    { id: "s_hz_d2_mid", label: "Main Deck Midship Corridor", level: 1, floorTag: "Deck 2", x: -0.15, z: 0.25, size: [1.0, 0.3, 0.65], blockedNodes: ["s_d2_mid"], wideStandOffNodes: ["s_d2_mid", "s_d2_fwd"], bottleneckPenaltyMin: 6.2 },
-    { id: "s_hz_fwd_stair", label: "Forward Stair Core", level: 1, floorTag: "Decks 1–4", x: 0.95, z: 0.0, size: [0.64, 0.45, 0.64], blockedNodes: ["s_d1_fwd", "s_d2_fwd", "s_d3_fwd", "s_d4_fwd"], wideStandOffNodes: ["s_d1_fwd", "s_d2_fwd", "s_d3_fwd", "s_d4_fwd"], bottleneckPenaltyMin: 7.4 },
-    { id: "s_hz_aft_stair", label: "Aft Stair Core", level: 1, floorTag: "Decks 1–4", x: -1.35, z: 0.0, size: [0.64, 0.45, 0.64], blockedNodes: ["s_d1_aft", "s_d2_aft", "s_d3_aft", "s_d4_aft"], wideStandOffNodes: ["s_d1_aft", "s_d2_aft", "s_d3_aft", "s_d4_aft"], bottleneckPenaltyMin: 6.8 },
-  ],
-};
+    {
+      id: "hz_casino_lobby",
+      label: "L1 Grand Casino & Valet Lobby",
+      level: 0,
+      floorTag: "L1 Podium",
+      x: -1.0,
+      z: 0.45,
+      size: [1.6, 0.52, 1.5],
+      blockedNodes: ["l1_center", "l1_casino", "l1_elev"],
+      wideStandOffNodes: ["l1_center", "l1_casino", "l1_elev", "l1_porte_cochere"],
+      bottleneckPenaltyMin: Number((4.8 + floors * 0.16).toFixed(1)),
+    },
+    {
+      id: "hz_ne_stair",
+      label: `NE Pressurized Stair & Theater Wing`,
+      level: 1,
+      floorTag: `L1–${topTag}`,
+      x: 0.05,
+      z: -0.65,
+      size: [0.82, 0.6, 0.82],
+      blockedNodes: neAll,
+      wideStandOffNodes: [...neAll, "l1_theater"],
+      bottleneckPenaltyMin: Number((3.4 + floors * 0.13).toFixed(1)),
+    },
+  ];
+
+  const tierName =
+    floors >= 80
+      ? "Supertall Resort-Casino High-Rise"
+      : floors >= 40
+        ? "Vegas-Scale Resort-Casino"
+        : floors >= 15
+          ? "High-Rise Hotel & Convention Complex"
+          : "Multi-Wing Commercial & Resort Complex";
+
+  const estOccupants = Math.round(420 + floors * 108 + (garageOn ? gDecks * 45 : 0));
+  const baseClearMin = Number((8.5 + floors * 0.56 + (garageOn ? gDecks * 0.25 : 0)).toFixed(1));
+
+  return {
+    id: "building",
+    label: "Resort High-Rise + Garage",
+    shortLabel: "On Land",
+    subtitle: `${floors}-floor ${tierName} with Casino Podium, Convention & Theater Wings, Porte-Cochère, Loading Dock, Chiller Plant, ${garageOn ? `${gDecks}-deck garage docked ${side.toUpperCase()}` : "standalone site"}, and Rooftop Helipad.`,
+    occupantLabel: `~${estOccupants.toLocaleString("en-US")} guests, staff & occupants (illustrative model)`,
+    baseClearMin,
+    benchmarkRef: "Audited 10,000-incident venue benchmark: 30.92 min mean clearance with Pierce vs. 33.9 min baseline; 60M-scenario mean CEP 4.00 m.",
+    defaultStart: `l${floors}_center`,
+    defaultGuidanceDest: "muster_north",
+    defaultMeetupDest: "meet_alex",
+    defaultPassDest: "pass_land_muster",
+    defaultHazard: "hz_nw_stair",
+    musterNodeIds: ["muster_north", "muster_south"],
+    nodes,
+    edges,
+    starts,
+    destinations: [
+      { id: "muster_north", label: "North Valet Plaza Muster", mode: "guidance", nodeId: "muster_north" },
+      { id: "muster_south", label: garageOn ? "South Garage & Fire-Lane Muster" : "South Promenade Muster", mode: "guidance", nodeId: "muster_south" },
+      { id: "nearest_exit", label: "Nearest Open Muster Plaza", mode: "guidance", nodeId: "nearest_exit" },
+      { id: "meet_alex", label: "Meet Alex — L2 Retail Promenade", mode: "meetup", nodeId: "l2_center", partnerName: "Alex", partnerLocationLabel: "L2 Retail Promenade" },
+      { id: "meet_daycare", label: "Reunite — L2 In-Building Daycare Wing", mode: "meetup", nodeId: "l2_daycare", partnerName: "Youth Care Lead", partnerLocationLabel: "L2 In-Building Daycare Wing" },
+      { id: "meet_team", label: "Meet Group — North Valet Muster", mode: "meetup", nodeId: "muster_north", partnerName: "Floor Warden", partnerLocationLabel: "North Valet Plaza Muster" },
+      {
+        id: "pass_land_muster",
+        label: "North Plaza Muster Check-In Pass",
+        mode: "pass",
+        nodeId: "muster_north",
+        passCode: "TIL-MSTR-4082",
+        passRole: "Verified Guest · Offline Mesh",
+        passDetail: "Zero-signal QR & local-mesh headcount check-in at exterior muster.",
+      },
+      {
+        id: "pass_inbldg_daycare",
+        label: "L2 In-Building Daycare Custody Pass",
+        mode: "pass",
+        nodeId: "l2_daycare",
+        passCode: "TIL-KID-8814",
+        passRole: "Verified Guardian · Zero Facial Recognition",
+        passDetail: "Encrypted local-mesh guardian custody pass for the embedded L2 Daycare Wing.",
+      },
+      {
+        id: "pass_south_muster",
+        label: "South Fire-Lane Accountability Pass",
+        mode: "pass",
+        nodeId: "muster_south",
+        passCode: "TIL-EXIT-9120",
+        passRole: "Staff / Guest · Verified Safe",
+        passDetail: "Offline accountability confirmation synced to Super Sky responder tablet.",
+      },
+    ],
+    hazards,
+  };
+}
 
 // ============================================================================
-// ENVIRONMENT 3: DAYCARE / YOUTH CENTER (SINGLE-LEVEL MULTI-WING CAMPUS)
+// GENERATOR 2: 3-TO-20-DECK MEGA-VESSEL + FULL CRUISE TERMINAL & PORT DOCK
 // ============================================================================
-const DAYCARE_ENV: EnvironmentConfig = {
-  id: "daycare",
-  label: "Daycare / Youth Center",
-  shortLabel: "Daycare",
-  subtitle: "Multi-wing early-learning center with Infant, Toddler & Pre-K classrooms, Central Activity Hall, Courtyard, and verified Safe Pickup Gates.",
-  occupantLabel: "~95 children & staff (illustrative youth custody model)",
-  baseClearMin: 6.8,
-  benchmarkRef: "Illustrative youth custody & guardian-reunification model: offline perimeter custody, classroom headcount accountability, and verified parent release.",
-  defaultStart: "dc_prek",
-  defaultGuidanceDest: "dc_gate_north",
-  defaultMeetupDest: "dc_meet_child",
-  defaultPassDest: "dc_pass_pickup",
-  defaultHazard: "dc_hz_hall",
-  musterNodeIds: ["dc_gate_north", "dc_gate_south"],
-  nodes: [
-    { id: "dc_lobby", label: "Check-In / Guardian Lobby", zone: "daycare", level: 0, floorTag: "Wing A", x: -2.15, z: 0.75 },
-    { id: "dc_infant", label: "Infant Room (Wing W)", zone: "daycare", level: 0, floorTag: "Wing W", x: -2.15, z: -0.75 },
-    { id: "dc_toddler", label: "Toddler Room (North)", zone: "daycare", level: 0, floorTag: "Wing N", x: 0.0, z: -0.85 },
-    { id: "dc_hall", label: "Central Activity Hall", zone: "daycare", level: 0, floorTag: "Center", x: -0.25, z: 0.15 },
-    { id: "dc_prek", label: "Pre-K Classroom (East)", zone: "daycare", level: 0, floorTag: "Wing E", x: 1.85, z: -0.45 },
-    { id: "dc_courtyard", label: "Fenced Play Courtyard", zone: "daycare", level: 0, floorTag: "Courtyard", x: 1.55, z: 0.85 },
-    { id: "dc_west_corr", label: "West Classroom Corridor", zone: "daycare", level: 0, floorTag: "Wing W", x: -1.35, z: -0.15 },
-    { id: "dc_gate_north", label: "North Safe Pickup Gate", zone: "exterior", level: 0, floorTag: "Safe Gate N", x: 0.0, z: -1.95 },
-    { id: "dc_gate_south", label: "South Courtyard Pickup Gate", zone: "exterior", level: 0, floorTag: "Safe Gate S", x: 1.55, z: 1.95 },
-  ],
-  edges: [
-    { from: "dc_lobby", to: "dc_west_corr", kind: "corridor", distFt: 42 },
-    { from: "dc_lobby", to: "dc_hall", kind: "corridor", distFt: 58 },
-    { from: "dc_west_corr", to: "dc_infant", kind: "corridor", distFt: 34 },
-    { from: "dc_west_corr", to: "dc_hall", kind: "corridor", distFt: 38 },
-    { from: "dc_infant", to: "dc_toddler", kind: "corridor", distFt: 64 },
-    { from: "dc_toddler", to: "dc_hall", kind: "corridor", distFt: 44 },
-    { from: "dc_toddler", to: "dc_prek", kind: "corridor", distFt: 62 },
-    { from: "dc_hall", to: "dc_prek", kind: "corridor", distFt: 64 },
-    { from: "dc_hall", to: "dc_courtyard", kind: "corridor", distFt: 56 },
-    { from: "dc_prek", to: "dc_courtyard", kind: "corridor", distFt: 48 },
-    { from: "dc_toddler", to: "dc_gate_north", kind: "exit", distFt: 44, label: "North Safe Gate" },
-    { from: "dc_courtyard", to: "dc_gate_south", kind: "exit", distFt: 42, label: "South Courtyard Gate" },
-  ],
-  starts: [
+function buildShipEnvironment(cfg: FacilityConfig): EnvironmentConfig {
+  const { decks, baseLength, baseBeam } = getShipScale(cfg.shipDecks);
+  const docked = cfg.shipDocked;
+  const aftX = -baseLength * 0.3;
+  const fwdX = baseLength * 0.25;
+  const midX = -0.05;
+  const musterIdx = Math.min(decks - 2, Math.max(1, Math.floor(decks * 0.45)));
+  const musterNum = musterIdx + 1;
+
+  // Model key decks for instant Dijkstra even at 20 decks
+  const keyDeckSet = new Set<number>([0, 1, musterIdx, decks - 1]);
+  if (decks >= 8) keyDeckSet.add(Math.floor(decks * 0.72));
+  if (decks >= 14) keyDeckSet.add(decks - 2); // Lido Pool Deck
+  const keyDecks = Array.from(keyDeckSet).sort((a, b) => a - b);
+
+  const nodes: GraphNode[] = [];
+  const edges: GraphEdge[] = [];
+  const starts: StartOption[] = [];
+
+  for (let idx = 0; idx < keyDecks.length; idx++) {
+    const lv = keyDecks[idx];
+    const k = lv + 1;
+    const tag = `Deck ${k}`;
+    const isTop = lv === decks - 1;
+    const midLabel =
+      k === 1
+        ? "Deck 1 — Lower Cabins & Crew"
+        : k === 2
+          ? "Deck 2 — Central Atrium & Gangway"
+          : k === musterNum
+            ? `Deck ${k} — Lifeboat Muster Promenade`
+            : isTop
+              ? `Deck ${k} — Bridge & Aft Helipad`
+              : `Deck ${k} — Upper Staterooms / Lido`;
+
+    nodes.push(
+      { id: `s_d${k}_aft`, label: `Aft Stair Core (D${k})`, zone: "ship", level: lv, floorTag: tag, x: aftX, z: 0 },
+      { id: `s_d${k}_mid`, label: midLabel, zone: "ship", level: lv, floorTag: tag, x: midX, z: 0.1 },
+      { id: `s_d${k}_fwd`, label: `Forward Stair Core (D${k})`, zone: "ship", level: lv, floorTag: tag, x: fwdX, z: 0 },
+    );
+
+    const hDist = Math.round(baseLength * 22);
+    edges.push(
+      { from: `s_d${k}_aft`, to: `s_d${k}_mid`, kind: "corridor", distFt: hDist },
+      { from: `s_d${k}_mid`, to: `s_d${k}_fwd`, kind: "corridor", distFt: hDist },
+    );
+
+    if (idx > 0) {
+      const prevLv = keyDecks[idx - 1];
+      const pk = prevLv + 1;
+      const dDelta = lv - prevLv;
+      edges.push(
+        { from: `s_d${pk}_aft`, to: `s_d${k}_aft`, kind: "stairs", distFt: dDelta * 24, label: "Aft Stair Core" },
+        { from: `s_d${pk}_fwd`, to: `s_d${k}_fwd`, kind: "stairs", distFt: dDelta * 24, label: "Forward Stair Core" },
+        { from: `s_d${pk}_mid`, to: `s_d${k}_mid`, kind: "elevator", distFt: Math.max(16, dDelta * 9), label: "Atrium Passenger Lift" },
+      );
+    }
+  }
+
+  // Onboard Muster Stations (Starboard Lifeboat Bays)
+  nodes.push(
+    { id: "s_muster_aft", label: `Muster Station A (Deck ${musterNum} Aft)`, zone: "ship", level: musterIdx, floorTag: `Deck ${musterNum}`, x: aftX, z: -baseBeam * 0.44 },
+    { id: "s_muster_stbd", label: `Muster Station B (Deck ${musterNum} Fwd)`, zone: "ship", level: musterIdx, floorTag: `Deck ${musterNum}`, x: fwdX * 0.55, z: -baseBeam * 0.44 },
+  );
+  edges.push(
+    { from: `s_d${musterNum}_aft`, to: "s_muster_aft", kind: "exit", distFt: 36, label: "Aft Lifeboat Promenade" },
+    { from: `s_d${musterNum}_mid`, to: "s_muster_stbd", kind: "exit", distFt: 48, label: "Midship Muster Doors" },
+    { from: `s_d${musterNum}_fwd`, to: "s_muster_stbd", kind: "exit", distFt: 38, label: "Forward Lifeboat Bay" },
+  );
+
+  const musterNodeIds = ["s_muster_aft", "s_muster_stbd"];
+
+  // Attached Cruise Terminal & Port Dock Complex (when Docked at Pier)
+  const pierZ = baseBeam * 0.55 + 1.15;
+  const termZ = pierZ + 1.35;
+  if (docked) {
+    nodes.push(
+      { id: "port_gangway", label: "Articulated Passenger Gangway", zone: "port", level: 1, floorTag: "Gangway", x: midX, z: pierZ - 0.35 },
+      { id: "port_terminal_l2", label: "Cruise Terminal L2 Boarding Gates", zone: "port", level: 1, floorTag: "Terminal L2", x: midX, z: termZ },
+      { id: "port_terminal_l1", label: "Cruise Terminal L1 Customs & Security", zone: "port", level: 0, floorTag: "Terminal L1", x: midX, z: termZ },
+      { id: "port_parking", label: "Port Parking Structure & Shuttle Bay", zone: "port", level: 0, floorTag: "Port Garage", x: 2.35, z: termZ + 0.15 },
+      { id: "port_shore_muster", label: "Shoreline Port Muster Assembly", zone: "exterior", level: 0, floorTag: "Shoreline", x: -2.35, z: termZ + 0.25 },
+    );
+
+    edges.push(
+      { from: "s_d2_mid", to: "port_gangway", kind: "skybridge", distFt: 58, label: "Articulated Passenger Gangway" },
+      { from: "port_gangway", to: "port_terminal_l2", kind: "corridor", distFt: 64 },
+      { from: "port_terminal_l2", to: "port_terminal_l1", kind: "stairs", distFt: 28, label: "Terminal Concourse Stairs" },
+      { from: "port_terminal_l1", to: "port_parking", kind: "corridor", distFt: 92 },
+      { from: "port_terminal_l1", to: "port_shore_muster", kind: "exit", distFt: 84, label: "Shoreline Assembly Gate" },
+      { from: "port_parking", to: "port_shore_muster", kind: "exit", distFt: 110, label: "Port Promenade Walkway" },
+    );
+    musterNodeIds.push("port_shore_muster");
+  }
+
+  starts.push(
+    { id: `s_d${decks}_mid`, label: `Deck ${decks} — Bridge / Top Lounge`, group: "Upper Decks" },
+    { id: "s_d1_mid", label: "Deck 1 — Lower Cabins (Mid)", group: "Lower Decks" },
+    { id: "s_d2_mid", label: "Deck 2 — Central Atrium", group: "Main Decks" },
+  );
+  if (docked) {
+    starts.push({ id: "port_terminal_l2", label: "Cruise Terminal L2 Boarding Gates (Ashore)", group: "Port & Terminal" });
+  }
+
+  const aftAll = keyDecks.map((lv) => `s_d${lv + 1}_aft`);
+  const fwdAll = keyDecks.map((lv) => `s_d${lv + 1}_fwd`);
+
+  const scaleLabel =
+    decks <= 4 ? "Coastal Vessel" : decks <= 8 ? "Mid-Size Vessel" : decks <= 13 ? "Ocean Voyager Class" : "Mega-Vessel";
+  const estOccupants = Math.round(220 + decks * 290 + (docked ? 650 : 0));
+  const baseClearMin = Number((10.0 + decks * 1.45).toFixed(1));
+
+  return {
+    id: "ship",
+    label: "Ship + Cruise Terminal",
+    shortLabel: "At Sea / Port",
+    subtitle: `${scaleLabel} (${decks} synthetic decks) ${docked ? "docked at Two-Story Cruise Terminal with articulated gangway, port parking, shuttle bays & cargo crane" : "operating At Sea"} with offline multi-deck & shore routing.`,
+    occupantLabel: `~${estOccupants.toLocaleString("en-US")} passengers, crew${docked ? " & terminal guests" : ""} (illustrative model)`,
+    baseClearMin,
+    benchmarkRef: "Maritime multi-deck egress & port-embarkation model: offline deck-confidence guidance, balanced lifeboat muster, and On board / Ashore accountability.",
+    defaultStart: `s_d${decks}_mid`,
+    defaultGuidanceDest: docked ? "port_shore_muster" : "s_muster_stbd",
+    defaultMeetupDest: "s_meet_maya",
+    defaultPassDest: "s_pass_muster",
+    defaultHazard: "s_hz_fwd_stair",
+    musterNodeIds,
+    nodes,
+    edges,
+    starts,
+    destinations: [
+      ...(docked ? [{ id: "port_shore_muster", label: "Shoreline Port Muster Assembly (Ashore)", mode: "guidance" as const, nodeId: "port_shore_muster" }] : []),
+      { id: "s_muster_stbd", label: `Muster Station B (Deck ${musterNum} Fwd)`, mode: "guidance", nodeId: "s_muster_stbd" },
+      { id: "s_muster_aft", label: `Muster Station A (Deck ${musterNum} Aft)`, mode: "guidance", nodeId: "s_muster_aft" },
+      { id: "nearest_exit", label: "Nearest Open Muster / Assembly", mode: "guidance", nodeId: "nearest_exit" },
+      { id: "s_meet_maya", label: "Meet Maya — Deck 2 Central Atrium", mode: "meetup", nodeId: "s_d2_mid", partnerName: "Maya", partnerLocationLabel: "Deck 2 Central Atrium" },
+      ...(docked ? [{ id: "s_meet_terminal", label: "Meet Family — Cruise Terminal L2 (Ashore)", mode: "meetup" as const, nodeId: "port_terminal_l2", partnerName: "Family Group", partnerLocationLabel: "Cruise Terminal L2 Boarding Gates" }] : []),
+      {
+        id: "s_pass_muster",
+        label: docked ? "Terminal Boarding & Muster Pierce Pass" : "Muster Station B Embarkation Pass",
+        mode: "pass",
+        nodeId: docked ? "port_terminal_l2" : "s_muster_stbd",
+        passCode: "TIL-SEA-7714",
+        passRole: "Cabin 1104 · Party of 4 · On board / Ashore",
+        passDetail: "Offline vessel-to-terminal boarding gate & muster accountability pass.",
+      },
+    ],
+    hazards: [
+      {
+        id: "s_hz_fwd_stair",
+        label: `Forward Stair Core (Decks 1–${decks})`,
+        level: Math.min(2, decks - 1),
+        floorTag: `Decks 1–${decks}`,
+        x: fwdX,
+        z: 0,
+        size: [0.7, 0.48, 0.7],
+        blockedNodes: fwdAll,
+        wideStandOffNodes: fwdAll,
+        bottleneckPenaltyMin: Number((4.5 + decks * 0.42).toFixed(1)),
+      },
+      ...(docked
+        ? [
+            {
+              id: "s_hz_gangway",
+              label: "Passenger Gangway & Pier Apron",
+              level: 1,
+              floorTag: "Gangway",
+              x: midX,
+              z: pierZ - 0.35,
+              size: [1.1, 0.44, 0.9] as [number, number, number],
+              blockedNodes: ["port_gangway"],
+              wideStandOffNodes: ["port_gangway", "port_terminal_l2"],
+              bottleneckPenaltyMin: 6.4,
+            },
+          ]
+        : []),
+      {
+        id: "s_hz_aft_stair",
+        label: `Aft Stair Core (Decks 1–${decks})`,
+        level: Math.min(2, decks - 1),
+        floorTag: `Decks 1–${decks}`,
+        x: aftX,
+        z: 0,
+        size: [0.7, 0.48, 0.7],
+        blockedNodes: aftAll,
+        wideStandOffNodes: aftAll,
+        bottleneckPenaltyMin: Number((4.2 + decks * 0.38).toFixed(1)),
+      },
+    ],
+  };
+}
+
+// ============================================================================
+// GENERATOR 3: RECONFIGURABLE DAYCARE / YOUTH CENTER
+// ============================================================================
+function buildDaycareEnvironment(cfg: FacilityConfig): EnvironmentConfig {
+  const scale = cfg.daycareScale;
+  const isCompact = scale === "compact";
+  const isMulti = scale === "multiwing";
+
+  const nodes: GraphNode[] = [
+    { id: "dc_lobby", label: "Check-In / Guardian Lobby", zone: "daycare", level: 0, floorTag: "L1 Wing A", x: -2.15, z: 0.75 },
+    { id: "dc_infant", label: "Infant Room (West)", zone: "daycare", level: 0, floorTag: "L1 Wing W", x: -2.15, z: -0.75 },
+    { id: "dc_hall", label: "Central Activity Hall", zone: "daycare", level: 0, floorTag: "L1 Center", x: -0.25, z: 0.15 },
+    { id: "dc_prek", label: "Pre-K Classroom (East)", zone: "daycare", level: 0, floorTag: "L1 Wing E", x: 1.65, z: -0.45 },
+    { id: "dc_gate_north", label: "North Safe Pickup Gate", zone: "exterior", level: 0, floorTag: "Exterior", x: 0.0, z: -1.95 },
+    { id: "dc_gate_south", label: "South Courtyard Pickup Gate", zone: "exterior", level: 0, floorTag: "Exterior", x: 1.55, z: 1.95 },
+  ];
+
+  const edges: GraphEdge[] = [
+    { from: "dc_lobby", to: "dc_infant", kind: "corridor", distFt: 36 },
+    { from: "dc_lobby", to: "dc_hall", kind: "corridor", distFt: 48 },
+    { from: "dc_infant", to: "dc_hall", kind: "corridor", distFt: 52 },
+    { from: "dc_hall", to: "dc_prek", kind: "corridor", distFt: 48 },
+    { from: "dc_infant", to: "dc_gate_north", kind: "exit", distFt: 58, label: "West Corridor North Exit" },
+    { from: "dc_prek", to: "dc_gate_south", kind: "exit", distFt: 54, label: "East Courtyard Gate" },
+  ];
+
+  if (!isCompact) {
+    nodes.push(
+      { id: "dc_toddler", label: "Toddler Room (North)", zone: "daycare", level: 0, floorTag: "L1 Wing N", x: 0.0, z: -0.85 },
+      { id: "dc_courtyard", label: "Fenced Play Courtyard", zone: "daycare", level: 0, floorTag: "Courtyard", x: 1.55, z: 0.85 },
+    );
+    edges.push(
+      { from: "dc_infant", to: "dc_toddler", kind: "corridor", distFt: 46 },
+      { from: "dc_toddler", to: "dc_hall", kind: "corridor", distFt: 32 },
+      { from: "dc_toddler", to: "dc_prek", kind: "corridor", distFt: 46 },
+      { from: "dc_toddler", to: "dc_gate_north", kind: "exit", distFt: 38, label: "North Safe Pickup Gate" },
+      { from: "dc_hall", to: "dc_courtyard", kind: "corridor", distFt: 44 },
+      { from: "dc_prek", to: "dc_courtyard", kind: "corridor", distFt: 36 },
+      { from: "dc_courtyard", to: "dc_gate_south", kind: "exit", distFt: 34, label: "South Courtyard Gate" },
+    );
+  } else {
+    edges.push({ from: "dc_hall", to: "dc_gate_north", kind: "exit", distFt: 46, label: "North Safe Pickup Gate" });
+  }
+
+  if (isMulti) {
+    nodes.push(
+      { id: "dc_l2_stem", label: "L2 After-School STEM Room", zone: "daycare", level: 1, floorTag: "L2 Upper", x: -1.15, z: -0.35 },
+      { id: "dc_l2_art", label: "L2 Youth Art Studio", zone: "daycare", level: 1, floorTag: "L2 Upper", x: 0.95, z: -0.35 },
+    );
+    edges.push(
+      { from: "dc_l2_stem", to: "dc_l2_art", kind: "corridor", distFt: 46 },
+      { from: "dc_infant", to: "dc_l2_stem", kind: "stairs", distFt: 26, label: "West Youth Stair" },
+      { from: "dc_prek", to: "dc_l2_art", kind: "stairs", distFt: 26, label: "East Youth Stair" },
+    );
+  }
+
+  const starts: StartOption[] = [
+    ...(isMulti ? [{ id: "dc_l2_stem", label: "L2 After-School STEM Room", group: "Upper Wing" }] : []),
     { id: "dc_prek", label: "Pre-K Classroom (East)", group: "Classrooms" },
     { id: "dc_infant", label: "Infant Room (West)", group: "Classrooms" },
-    { id: "dc_lobby", label: "Guardian Check-In Lobby", group: "Front Desk" },
-  ],
-  destinations: [
-    { id: "dc_gate_north", label: "North Safe Pickup Gate", mode: "guidance", nodeId: "dc_gate_north" },
-    { id: "dc_gate_south", label: "South Courtyard Pickup Gate", mode: "guidance", nodeId: "dc_gate_south" },
-    { id: "nearest_exit", label: "Nearest Safe Pickup Gate", mode: "guidance", nodeId: "nearest_exit" },
-    { id: "dc_meet_child", label: "Reunite w/ Emma — Toddler Room", mode: "meetup", nodeId: "dc_toddler", partnerName: "Emma (Classroom Group B)", partnerLocationLabel: "Toddler Room" },
-    { id: "dc_meet_teacher", label: "Meet Ms. Rivera — South Gate", mode: "meetup", nodeId: "dc_gate_south", partnerName: "Ms. Rivera (Lead Staff)", partnerLocationLabel: "South Courtyard Gate" },
-    {
-      id: "dc_pass_pickup",
-      label: "Verified Guardian Custody Release",
-      mode: "pass",
-      nodeId: "dc_gate_north",
-      passCode: "TIL-YOUTH-2281",
-      passRole: "Authorized Guardian · Child ID #104",
-      passDetail: "Offline guardian identity verification & classroom custody handoff at North Safe Gate.",
-    },
-  ],
-  hazards: [
-    { id: "dc_hz_hall", label: "Central Activity Hall", level: 0, floorTag: "Center", x: -0.25, z: 0.15, size: [1.15, 0.34, 0.92], blockedNodes: ["dc_hall"], wideStandOffNodes: ["dc_hall", "dc_west_corr"], bottleneckPenaltyMin: 2.9 },
-    { id: "dc_hz_lobby", label: "Main Check-In Lobby", level: 0, floorTag: "Wing A", x: -2.15, z: 0.75, size: [1.05, 0.34, 0.85], blockedNodes: ["dc_lobby"], wideStandOffNodes: ["dc_lobby", "dc_west_corr"], bottleneckPenaltyMin: 3.4 },
-    { id: "dc_hz_courtyard", label: "Play Courtyard Access", level: 0, floorTag: "Courtyard", x: 1.55, z: 0.85, size: [1.0, 0.34, 0.85], blockedNodes: ["dc_courtyard"], wideStandOffNodes: ["dc_courtyard", "dc_gate_south"], bottleneckPenaltyMin: 2.6 },
-  ],
-};
+    { id: "dc_lobby", label: "Check-In / Guardian Lobby", group: "Entrance" },
+  ];
+
+  const occupantLabel = isCompact
+    ? "~55 children & staff (compact youth model)"
+    : isMulti
+      ? "~165 children & staff (2-story multi-wing model)"
+      : "~95 children & staff (standard youth custody model)";
+
+  return {
+    id: "daycare",
+    label: "Daycare / Youth Center",
+    shortLabel: "Daycare",
+    subtitle: isMulti
+      ? "2-story multi-wing youth center with Ground classrooms, L2 STEM & Art wing, parent pickup lane, fenced Courtyard, and verified Safe Pickup Gates."
+      : isCompact
+        ? "Compact 3-room early-learning center with Infant & Pre-K suites, parent pickup lane, and Safe Pickup Gates."
+        : "Standard 6-room early-learning center with Infant, Toddler & Pre-K classrooms, Activity Hall, parent pickup drive-through, Courtyard, and Safe Pickup Gates.",
+    occupantLabel,
+    baseClearMin: isCompact ? 5.2 : isMulti ? 8.6 : 6.8,
+    benchmarkRef: "Illustrative youth custody & guardian-reunification model: offline perimeter custody, Zero Facial Recognition, and verified parent release.",
+    defaultStart: isMulti ? "dc_l2_stem" : "dc_prek",
+    defaultGuidanceDest: "dc_gate_north",
+    defaultMeetupDest: "dc_meet_child",
+    defaultPassDest: "dc_pass_pickup",
+    defaultHazard: "dc_hz_hall",
+    musterNodeIds: ["dc_gate_north", "dc_gate_south"],
+    nodes,
+    edges,
+    starts,
+    destinations: [
+      { id: "dc_gate_north", label: "North Safe Pickup Gate", mode: "guidance", nodeId: "dc_gate_north" },
+      { id: "dc_gate_south", label: "South Courtyard Pickup Gate", mode: "guidance", nodeId: "dc_gate_south" },
+      { id: "nearest_exit", label: "Nearest Open Safe Pickup Gate", mode: "guidance", nodeId: "nearest_exit" },
+      { id: "dc_meet_child", label: "Reunite — Infant Room / Safe Gate", mode: "meetup", nodeId: "dc_infant", partnerName: "Guardian", partnerLocationLabel: "Infant Room Wing" },
+      {
+        id: "dc_pass_pickup",
+        label: "Verified Guardian Custody Release Pass",
+        mode: "pass",
+        nodeId: "dc_gate_north",
+        passCode: "TIL-KID-2241",
+        passRole: "Verified Guardian · Zero Facial Recognition",
+        passDetail: "Encrypted local-mesh custody token matching parent to child at Safe Pickup Gate.",
+      },
+    ],
+    hazards: [
+      {
+        id: "dc_hz_hall",
+        label: "Central Activity Hall",
+        level: 0,
+        floorTag: "L1 Center",
+        x: -0.25,
+        z: 0.15,
+        size: [1.2, 0.45, 0.9],
+        blockedNodes: ["dc_hall"],
+        wideStandOffNodes: ["dc_hall"],
+        bottleneckPenaltyMin: 3.1,
+      },
+      {
+        id: "dc_hz_lobby",
+        label: "Check-In / Guardian Lobby",
+        level: 0,
+        floorTag: "L1 Wing A",
+        x: -2.15,
+        z: 0.75,
+        size: [1.1, 0.45, 0.9],
+        blockedNodes: ["dc_lobby"],
+        wideStandOffNodes: ["dc_lobby", "dc_infant"],
+        bottleneckPenaltyMin: 2.8,
+      },
+    ],
+  };
+}
+
+// ============================================================================
+// GENERATOR 4: DEDICATED HOSPITAL CAMPUS (3 TO 12 FLOORS)
+// ============================================================================
+function buildHospitalEnvironment(cfg: FacilityConfig): EnvironmentConfig {
+  const floors = Math.max(3, Math.min(12, cfg.hospitalFloors));
+  const keySet = new Set<number>([0, 1, 2, floors - 1]);
+  if (floors >= 7) keySet.add(Math.floor(floors / 2));
+  const keyLevels = Array.from(keySet).sort((a, b) => a - b);
+
+  const nodes: GraphNode[] = [];
+  const edges: GraphEdge[] = [];
+  const starts: StartOption[] = [];
+
+  for (let idx = 0; idx < keyLevels.length; idx++) {
+    const lv = keyLevels[idx];
+    const k = lv + 1;
+    const tag = `L${k}`;
+    const isTop = lv === floors - 1;
+    const centerLabel =
+      k === 1
+        ? "L1 ER Triage & Main Lobby"
+        : k === 2
+          ? "L2 Surgical & ICU Wing"
+          : isTop
+            ? `${tag} Inpatient Penthouse & Medevac Helipad`
+            : `${tag} Inpatient Care Tower`;
+
+    nodes.push(
+      { id: `h_l${k}_core`, label: centerLabel, zone: "hospital", level: lv, floorTag: tag, x: -0.6, z: 0.0 },
+      { id: `h_l${k}_w_stair`, label: `West Medical Stair (${tag})`, zone: "hospital", level: lv, floorTag: tag, x: -1.85, z: -0.45 },
+      { id: `h_l${k}_e_stair`, label: `East Medical Stair (${tag})`, zone: "hospital", level: lv, floorTag: tag, x: 0.65, z: -0.45 },
+      { id: `h_l${k}_elev`, label: `Priority Patient Lift (${tag})`, zone: "hospital", level: lv, floorTag: tag, x: -0.6, z: -0.6 },
+    );
+
+    edges.push(
+      { from: `h_l${k}_core`, to: `h_l${k}_w_stair`, kind: "corridor", distFt: 54 },
+      { from: `h_l${k}_core`, to: `h_l${k}_e_stair`, kind: "corridor", distFt: 54 },
+      { from: `h_l${k}_core`, to: `h_l${k}_elev`, kind: "corridor", distFt: 28 },
+    );
+
+    if (idx > 0) {
+      const pk = keyLevels[idx - 1] + 1;
+      const d = lv - keyLevels[idx - 1];
+      edges.push(
+        { from: `h_l${pk}_w_stair`, to: `h_l${k}_w_stair`, kind: "stairs", distFt: d * 28, label: "West Medical Stair" },
+        { from: `h_l${pk}_e_stair`, to: `h_l${k}_e_stair`, kind: "stairs", distFt: d * 28, label: "East Medical Stair" },
+        { from: `h_l${pk}_elev`, to: `h_l${k}_elev`, kind: "elevator", distFt: d * 12, label: "Priority Patient Lift" },
+      );
+    }
+
+    if (isTop) starts.unshift({ id: `h_l${k}_core`, label: `${tag} Inpatient Ward / Medevac Deck`, group: "Inpatient Tower" });
+  }
+
+  nodes.push(
+    { id: "h_er_bay", label: "ER & Ambulance Bay (West)", zone: "hospital", level: 0, floorTag: "L1 ER", x: -2.85, z: 0.65 },
+    { id: "h_imaging", label: "L1 Diagnostic Imaging Wing", zone: "hospital", level: 0, floorTag: "L1 Imaging", x: 1.25, z: 0.55 },
+    { id: "h_garage", label: "Attached Visitor Parking Garage", zone: "garage", level: 0, floorTag: "Garage P1", x: 2.85, z: 0.1 },
+    { id: "h_muster_north", label: "North Medical Staging Plaza", zone: "exterior", level: 0, floorTag: "Exterior", x: -0.6, z: -2.35 },
+    { id: "h_muster_south", label: "South Ambulance & Patient Staging", zone: "exterior", level: 0, floorTag: "Exterior", x: -2.35, z: 2.35 },
+  );
+
+  edges.push(
+    { from: "h_l1_w_stair", to: "h_er_bay", kind: "corridor", distFt: 48 },
+    { from: "h_l1_core", to: "h_er_bay", kind: "corridor", distFt: 72 },
+    { from: "h_l1_e_stair", to: "h_imaging", kind: "corridor", distFt: 46 },
+    { from: "h_imaging", to: "h_garage", kind: "breezeway", distFt: 58, label: "Hospital Visitor Breezeway" },
+    { from: "h_l1_core", to: "h_muster_north", kind: "exit", distFt: 68, label: "North Main Medical Doors" },
+    { from: "h_er_bay", to: "h_muster_south", kind: "exit", distFt: 54, label: "ER Ambulance Apron" },
+    { from: "h_garage", to: "h_muster_north", kind: "exit", distFt: 95, label: "Garage North Walkway" },
+  );
+
+  starts.push(
+    { id: "h_l2_core", label: "L2 Surgical & ICU Wing", group: "Clinical Wings" },
+    { id: "h_er_bay", label: "L1 ER & Ambulance Bay", group: "Clinical Wings" },
+    { id: "h_imaging", label: "L1 Diagnostic Imaging Wing", group: "Clinical Wings" },
+  );
+
+  const wAll = keyLevels.map((lv) => `h_l${lv + 1}_w_stair`);
+  const eAll = keyLevels.map((lv) => `h_l${lv + 1}_e_stair`);
+  const estOcc = Math.round(320 + floors * 135);
+
+  return {
+    id: "hospital",
+    label: "Hospital Campus",
+    shortLabel: "Hospital",
+    subtitle: `${floors}-floor dedicated Hospital Campus with ER & Ambulance Bay, Surgical/ICU Wing, Diagnostic Imaging, Inpatient Tower, Medevac Helipad, and Attached Visitor Garage.`,
+    occupantLabel: `~${estOcc.toLocaleString("en-US")} patients, clinicians & visitors (illustrative medical model)`,
+    baseClearMin: Number((12.5 + floors * 1.25).toFixed(1)),
+    benchmarkRef: "Illustrative medical-priority egress model: balances non-ambulatory / clinical transfer routes, ICU staging, and offline staff-patient accountability.",
+    defaultStart: `h_l${floors}_core`,
+    defaultGuidanceDest: "h_muster_north",
+    defaultMeetupDest: "h_meet_charge",
+    defaultPassDest: "h_pass_patient",
+    defaultHazard: "h_hz_w_stair",
+    musterNodeIds: ["h_muster_north", "h_muster_south"],
+    nodes,
+    edges,
+    starts,
+    destinations: [
+      { id: "h_muster_north", label: "North Medical Staging Plaza", mode: "guidance", nodeId: "h_muster_north" },
+      { id: "h_muster_south", label: "South Ambulance & Patient Staging", mode: "guidance", nodeId: "h_muster_south" },
+      { id: "nearest_exit", label: "Nearest Open Medical Staging Plaza", mode: "guidance", nodeId: "nearest_exit" },
+      { id: "h_meet_charge", label: "Meet Charge Nurse — L2 ICU / Staging", mode: "meetup", nodeId: "h_l2_core", partnerName: "Charge Nurse", partnerLocationLabel: "L2 Surgical & ICU Wing" },
+      {
+        id: "h_pass_patient",
+        label: "Patient & Staff Accountability Pierce Pass",
+        mode: "pass",
+        nodeId: "h_muster_north",
+        passCode: "TIL-MED-5509",
+        passRole: "Clinical Staff & Patient Transfer · Offline",
+        passDetail: "Encrypted local-mesh patient-to-clinician accountability at safe medical staging.",
+      },
+    ],
+    hazards: [
+      { id: "h_hz_w_stair", label: `West Medical Stair Core (L1–L${floors})`, level: 1, floorTag: `L1–L${floors}`, x: -1.85, z: -0.45, size: [0.74, 0.52, 0.74], blockedNodes: wAll, wideStandOffNodes: [...wAll, "h_er_bay"], bottleneckPenaltyMin: 5.2 },
+      { id: "h_hz_er", label: "L1 ER & Ambulance Entry", level: 0, floorTag: "L1 ER", x: -2.85, z: 0.65, size: [1.15, 0.48, 1.05], blockedNodes: ["h_er_bay"], wideStandOffNodes: ["h_er_bay", "h_l1_w_stair"], bottleneckPenaltyMin: 4.8 },
+      { id: "h_hz_e_stair", label: `East Medical Stair & Imaging`, level: 1, floorTag: `L1–L${floors}`, x: 0.65, z: -0.45, size: [0.74, 0.52, 0.74], blockedNodes: eAll, wideStandOffNodes: [...eAll, "h_imaging"], bottleneckPenaltyMin: 4.6 },
+    ],
+  };
+}
+
+// ============================================================================
+// GENERATOR 5: GENERIC SPORTING ARENA (8,000 TO 22,000 CAPACITY)
+// ============================================================================
+function buildArenaEnvironment(cfg: FacilityConfig): EnvironmentConfig {
+  const scale = cfg.arenaScale;
+  const cap = scale === "compact" ? 8000 : scale === "mega" ? 22000 : 15000;
+  const r = scale === "compact" ? 2.1 : scale === "mega" ? 2.85 : 2.45;
+
+  const nodes: GraphNode[] = [
+    // Level 0: Event Floor / Court + 4 Quadrant Tunnels + Exterior Plazas
+    { id: "a_court", label: "Event Floor / Center Court", zone: "arena", level: 0, floorTag: "Floor", x: 0, z: 0 },
+    { id: "a_t_nw", label: "NW Quadrant Exit Tunnel", zone: "arena", level: 0, floorTag: "Lower", x: -r * 0.65, z: -r * 0.55 },
+    { id: "a_t_ne", label: "NE Quadrant Exit Tunnel", zone: "arena", level: 0, floorTag: "Lower", x: r * 0.65, z: -r * 0.55 },
+    { id: "a_t_sw", label: "SW Quadrant Exit Tunnel", zone: "arena", level: 0, floorTag: "Lower", x: -r * 0.65, z: r * 0.55 },
+    { id: "a_t_se", label: "SE Quadrant Exit Tunnel", zone: "arena", level: 0, floorTag: "Lower", x: r * 0.65, z: r * 0.55 },
+    { id: "a_muster_n", label: "North Box Office & Transit Plaza", zone: "exterior", level: 0, floorTag: "Exterior", x: 0, z: -r - 1.15 },
+    { id: "a_muster_s", label: "South Parking & Muster Plaza", zone: "exterior", level: 0, floorTag: "Exterior", x: 0, z: r + 1.15 },
+    // Level 1: Lower Concourse Ring & Luxury Suites
+    { id: "a_c1_n", label: "Lower Concourse North (Sec 101–108)", zone: "arena", level: 1, floorTag: "L1 Ring", x: 0, z: -r * 0.78 },
+    { id: "a_c1_s", label: "Lower Concourse South (Sec 112–120)", zone: "arena", level: 1, floorTag: "L1 Ring", x: 0, z: r * 0.78 },
+    { id: "a_c1_w", label: "Lower Concourse West / Club Suites", zone: "arena", level: 1, floorTag: "L1 Ring", x: -r * 0.85, z: 0 },
+    { id: "a_c1_e", label: "Lower Concourse East / Suite Level", zone: "arena", level: 1, floorTag: "L1 Ring", x: r * 0.85, z: 0 },
+    // Level 2: Upper Bowl Concourse
+    { id: "a_c2_n", label: "Upper Bowl North (Sec 301–310)", zone: "arena", level: 2, floorTag: "Upper Bowl", x: 0, z: -r * 0.82 },
+    { id: "a_c2_s", label: "Upper Bowl South (Sec 315–324)", zone: "arena", level: 2, floorTag: "Upper Bowl", x: 0, z: r * 0.82 },
+  ];
+
+  const edges: GraphEdge[] = [
+    { from: "a_court", to: "a_t_nw", kind: "corridor", distFt: 75 },
+    { from: "a_court", to: "a_t_ne", kind: "corridor", distFt: 75 },
+    { from: "a_court", to: "a_t_sw", kind: "corridor", distFt: 75 },
+    { from: "a_court", to: "a_t_se", kind: "corridor", distFt: 75 },
+    { from: "a_t_nw", to: "a_muster_n", kind: "exit", distFt: 95, label: "NW Plaza Portal" },
+    { from: "a_t_ne", to: "a_muster_n", kind: "exit", distFt: 95, label: "NE Plaza Portal" },
+    { from: "a_t_sw", to: "a_muster_s", kind: "exit", distFt: 95, label: "SW Parking Portal" },
+    { from: "a_t_se", to: "a_muster_s", kind: "exit", distFt: 95, label: "SE Parking Portal" },
+    // Concourse ring
+    { from: "a_c1_n", to: "a_c1_w", kind: "corridor", distFt: 110 },
+    { from: "a_c1_n", to: "a_c1_e", kind: "corridor", distFt: 110 },
+    { from: "a_c1_s", to: "a_c1_w", kind: "corridor", distFt: 110 },
+    { from: "a_c1_s", to: "a_c1_e", kind: "corridor", distFt: 110 },
+    { from: "a_c1_n", to: "a_t_nw", kind: "stairs", distFt: 42, label: "NW Bowl Vomitory" },
+    { from: "a_c1_n", to: "a_t_ne", kind: "stairs", distFt: 42, label: "NE Bowl Vomitory" },
+    { from: "a_c1_s", to: "a_t_sw", kind: "stairs", distFt: 42, label: "SW Bowl Vomitory" },
+    { from: "a_c1_s", to: "a_t_se", kind: "stairs", distFt: 42, label: "SE Bowl Vomitory" },
+    { from: "a_c2_n", to: "a_c1_n", kind: "stairs", distFt: 54, label: "North Upper Vomitory" },
+    { from: "a_c2_s", to: "a_c1_s", kind: "stairs", distFt: 54, label: "South Upper Vomitory" },
+    { from: "a_c2_n", to: "a_c2_s", kind: "corridor", distFt: 240 },
+  ];
+
+  return {
+    id: "arena",
+    label: "Sporting Arena",
+    shortLabel: "Arena",
+    subtitle: `${cap.toLocaleString("en-US")}-seat generic Sporting Arena with tiered Seating Bowl, Lower & Upper Concourse Rings, Luxury Suites, 4 Quadrant Exit Tunnels, and Exterior Transit Plazas.`,
+    occupantLabel: `~${cap.toLocaleString("en-US")} spectators & event staff (illustrative crowd-egress model)`,
+    baseClearMin: scale === "compact" ? 14.5 : scale === "mega" ? 28.4 : 21.2,
+    benchmarkRef: "Crowd-balanced arena egress model: routes spectators dynamically around blocked concourse quadrants to balance all 4 exterior exit portals.",
+    defaultStart: "a_c2_n",
+    defaultGuidanceDest: "a_muster_n",
+    defaultMeetupDest: "a_meet_friends",
+    defaultPassDest: "a_pass_gate",
+    defaultHazard: "a_hz_north_ring",
+    musterNodeIds: ["a_muster_n", "a_muster_s"],
+    nodes,
+    edges,
+    starts: [
+      { id: "a_c2_n", label: "Upper Bowl North (Sec 301–310)", group: "Seating Bowl" },
+      { id: "a_c1_w", label: "Luxury Suite Level (West)", group: "Concourse & Suites" },
+      { id: "a_court", label: "Event Floor / Center Court", group: "Arena Floor" },
+    ],
+    destinations: [
+      { id: "a_muster_n", label: "North Box Office & Transit Plaza", mode: "guidance", nodeId: "a_muster_n" },
+      { id: "a_muster_s", label: "South Parking & Muster Plaza", mode: "guidance", nodeId: "a_muster_s" },
+      { id: "nearest_exit", label: "Nearest Open Arena Exit Plaza", mode: "guidance", nodeId: "nearest_exit" },
+      { id: "a_meet_friends", label: "Meet Group — West Club Concourse", mode: "meetup", nodeId: "a_c1_w", partnerName: "Group", partnerLocationLabel: "West Club Concourse" },
+      {
+        id: "a_pass_gate",
+        label: "Arena Group Check-In Pierce Pass",
+        mode: "pass",
+        nodeId: "a_muster_n",
+        passCode: "TIL-ARN-3308",
+        passRole: "Section 304 · Family of 5 · Offline",
+        passDetail: "Offline crowd-reunification & verified family check-in at North Transit Plaza.",
+      },
+    ],
+    hazards: [
+      { id: "a_hz_north_ring", label: "North Lower Concourse & Vomitory", level: 1, floorTag: "L1 Ring", x: 0, z: -r * 0.78, size: [1.35, 0.45, 0.85], blockedNodes: ["a_c1_n", "a_t_nw"], wideStandOffNodes: ["a_c1_n", "a_t_nw", "a_t_ne"], bottleneckPenaltyMin: 7.4 },
+      { id: "a_hz_west_suite", label: "West Club Concourse Corridor", level: 1, floorTag: "L1 Ring", x: -r * 0.85, z: 0, size: [0.95, 0.45, 1.25], blockedNodes: ["a_c1_w"], wideStandOffNodes: ["a_c1_w", "a_t_sw"], bottleneckPenaltyMin: 5.8 },
+    ],
+  };
+}
+
+// ============================================================================
+// GENERATOR 6: SYNTHETIC HORIZON SCIENCE MUSEUM (2 TO 5 FLOORS)
+// ============================================================================
+function buildMuseumEnvironment(cfg: FacilityConfig): EnvironmentConfig {
+  const floors = Math.max(2, Math.min(5, cfg.museumFloors));
+  const nodes: GraphNode[] = [];
+  const edges: GraphEdge[] = [];
+  const starts: StartOption[] = [];
+
+  for (let i = 0; i < floors; i++) {
+    const k = i + 1;
+    const tag = `L${k}`;
+    nodes.push(
+      { id: `m_l${k}_rotunda`, label: k === 1 ? "L1 Central Rotunda & School Check-In" : `${tag} Skylight Rotunda Gallery`, zone: "museum", level: i, floorTag: tag, x: -0.4, z: 0.0 },
+      { id: `m_l${k}_w_gal`, label: `${tag} West Exhibition Gallery`, zone: "museum", level: i, floorTag: tag, x: -2.15, z: 0.25 },
+      { id: `m_l${k}_e_gal`, label: `${tag} East Science Hall`, zone: "museum", level: i, floorTag: tag, x: 1.35, z: 0.25 },
+    );
+    edges.push(
+      { from: `m_l${k}_rotunda`, to: `m_l${k}_w_gal`, kind: "corridor", distFt: 64 },
+      { from: `m_l${k}_rotunda`, to: `m_l${k}_e_gal`, kind: "corridor", distFt: 64 },
+    );
+    if (i > 0) {
+      edges.push(
+        { from: `m_l${k - 1}_w_gal`, to: `m_l${k}_w_gal`, kind: "stairs", distFt: 28, label: "West Gallery Stair" },
+        { from: `m_l${k - 1}_e_gal`, to: `m_l${k}_e_gal`, kind: "stairs", distFt: 28, label: "East Gallery Stair" },
+        { from: `m_l${k - 1}_rotunda`, to: `m_l${k}_rotunda`, kind: "elevator", distFt: 18, label: "Rotunda Glass Lift" },
+      );
+    }
+    if (i === floors - 1) starts.unshift({ id: `m_l${k}_e_gal`, label: `${tag} Top Exhibition Hall`, group: "Galleries" });
+  }
+
+  nodes.push(
+    { id: "m_dome", label: "Planetarium / IMAX Dome Theater", zone: "museum", level: 0, floorTag: "L1 Dome", x: 1.85, z: -0.95 },
+    { id: "m_cafe", label: "L1 Meridian Terrace Café & Shop", zone: "museum", level: 0, floorTag: "L1 Café", x: -2.05, z: -0.95 },
+    { id: "m_muster_garden", label: "Sculpture Garden Muster Plaza", zone: "exterior", level: 0, floorTag: "Exterior", x: -0.4, z: 2.25 },
+    { id: "m_muster_north", label: "North School-Bus Staging Plaza", zone: "exterior", level: 0, floorTag: "Exterior", x: -0.4, z: -2.35 },
+  );
+
+  edges.push(
+    { from: "m_l1_e_gal", to: "m_dome", kind: "corridor", distFt: 48 },
+    { from: "m_l1_w_gal", to: "m_cafe", kind: "corridor", distFt: 44 },
+    { from: "m_l1_rotunda", to: "m_muster_garden", kind: "exit", distFt: 62, label: "South Sculpture Garden Doors" },
+    { from: "m_cafe", to: "m_muster_north", kind: "exit", distFt: 58, label: "North School-Group Exit" },
+    { from: "m_dome", to: "m_muster_north", kind: "exit", distFt: 64, label: "Planetarium North Exit" },
+  );
+
+  starts.push(
+    { id: "m_dome", label: "Planetarium / IMAX Dome Theater", group: "Attraction" },
+    { id: "m_l1_rotunda", label: "L1 Central Rotunda & School Check-In", group: "Main Lobby" },
+  );
+
+  const estOcc = Math.round(380 + floors * 240);
+  return {
+    id: "museum",
+    label: "Horizon Museum",
+    shortLabel: "Museum",
+    subtitle: `${floors}-floor synthetic Horizon Science Museum with Central Skylight Rotunda, Planetarium/IMAX Dome, Exhibition Galleries, School-Group Check-In, and Sculpture Garden Muster.`,
+    occupantLabel: `~${estOcc.toLocaleString("en-US")} visitors, school groups & docents (illustrative model)`,
+    baseClearMin: Number((11.2 + floors * 2.4).toFixed(1)),
+    benchmarkRef: "Audited 10,000-incident museum benchmark: 30.92 min mean clearance with Pierce vs. 33.9 min baseline; 100% offline indoor wayfinding.",
+    defaultStart: `m_l${floors}_e_gal`,
+    defaultGuidanceDest: "m_muster_garden",
+    defaultMeetupDest: "m_meet_class",
+    defaultPassDest: "m_pass_school",
+    defaultHazard: "m_hz_rotunda",
+    musterNodeIds: ["m_muster_garden", "m_muster_north"],
+    nodes,
+    edges,
+    starts,
+    destinations: [
+      { id: "m_muster_garden", label: "Sculpture Garden Muster Plaza", mode: "guidance", nodeId: "m_muster_garden" },
+      { id: "m_muster_north", label: "North School-Bus Staging Plaza", mode: "guidance", nodeId: "m_muster_north" },
+      { id: "nearest_exit", label: "Nearest Open Museum Muster Plaza", mode: "guidance", nodeId: "nearest_exit" },
+      { id: "m_meet_class", label: "Meet School Group — Meridian Café", mode: "meetup", nodeId: "m_cafe", partnerName: "Chaperone", partnerLocationLabel: "L1 Meridian Terrace Café" },
+      {
+        id: "m_pass_school",
+        label: "School-Group Constellation Pierce Pass",
+        mode: "pass",
+        nodeId: "m_muster_garden",
+        passCode: "TIL-MUS-6190",
+        passRole: "Grade 5 Field Trip · 28 Stars · Offline",
+        passDetail: "Offline chaperone-to-student Constellation headcount at Sculpture Garden Muster.",
+      },
+    ],
+    hazards: [
+      { id: "m_hz_rotunda", label: "L1 Central Rotunda & Glass Lift", level: 0, floorTag: "L1 Rotunda", x: -0.4, z: 0.0, size: [1.3, 0.48, 1.2], blockedNodes: ["m_l1_rotunda"], wideStandOffNodes: ["m_l1_rotunda", "m_l2_rotunda"], bottleneckPenaltyMin: 4.9 },
+      { id: "m_hz_dome", label: "Planetarium / IMAX Dome Entry", level: 0, floorTag: "L1 Dome", x: 1.85, z: -0.95, size: [1.1, 0.48, 1.1], blockedNodes: ["m_dome"], wideStandOffNodes: ["m_dome", "m_l1_e_gal"], bottleneckPenaltyMin: 3.8 },
+    ],
+  };
+}
+
+export function buildEnvironmentConfig(envId: EnvironmentId, cfg: FacilityConfig = DEFAULT_FACILITY_CONFIG): EnvironmentConfig {
+  if (envId === "ship") return buildShipEnvironment(cfg);
+  if (envId === "hospital") return buildHospitalEnvironment(cfg);
+  if (envId === "arena") return buildArenaEnvironment(cfg);
+  if (envId === "museum") return buildMuseumEnvironment(cfg);
+  if (envId === "daycare") return buildDaycareEnvironment(cfg);
+  return buildBuildingEnvironment(cfg);
+}
 
 export const ENVIRONMENTS: Record<EnvironmentId, EnvironmentConfig> = {
-  building: BUILDING_ENV,
-  ship: SHIP_ENV,
-  daycare: DAYCARE_ENV,
+  building: buildBuildingEnvironment(DEFAULT_FACILITY_CONFIG),
+  ship: buildShipEnvironment(DEFAULT_FACILITY_CONFIG),
+  hospital: buildHospitalEnvironment(DEFAULT_FACILITY_CONFIG),
+  arena: buildArenaEnvironment(DEFAULT_FACILITY_CONFIG),
+  museum: buildMuseumEnvironment(DEFAULT_FACILITY_CONFIG),
+  daycare: buildDaycareEnvironment(DEFAULT_FACILITY_CONFIG),
 };
 
+export function buildCustomHazard(env: EnvironmentConfig, pt: CustomHazardPoint): HazardPlacement {
+  // Snap to closest modeled level in the smart graph if user clicked an intermediate floor (e.g. L42 on a 100F tower)
+  const interior = env.nodes.filter((n) => n.zone !== "exterior");
+  const near = interior
+    .map((n) => ({
+      n,
+      d: Math.hypot(n.x - pt.x, n.z - pt.z) + Math.abs(n.level - pt.level) * 0.25,
+    }))
+    .sort((a, b) => a.d - b.d);
+
+  const blocked = new Set<string>();
+  const wide = new Set<string>();
+  for (const item of near) {
+    if (item.d <= 1.25) blocked.add(item.n.id);
+    if (item.d <= 1.75) wide.add(item.n.id);
+  }
+  if (blocked.size === 0 && near.length > 0) {
+    blocked.add(near[0].n.id);
+    wide.add(near[0].n.id);
+  }
+
+  return {
+    id: "__custom__",
+    label: `Custom 3D Point (${pt.floorTag} · ${pt.zoneLabel})`,
+    level: pt.level,
+    floorTag: pt.floorTag,
+    x: pt.x,
+    z: pt.z,
+    size: [0.95, 0.48, 0.95],
+    blockedNodes: Array.from(blocked),
+    wideStandOffNodes: Array.from(wide),
+    bottleneckPenaltyMin: 4.4,
+  };
+}
+
+// ============================================================================
+// DIJKSTRA 3D GRAPH SOLVER + RED LINE VS BLUE LINE TELEMETRY
+// ============================================================================
 function dijkstra(
   env: EnvironmentConfig,
   startId: string,
@@ -481,8 +1249,10 @@ function dijkstra(
   const adj: Record<string, { to: string; edge: GraphEdge }[]> = {};
   for (const n of env.nodes) adj[n.id] = [];
   for (const e of env.edges) {
-    adj[e.from].push({ to: e.to, edge: e });
-    adj[e.to].push({ to: e.from, edge: e });
+    if (adj[e.from] && adj[e.to]) {
+      adj[e.from].push({ to: e.to, edge: e });
+      adj[e.to].push({ to: e.from, edge: e });
+    }
   }
 
   const dist: Record<string, number> = { [startId]: 0 };
@@ -562,40 +1332,37 @@ function buildSteps(
       icon = down ? "stairs-down" : "stairs-up";
       instruction = `Take ${edge.label || "Stairwell"} ${down ? "down" : "up"} to ${b.floorTag}`;
     } else if (edge.kind === "elevator") {
-      const down = b.level < a.level;
       icon = "elevator";
+      const down = b.level < a.level;
       instruction = `Take ${edge.label || "Elevator"} ${down ? "down" : "up"} to ${b.floorTag}`;
     } else if (edge.kind === "skybridge") {
       icon = "skybridge";
-      instruction =
-        b.zone === "garage"
+      instruction = edge.label?.includes("Gangway")
+        ? "Cross Articulated Passenger Gangway to Cruise Terminal"
+        : b.zone === "garage"
           ? "Cross L2 Skybridge into Attached Parking Garage"
           : "Cross L2 Skybridge into Main Building";
     } else if (edge.kind === "breezeway") {
       icon = "skybridge";
       instruction =
         b.zone === "garage"
-          ? "Take Ground Breezeway into Parking Garage P1"
-          : "Take Ground Breezeway into Main Building L1";
+          ? "Take Ground Breezeway into Parking Garage"
+          : "Take Ground Breezeway into Main Facility";
     } else if (edge.kind === "ramp") {
       const down = b.level < a.level;
       icon = down ? "stairs-down" : "stairs-up";
       instruction = `Follow Garage Pedestrian Walkway ${down ? "down" : "up"} to ${b.floorTag}`;
     } else if (edge.kind === "exit") {
       icon = fn === "pass" ? "pass" : "exit";
-      instruction =
-        fn === "pass"
-          ? `Exit via ${edge.label || "Gate"} and scan Pierce Pass at ${b.label}`
-          : `Exit via ${edge.label || "Exterior Door"} to ${b.label}`;
-    } else {
-      const dx = b.x - a.x;
-      const dz = b.z - a.z;
-      icon = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? "right" : "left") : "straight";
+      instruction = `Exit via ${edge.label || "Exterior Doors"} to ${b.label}`;
     }
 
-    if (i === nodeIds.length - 2 && fn === "meetup" && partnerName) {
+    if (i === nodeIds.length - 2 && fn === "meetup") {
       icon = "meetup";
-      instruction = `Arrive at ${b.label} to meet ${partnerName}`;
+      instruction = `Meet ${partnerName || "group member"} at ${b.label}`;
+    } else if (i === nodeIds.length - 2 && fn === "pass") {
+      icon = "pass";
+      instruction = `Present Pierce Pass at ${b.label}`;
     }
 
     rawSteps.push({
@@ -613,132 +1380,133 @@ function buildSteps(
 }
 
 export function solveScenario(
-  envId: EnvironmentId,
+  envInput: EnvironmentId | EnvironmentConfig,
   fn: PierceFunction,
   startId: string,
-  destinationId: string,
+  destId: string,
   emergencyType: EmergencyType,
-  hazardPlacementId: string,
+  hazardId: string,
+  customHazard?: CustomHazardPoint | null,
 ): SolvedRoute {
-  const env = ENVIRONMENTS[envId];
+  const env = typeof envInput === "string" ? ENVIRONMENTS[envInput] : envInput;
   const nodeMap = Object.fromEntries(env.nodes.map((n) => [n.id, n]));
+  const safeStartId = nodeMap[startId] ? startId : env.defaultStart;
+
+  const emMeta = EMERGENCY_TYPES.find((e) => e.id === emergencyType) ?? EMERGENCY_TYPES[0];
   const dest =
-    env.destinations.find((d) => d.id === destinationId) ||
-    env.destinations.find((d) => d.mode === fn) ||
+    env.destinations.find((d) => d.id === destId && d.mode === fn) ??
+    env.destinations.find((d) => d.mode === fn) ??
     env.destinations[0];
-  const hazard = env.hazards.find((h) => h.id === hazardPlacementId) || env.hazards[0];
-  const emInfo = EMERGENCY_TYPES.find((e) => e.id === emergencyType) || EMERGENCY_TYPES[0];
 
-  const hasEmergency = emergencyType !== "none";
+  const hazard: HazardPlacement =
+    hazardId === "__custom__" && customHazard
+      ? buildCustomHazard(env, customHazard)
+      : env.hazards.find((h) => h.id === hazardId) ?? env.hazards[0];
+
+  const isEmergency = emergencyType !== "none";
   const disallowElevators = emergencyType === "fire" || emergencyType === "structural" || emergencyType === "threat";
-
-  const blocked = new Set<string>();
-  if (hasEmergency) {
-    const nodes = emergencyType === "threat" ? hazard.wideStandOffNodes : hazard.blockedNodes;
-    for (const id of nodes) blocked.add(id);
-  }
-
-  const pickBestMuster = (useBlocked: Set<string>, noElev: boolean) => {
-    let best: { id: string; res: { path: string[]; cost: number } } | null = null;
-    for (const mId of env.musterNodeIds) {
-      const r = dijkstra(env, startId, mId, useBlocked, noElev);
-      if (r && (!best || r.cost < best.res.cost)) {
-        best = { id: mId, res: r };
-      }
-    }
-    return best || { id: env.musterNodeIds[0], res: { path: [startId, env.musterNodeIds[0]], cost: 160 } };
-  };
+  const blockedList =
+    !isEmergency
+      ? []
+      : emergencyType === "threat" || emergencyType === "fire"
+        ? hazard.wideStandOffNodes
+        : hazard.blockedNodes;
+  const blocked = new Set<string>(blockedList);
 
   let targetNodeId = dest.nodeId;
-  let baselineRes: { path: string[]; cost: number } | null = null;
-  let safeRes: { path: string[]; cost: number } | null = null;
+  let targetLabel = dest.label;
   let meetupRedirected = false;
   let redirectReason: string | undefined;
 
-  if (dest.nodeId === "nearest_exit") {
-    const basePick = pickBestMuster(new Set(), false);
-    const safePick = pickBestMuster(blocked, disallowElevators);
-    targetNodeId = safePick.id;
-    baselineRes = basePick.res;
-    safeRes = safePick.res;
-  } else if (fn === "meetup") {
-    baselineRes = dijkstra(env, startId, dest.nodeId, new Set(), false);
-    if (hasEmergency && blocked.has(dest.nodeId)) {
-      const alt = pickBestMuster(blocked, disallowElevators);
-      targetNodeId = alt.id;
-      safeRes = alt.res;
-      meetupRedirected = true;
-      redirectReason = `${dest.partnerName}'s area (${dest.partnerLocationLabel}) is affected — both routed to ${nodeMap[alt.id].label}.`;
-    } else {
-      safeRes = dijkstra(env, startId, dest.nodeId, blocked, disallowElevators);
-      if (!safeRes) {
-        const alt = pickBestMuster(blocked, disallowElevators);
-        targetNodeId = alt.id;
-        safeRes = alt.res;
-        meetupRedirected = true;
-        redirectReason = `Direct path to ${dest.partnerName} is blocked — safe alternate rendezvous at ${nodeMap[alt.id].label}.`;
-      }
+  if (targetNodeId === "nearest_exit") {
+    let best: { id: string; cost: number } | null = null;
+    for (const mId of env.musterNodeIds) {
+      const res = dijkstra(env, safeStartId, mId, blocked, disallowElevators);
+      if (res && (!best || res.cost < best.cost)) best = { id: mId, cost: res.cost };
     }
-  } else {
-    baselineRes = dijkstra(env, startId, dest.nodeId, new Set(), false);
-    safeRes = dijkstra(env, startId, dest.nodeId, blocked, disallowElevators);
-    if (!safeRes) {
-      const alt = pickBestMuster(blocked, disallowElevators);
-      targetNodeId = alt.id;
-      safeRes = alt.res;
+    targetNodeId = best?.id ?? env.musterNodeIds[0];
+    targetLabel = nodeMap[targetNodeId]?.label ?? "Nearest Safe Muster";
+  } else if (fn === "meetup" && isEmergency && blocked.has(targetNodeId)) {
+    let best: { id: string; cost: number } | null = null;
+    for (const mId of env.musterNodeIds) {
+      const res = dijkstra(env, safeStartId, mId, blocked, disallowElevators);
+      if (res && (!best || res.cost < best.cost)) best = { id: mId, cost: res.cost };
     }
+    targetNodeId = best?.id ?? env.musterNodeIds[0];
+    targetLabel = nodeMap[targetNodeId]?.label ?? "Safe Exterior Rendezvous";
+    meetupRedirected = true;
+    redirectReason = `${dest.partnerLocationLabel || "Original meetup"} is inside the ${emMeta.shortLabel} zone — both phones auto-rerouted to ${targetLabel}.`;
   }
 
-  const basePath = baselineRes?.path || [startId, targetNodeId];
-  const safePath = safeRes?.path || basePath;
-  const totalDistFt = safeRes?.cost ?? 0;
-  const withWalkSec = Math.max(18, Math.round(totalDistFt / 3.9));
+  const baselineRes =
+    dijkstra(env, safeStartId, targetNodeId, new Set<string>(), false) ??
+    { path: [safeStartId, targetNodeId], cost: 220 };
 
-  const baselineHitsHazard = hasEmergency && basePath.some((id) => blocked.has(id));
-  const rerouted = hasEmergency && (basePath.join("->") !== safePath.join("->") || meetupRedirected);
-  const avoidedElevator = disallowElevators && basePath.some((id) => id.includes("_elev"));
+  let safeRes = dijkstra(env, safeStartId, targetNodeId, blocked, disallowElevators);
+  if (!safeRes) {
+    for (const mId of env.musterNodeIds) {
+      const alt = dijkstra(env, safeStartId, mId, blocked, disallowElevators);
+      if (alt) {
+        safeRes = alt;
+        targetNodeId = mId;
+        targetLabel = nodeMap[mId]?.label ?? targetLabel;
+        break;
+      }
+    }
+  }
+  if (!safeRes) safeRes = baselineRes;
 
-  // Compute realistic illustrative "Without Pierce" vs "With Pierce" scenario metrics
-  const baseWalkSec = Math.max(18, Math.round((baselineRes?.cost ?? totalDistFt) / 3.5));
-  const backtrackQueuePenaltySec = hasEmergency
-    ? Math.round((baselineHitsHazard ? 145 : 68) * emInfo.delayMult)
-    : 22;
-  const individualWithoutSec = Math.max(withWalkSec + (hasEmergency ? 45 : 12), baseWalkSec + backtrackQueuePenaltySec);
-  const individualSavedSec = Math.max(0, individualWithoutSec - withWalkSec);
-  const individualSavedPct = Math.round((individualSavedSec / individualWithoutSec) * 100);
+  const rerouted = isEmergency && baselineRes.path.join(",") !== safeRes.path.join(",");
+  const avoidedElevator =
+    disallowElevators &&
+    baselineRes.path.some((id, idx) => {
+      const next = baselineRes.path[idx + 1];
+      if (!next) return false;
+      const e = env.edges.find((ed) => (ed.from === id && ed.to === next) || (ed.from === next && ed.to === id));
+      return e?.kind === "elevator";
+    });
+
+  const walkSpeedFtPerSec = 3.8;
+  const individualWithSec = Math.max(28, Math.round(safeRes.cost / walkSpeedFtPerSec));
+  const baselineBacktrackSec = isEmergency
+    ? Math.round((rerouted ? 140 : 75) * emMeta.delayMult + (avoidedElevator ? 65 : 0))
+    : 20;
+  const individualWithoutSec = Math.max(
+    individualWithSec + (isEmergency ? 40 : 10),
+    Math.round(baselineRes.cost / 3.1) + baselineBacktrackSec,
+  );
+  const individualSavedSec = Math.max(0, individualWithoutSec - individualWithSec);
+  const individualSavedPct = Math.round((individualSavedSec / Math.max(1, individualWithoutSec)) * 100);
 
   const facilityWithoutMin = Number(
-    (env.baseClearMin + (hasEmergency ? hazard.bottleneckPenaltyMin * emInfo.delayMult : 1.1)).toFixed(1),
+    (env.baseClearMin + (isEmergency ? hazard.bottleneckPenaltyMin * emMeta.delayMult : 0)).toFixed(1),
   );
-  const facilityReduction = hasEmergency
-    ? Math.min(facilityWithoutMin * 0.34, hazard.bottleneckPenaltyMin * (0.72 + emInfo.delayMult * 0.28))
-    : 0.9;
-  const facilityWithMin = Number(Math.max(3.2, facilityWithoutMin - facilityReduction).toFixed(1));
-  const facilitySavedMin = Number((facilityWithoutMin - facilityWithMin).toFixed(1));
-  const facilitySavedPct = Math.round((facilitySavedMin / facilityWithoutMin) * 100);
+  const pierceEfficiency = isEmergency ? 0.63 : 0.88;
+  const facilityWithMin = Number(Math.max(2.6, facilityWithoutMin * pierceEfficiency).toFixed(1));
+  const facilitySavedMin = Number(Math.max(0, facilityWithoutMin - facilityWithMin).toFixed(1));
+  const facilitySavedPct = Math.round((facilitySavedMin / Math.max(0.1, facilityWithoutMin)) * 100);
 
-  const impactNote = hasEmergency
-    ? `Red baseline walks into ${hazard.label} congestion/backtracking. Blue Pierce route diverts early around ${emInfo.shortLabel.toLowerCase()} and balances open exits.`
-    : `Normal conditions: Pierce still trims confusion with direct floor-by-floor guidance and offline accountability.`;
+  const impactNote = isEmergency
+    ? `Without Pierce, occupants converge on ${hazard.label} and stall under stairwell/corridor bottlenecks. Pierce balances egress offline around the ${emMeta.shortLabel}.`
+    : "Normal offline wayfinding active — inject any emergency type or click anywhere in 3D to compare Red vs. Blue rerouting.";
 
-  const steps = buildSteps(env, safePath, fn, dest.partnerName);
-  const targetLabel = nodeMap[targetNodeId]?.label || dest.label;
+  const steps = buildSteps(env, safeRes.path, fn, dest.partnerName);
 
   return {
-    env: envId,
+    env: env.id,
     fn,
-    baselineNodeIds: basePath,
-    safeNodeIds: safePath,
+    baselineNodeIds: baselineRes.path,
+    safeNodeIds: safeRes.path,
     steps,
-    totalDistFt,
-    estWalkSec: withWalkSec,
+    totalDistFt: safeRes.cost,
+    estWalkSec: individualWithSec,
     rerouted,
     avoidedElevator,
     targetNodeId,
     targetLabel,
     meetupRedirected,
     partnerName: dest.partnerName,
-    partnerNodeId: fn === "meetup" ? (meetupRedirected ? targetNodeId : dest.nodeId) : undefined,
+    partnerNodeId: fn === "meetup" ? targetNodeId : undefined,
     redirectReason,
     passCode: dest.passCode,
     passRole: dest.passRole,
@@ -746,7 +1514,7 @@ export function solveScenario(
     metrics: {
       occupantLabel: env.occupantLabel,
       individualWithoutSec,
-      individualWithSec: withWalkSec,
+      individualWithSec,
       individualSavedSec,
       individualSavedPct,
       facilityWithoutMin,
@@ -757,10 +1525,4 @@ export function solveScenario(
       benchmarkRef: env.benchmarkRef,
     },
   };
-}
-
-export function getLevelY(envId: EnvironmentId, level: number, explode: number): number {
-  if (envId === "daycare") return 0.12;
-  const step = envId === "ship" ? 0.56 : 0.72;
-  return 0.14 + level * (step + explode * 0.52);
 }

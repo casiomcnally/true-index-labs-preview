@@ -4,16 +4,37 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { VirtualPhone } from "@/components/VirtualPhone";
 import {
+  buildCustomHazard,
+  buildEnvironmentConfig,
+  DEFAULT_FACILITY_CONFIG,
   EMERGENCY_TYPES,
   ENVIRONMENTS,
+  getGarageAnchor,
   getLevelY,
+  getShipScale,
   solveScenario,
+  type ArenaScale,
+  type CustomHazardPoint,
+  type DaycareScale,
   type EmergencyType,
   type EnvironmentId,
+  type FacilityConfig,
+  type GarageDockSide,
   type PierceFunction,
 } from "@/lib/buildingGraph";
 
-function addEdges(mesh: THREE.Mesh, color = 0x475569, opacity = 0.52) {
+type CanvasTool = "orbit" | "inject" | "drag-garage";
+
+const ALL_ENVS: { id: EnvironmentId; label: string }[] = [
+  { id: "building", label: "High-Rise & Casino" },
+  { id: "ship", label: "Ship & Port Dock" },
+  { id: "hospital", label: "Hospital Campus" },
+  { id: "arena", label: "Sporting Arena" },
+  { id: "museum", label: "Horizon Museum" },
+  { id: "daycare", label: "Daycare Center" },
+];
+
+function addEdges(mesh: THREE.Mesh, color = 0x475569, opacity = 0.5) {
   const edges = new THREE.EdgesGeometry(mesh.geometry);
   const line = new THREE.LineSegments(
     edges,
@@ -39,16 +60,40 @@ function makePad(x: number, y: number, z: number, labelColor: number) {
   const g = new THREE.Group();
   g.position.set(x, y, z);
   const disk = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.32, 0.32, 0.04, 28),
+    new THREE.CylinderGeometry(0.32, 0.32, 0.04, 24),
     new THREE.MeshStandardMaterial({ color: labelColor, roughness: 0.4, metalness: 0.1 }),
   );
   const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.38, 0.45, 32),
+    new THREE.RingGeometry(0.38, 0.46, 28),
     new THREE.MeshBasicMaterial({ color: labelColor, transparent: true, opacity: 0.5, side: THREE.DoubleSide }),
   );
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.025;
   g.add(disk, ring);
+  return g;
+}
+
+function makeHelipad(x: number, y: number, z: number, radius = 0.42) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  const pad = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius, radius, 0.04, 24),
+    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 }),
+  );
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(radius * 0.72, radius * 0.84, 28),
+    new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide }),
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.025;
+  const hMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const barL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.01, radius * 0.85), hMat);
+  barL.position.set(-radius * 0.22, 0.026, 0);
+  const barR = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.01, radius * 0.85), hMat);
+  barR.position.set(radius * 0.22, 0.026, 0);
+  const barM = new THREE.Mesh(new THREE.BoxGeometry(radius * 0.46, 0.01, 0.05), hMat);
+  barM.position.set(0, 0.026, 0);
+  g.add(pad, ring, barL, barR, barM);
   return g;
 }
 
@@ -58,30 +103,67 @@ function formatWalk(sec: number) {
   return m > 0 ? `${m}m ${s}s` : `${s}s`;
 }
 
+function disposeGroup(group: THREE.Group) {
+  while (group.children.length > 0) {
+    const child = group.children[0];
+    group.remove(child);
+    child.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.geometry) m.geometry.dispose();
+    });
+  }
+}
+
 export function InstrumentModel() {
   const mount = useRef<HTMLDivElement>(null);
 
   const [envId, setEnvId] = useState<EnvironmentId>("building");
   const [fn, setFn] = useState<PierceFunction>("guidance");
-  const [startId, setStartId] = useState<string>(ENVIRONMENTS.building.defaultStart);
-  const [destId, setDestId] = useState<string>(ENVIRONMENTS.building.defaultGuidanceDest);
-  const [emergencyType, setEmergencyType] = useState<EmergencyType>("fire");
-  const [hazardId, setHazardId] = useState<string>(ENVIRONMENTS.building.defaultHazard);
+  const [facilityConfig, setFacilityConfig] = useState<FacilityConfig>(DEFAULT_FACILITY_CONFIG);
+  const [canvasTool, setCanvasTool] = useState<CanvasTool>("orbit");
+  const [customHazard, setCustomHazard] = useState<CustomHazardPoint | null>(null);
 
-  const [explodeUi, setExplodeUi] = useState(0.24);
+  const env = useMemo(() => buildEnvironmentConfig(envId, facilityConfig), [envId, facilityConfig]);
+
+  const [startId, setStartId] = useState<string>(env.defaultStart);
+  const [destId, setDestId] = useState<string>(env.defaultGuidanceDest);
+  const [emergencyType, setEmergencyType] = useState<EmergencyType>("fire");
+  const [hazardId, setHazardId] = useState<string>(env.defaultHazard);
+
+  const [explodeUi, setExplodeUi] = useState(0.2);
   const [playing, setPlaying] = useState(true);
   const [activeStep, setActiveStep] = useState(0);
   const [walkProgress, setWalkProgress] = useState(0);
 
-  const env = ENVIRONMENTS[envId];
   const fnDestinations = useMemo(
     () => env.destinations.filter((d) => d.mode === fn),
     [env, fn],
   );
 
+  // Sync valid IDs whenever facility config changes
+  useEffect(() => {
+    if (!env.starts.some((s) => s.id === startId)) setStartId(env.defaultStart);
+    if (!env.destinations.some((d) => d.id === destId && d.mode === fn)) {
+      setDestId(
+        fn === "guidance"
+          ? env.defaultGuidanceDest
+          : fn === "meetup"
+            ? env.defaultMeetupDest
+            : env.defaultPassDest,
+      );
+    }
+    if (hazardId !== "__custom__" && !env.hazards.some((h) => h.id === hazardId)) {
+      setHazardId(env.defaultHazard);
+    }
+    if (envId !== "building" && canvasTool === "drag-garage") {
+      setCanvasTool("orbit");
+    }
+  }, [env, fn, startId, destId, hazardId, envId, canvasTool]);
+
   const handleEnvChange = (nextEnv: EnvironmentId) => {
-    const cfg = ENVIRONMENTS[nextEnv];
+    const cfg = buildEnvironmentConfig(nextEnv, facilityConfig);
     setEnvId(nextEnv);
+    setCustomHazard(null);
     setStartId(cfg.defaultStart);
     setHazardId(cfg.defaultHazard);
     setDestId(
@@ -91,6 +173,7 @@ export function InstrumentModel() {
           ? cfg.defaultMeetupDest
           : cfg.defaultPassDest,
     );
+    if (nextEnv !== "building" && canvasTool === "drag-garage") setCanvasTool("orbit");
     setActiveStep(0);
     setWalkProgress(0);
   };
@@ -108,62 +191,99 @@ export function InstrumentModel() {
     setWalkProgress(0);
   };
 
+  const handleRunScenario = () => {
+    setActiveStep(0);
+    setWalkProgress(0);
+    setPlaying(true);
+  };
+
   const route = useMemo(
-    () => solveScenario(envId, fn, startId, destId, emergencyType, hazardId),
-    [envId, fn, startId, destId, emergencyType, hazardId],
+    () => solveScenario(env, fn, startId, destId, emergencyType, hazardId, customHazard),
+    [env, fn, startId, destId, emergencyType, hazardId, customHazard],
   );
 
-  const activeHazard = useMemo(
-    () => env.hazards.find((h) => h.id === hazardId) || env.hazards[0],
-    [env, hazardId],
-  );
+  const activeHazard = useMemo(() => {
+    if (hazardId === "__custom__" && customHazard) {
+      return buildCustomHazard(env, customHazard);
+    }
+    return env.hazards.find((h) => h.id === hazardId) || env.hazards[0];
+  }, [env, hazardId, customHazard]);
 
-  // Reset walk when route changes
+  const totalLevels =
+    envId === "building"
+      ? facilityConfig.buildingFloors
+      : envId === "ship"
+        ? facilityConfig.shipDecks
+        : envId === "hospital"
+          ? facilityConfig.hospitalFloors
+          : envId === "museum"
+            ? facilityConfig.museumFloors
+            : envId === "arena"
+              ? 3
+              : facilityConfig.daycareScale === "multiwing"
+                ? 2
+                : 1;
+
   useEffect(() => {
     setActiveStep(0);
     setWalkProgress(0);
-  }, [envId, fn, startId, destId, emergencyType, hazardId]);
+  }, [envId, fn, startId, destId, emergencyType, hazardId, customHazard, facilityConfig]);
 
-  // Smooth step-by-step walk timer
   useEffect(() => {
     if (!playing || route.steps.length === 0) return;
     const reduced = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduced) return;
-
     const timer = window.setInterval(() => {
-      setWalkProgress((prev) => {
-        const next = prev + 0.014;
-        if (next >= 1) return 0;
-        return next;
-      });
+      setWalkProgress((prev) => (prev + 0.014 >= 1 ? 0 : prev + 0.014));
     }, 90);
     return () => window.clearInterval(timer);
   }, [playing, route.steps.length]);
 
   useEffect(() => {
     if (route.steps.length === 0) return;
-    const idx = Math.min(route.steps.length - 1, Math.floor(walkProgress * route.steps.length));
-    setActiveStep(idx);
+    setActiveStep(Math.min(route.steps.length - 1, Math.floor(walkProgress * route.steps.length)));
   }, [walkProgress, route.steps.length]);
 
   const stateRef = useRef({
     envId,
+    env,
+    facilityConfig,
+    canvasTool,
     route,
     emergencyType,
     activeHazard,
     explode: explodeUi,
     walkProgress,
+    totalLevels,
   });
   stateRef.current = {
     envId,
+    env,
+    facilityConfig,
+    canvasTool,
     route,
     emergencyType,
     activeHazard,
     explode: explodeUi,
     walkProgress,
+    totalLevels,
   };
 
-  const api = useRef<{ zoom: (d: number) => void; reset: () => void } | null>(null);
+  const callbacksRef = useRef({
+    onInjectHazard: (pt: CustomHazardPoint) => {
+      setCustomHazard(pt);
+      setHazardId("__custom__");
+      setEmergencyType((prev) => (prev === "none" ? "fire" : prev));
+      setActiveStep(0);
+      setWalkProgress(0);
+      setPlaying(true);
+    },
+    onDockGarage: (side: GarageDockSide) => {
+      setFacilityConfig((prev) => (prev.garageSide === side ? prev : { ...prev, garageSide: side }));
+    },
+  });
+
+  const api = useRef<{ zoom: (d: number) => void; reset: () => void; renderNow?: () => void } | null>(null);
 
   useEffect(() => {
     const el = mount.current;
@@ -175,611 +295,105 @@ export function InstrumentModel() {
 
     const width = el.clientWidth || 680;
     const height = 470;
-    const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 100);
-    camera.position.set(5.8, 4.2, 6.2);
+    const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 220);
+    camera.position.set(6.5, 4.8, 7.0);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      preserveDrawingBuffer: true,
+      powerPreference: "high-performance",
+    });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth < 800 ? 1.5 : 2));
     renderer.setSize(width, height);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.04;
     el.appendChild(renderer.domElement);
 
-    const hemi = new THREE.HemisphereLight(0xffffff, 0xd4d8e0, 1.35);
-    const key = new THREE.DirectionalLight(0xffffff, 1.28);
-    key.position.set(6, 9, 5);
-    const fill = new THREE.DirectionalLight(0xcbd5e1, 0.52);
-    fill.position.set(-6, 4, -5);
+    const hemi = new THREE.HemisphereLight(0xffffff, 0xd4d8e0, 1.38);
+    const key = new THREE.DirectionalLight(0xffffff, 1.25);
+    key.position.set(8, 14, 7);
+    const fill = new THREE.DirectionalLight(0xcbd5e1, 0.55);
+    fill.position.set(-7, 6, -6);
     scene.add(hemi, key, fill);
 
-    const grid = new THREE.GridHelper(13, 32, 0xc4c8d0, 0xdcdfe5);
+    const grid = new THREE.GridHelper(22, 44, 0xc4c8d0, 0xdcdfe5);
     grid.position.y = 0;
     scene.add(grid);
 
-    // Materials
+    // Shared lightweight CAD materials
     const slabMat = new THREE.MeshStandardMaterial({ color: 0xfafbf9, roughness: 0.58, metalness: 0.04 });
+    const skyLobbyMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.42, metalness: 0.08 });
     const garageMat = new THREE.MeshStandardMaterial({ color: 0xe6e8ec, roughness: 0.65, metalness: 0.06 });
     const coreMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.2 });
     const elevMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.42, metalness: 0.25 });
-    const colMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.5, metalness: 0.2 });
+    const mullionMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.42, metalness: 0.35 });
+    const parapetMat = new THREE.MeshStandardMaterial({ color: 0xdbe0e8, roughness: 0.68, metalness: 0.05 });
+    const roofEquipMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.55, metalness: 0.2 });
     const glassMat = new THREE.MeshStandardMaterial({
       color: 0x93c5fd,
       roughness: 0.15,
       metalness: 0.1,
       transparent: true,
-      opacity: 0.16,
+      opacity: 0.18,
       depthWrite: false,
     });
-    const courtyardMat = new THREE.MeshStandardMaterial({ color: 0xdcfce7, roughness: 0.8 });
-    const blueRouteMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.28, metalness: 0.15 });
-    const redRouteMat = new THREE.MeshStandardMaterial({
-      color: 0xdc2626,
-      roughness: 0.35,
-      transparent: true,
-      opacity: 0.78,
-    });
-    const hazardMat = new THREE.MeshStandardMaterial({
-      color: 0xdc2626,
-      roughness: 0.35,
-      transparent: true,
-      opacity: 0.3,
-    });
-    const userMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.25, metalness: 0.15 });
-    const partnerMat = new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.25, metalness: 0.15 });
-
-    const root = new THREE.Group();
-    scene.add(root);
-
-    // =========================================================================
-    // 1. COMPLEX MULTI-WING BUILDING + DETAILED ATTACHED PARKING GARAGE
-    // =========================================================================
     const partitionMat = new THREE.MeshStandardMaterial({
       color: 0xe2e8f0,
       roughness: 0.45,
-      metalness: 0.05,
       transparent: true,
       opacity: 0.22,
       depthWrite: false,
     });
-    const stairGlassMat = new THREE.MeshStandardMaterial({
-      color: 0xbfdbfe,
-      roughness: 0.18,
-      metalness: 0.1,
-      transparent: true,
-      opacity: 0.16,
-      depthWrite: false,
-    });
-    const mullionMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.42, metalness: 0.35 });
-    const parapetMat = new THREE.MeshStandardMaterial({ color: 0xdbe0e8, roughness: 0.68, metalness: 0.05 });
-    const stripeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
-    const carMatA = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.45, metalness: 0.25 });
-    const carMatB = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.45, metalness: 0.25 });
-    const foliageMat = new THREE.MeshStandardMaterial({ color: 0x6b9071, roughness: 0.85, metalness: 0.02 });
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.9 });
-    const pavingMat = new THREE.MeshStandardMaterial({ color: 0xe7e9ee, roughness: 0.88, metalness: 0.02 });
-    const roofEquipMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.55, metalness: 0.2 });
+    const waterMat = new THREE.MeshStandardMaterial({ color: 0xbfdbfe, roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.55 });
+    const poolMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.2 });
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.85 });
+    const foliageMat = new THREE.MeshStandardMaterial({ color: 0x6b9071, roughness: 0.85 });
+    const clinicRedMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35 });
+    const daycareGreenMat = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.4 });
+    const amberMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.4 });
+    const courtMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.7 });
+    const blueRouteMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.28, metalness: 0.15 });
+    const redRouteMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, transparent: true, opacity: 0.8 });
+    const hazardMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, transparent: true, opacity: 0.32 });
+    const userMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.25, metalness: 0.15 });
+    const partnerMat = new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.25, metalness: 0.15 });
 
-    const makeStairShaft = (x: number, z: number, w: number, d: number, h: number) => {
-      const sg = new THREE.Group();
-      sg.position.set(x, 0, z);
-      const enclosure = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), stairGlassMat);
-      enclosure.position.y = h / 2 + 0.04;
-      addEdges(enclosure, 0x334155, 0.55);
-      sg.add(enclosure);
-
-      // Visible switchback stair flights + mid landing
-      const flight1 = new THREE.Mesh(new THREE.BoxGeometry(w * 0.38, 0.03, d * 0.68), coreMat);
-      flight1.position.set(-w * 0.2, h * 0.3, 0);
-      flight1.rotation.x = 0.52;
-      const landing = new THREE.Mesh(new THREE.BoxGeometry(w * 0.82, 0.03, d * 0.24), coreMat);
-      landing.position.set(0, h * 0.52, -d * 0.32);
-      const flight2 = new THREE.Mesh(new THREE.BoxGeometry(w * 0.38, 0.03, d * 0.68), coreMat);
-      flight2.position.set(w * 0.2, h * 0.74, 0);
-      flight2.rotation.x = -0.52;
-      sg.add(flight1, landing, flight2);
-      return sg;
-    };
-
-    const makeDualElevator = (x: number, z: number, h: number) => {
-      const eg = new THREE.Group();
-      eg.position.set(x, 0, z);
-      for (const ox of [-0.12, 0.12]) {
-        const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.21, h, 0.32), stairGlassMat);
-        shaft.position.set(ox, h / 2 + 0.04, 0);
-        addEdges(shaft, 0x334155, 0.52);
-        const cab = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.18, 0.22), elevMat);
-        cab.position.set(ox, h * 0.38, 0);
-        eg.add(shaft, cab);
-      }
-      return eg;
-    };
-
-    const makeCar = (x: number, z: number, rotY: number, mat: THREE.Material) => {
-      const cg = new THREE.Group();
-      cg.position.set(x, 0.04, z);
-      cg.rotation.y = rotY;
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.44), mat);
-      body.position.y = 0.06;
+    const makeVehicle = (x: number, y: number, z: number, len: number, h: number, color: number, rotY = 0) => {
+      const vg = new THREE.Group();
+      vg.position.set(x, y, z);
+      vg.rotation.y = rotY;
+      const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.2 });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.28, h, len), mat);
+      body.position.y = h / 2;
       addEdges(body, 0x334155, 0.35);
-      const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.07, 0.22), mat);
-      cabin.position.set(0, 0.135, -0.02);
-      addEdges(cabin, 0x334155, 0.35);
-      cg.add(body, cabin);
-      return cg;
+      vg.add(body);
+      return vg;
     };
 
     const makeTree = (x: number, z: number, scale = 1) => {
       const tg = new THREE.Group();
       tg.position.set(x, 0, z);
-      const planter = new THREE.Mesh(new THREE.BoxGeometry(0.32 * scale, 0.1, 0.32 * scale), parapetMat);
-      planter.position.y = 0.05;
-      addEdges(planter, 0x64748b, 0.45);
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.025 * scale, 0.03 * scale, 0.16 * scale, 8), trunkMat);
-      trunk.position.y = 0.16 * scale;
-      const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16 * scale, 0), foliageMat);
-      crown.position.y = 0.33 * scale;
-      addEdges(crown, 0x3f6212, 0.25);
-      tg.add(planter, trunk, crown);
+      const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18 * scale, 0), foliageMat);
+      crown.position.y = 0.28 * scale;
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.32 * scale, 0.1, 0.32 * scale), parapetMat);
+      base.position.y = 0.05;
+      tg.add(base, crown);
       return tg;
     };
 
-    const buildingGroup = new THREE.Group();
-    root.add(buildingGroup);
+    const root = new THREE.Group();
+    scene.add(root);
 
-    const bldgFloors: THREE.Group[] = [];
-    const garageDecks: THREE.Group[] = [];
-    let skybridgeGroup: THREE.Group | null = null;
+    const facilityGroup = new THREE.Group();
+    root.add(facilityGroup);
 
-    // Ground architectural site context: plazas, walkways, planters & low-poly trees
-    const northPlaza = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.03, 1.45), pavingMat);
-    northPlaza.position.set(-1.35, 0.015, -1.92);
-    addEdges(northPlaza, 0x94a3b8, 0.4);
-    const southApron = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.03, 1.35), pavingMat);
-    southApron.position.set(2.05, 0.015, 1.88);
-    addEdges(southApron, 0x94a3b8, 0.4);
-    const westWalk = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.03, 0.9), pavingMat);
-    westWalk.position.set(-2.45, 0.015, 1.56);
-    addEdges(westWalk, 0x94a3b8, 0.35);
-    buildingGroup.add(northPlaza, southApron, westWalk);
-
-    buildingGroup.add(
-      makeTree(-2.85, -1.65, 1.0),
-      makeTree(-2.3, -2.25, 0.85),
-      makeTree(-0.1, -1.75, 0.95),
-      makeTree(-3.45, 1.45, 0.9),
-      makeTree(0.95, 1.88, 0.9),
-      makeTree(3.12, 1.85, 0.95),
-    );
-
-    // 4-story L-shaped / stepped multi-wing Main Building
-    // West Tower: full 4 stories (x: -3.05..-0.45, z: -1.2..1.2) + SW L-Wing (x: -3.05..-1.85, z: 1.2..1.88)
-    // East Concourse / Atrium Wing: 3 stories (L1-L3, x: -0.45..0.42, z: -1.2..1.2), stepping down to L4 roof terrace
-    for (let i = 0; i < 4; i++) {
-      const f = new THREE.Group();
-      const isL4 = i === 3;
-
-      // Primary slab
-      const slab = new THREE.Mesh(new THREE.BoxGeometry(3.46, 0.08, 2.4), slabMat);
-      slab.position.set(-1.32, 0, 0);
-      addEdges(slab, 0x475569, 0.55);
-      f.add(slab);
-
-      // South-West L-Wing projection (creates rich L-shaped footprint on all 4 stories)
-      const lWing = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.08, 0.72), slabMat);
-      lWing.position.set(-2.44, 0, 1.56);
-      addEdges(lWing, 0x475569, 0.55);
-      f.add(lWing);
-
-      // Perimeter cutaway glass walls + curtain-wall mullions
-      const backWLen = isL4 ? 2.62 : 3.44;
-      const backWX = isL4 ? -1.74 : -1.32;
-      const backW = new THREE.Mesh(new THREE.BoxGeometry(backWLen, 0.52, 0.025), glassMat);
-      backW.position.set(backWX, 0.3, -1.18);
-      const westW = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.52, 3.08), glassMat);
-      westW.position.set(-3.04, 0.3, 0.36);
-      const swWingWall = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.52, 0.025), glassMat);
-      swWingWall.position.set(-2.44, 0.3, 1.9);
-      f.add(backW, westW, swWingWall);
-
-      // Curtain-wall vertical mullions along North & West facades
-      const mullionXs = isL4 ? [-2.8, -2.28, -1.75, -1.22, -0.7] : [-2.8, -2.28, -1.75, -1.22, -0.7, -0.18, 0.34];
-      for (const mx of mullionXs) {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.52, 0.032), mullionMat);
-        m.position.set(mx, 0.3, -1.18);
-        f.add(m);
-      }
-      for (const mz of [-0.95, -0.35, 0.25, 0.85, 1.45]) {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.52, 0.022), mullionMat);
-        m.position.set(-3.04, 0.3, mz);
-        f.add(m);
-      }
-
-      // Structural columns
-      const colXs = isL4 ? [-2.94, -1.85, -0.52] : [-2.94, -1.85, -0.52, 0.32];
-      for (const cx of colXs) {
-        for (const cz of [-1.06, 1.06]) {
-          const col = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.52, 0.065), colMat);
-          col.position.set(cx, 0.3, cz);
-          f.add(col);
-        }
-      }
-      // SW L-wing corner columns
-      for (const cx of [-2.94, -1.88]) {
-        const col = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.52, 0.065), colMat);
-        col.position.set(cx, 0.3, 1.82);
-        f.add(col);
-      }
-
-      // Glass-enclosed West & East Stairwells with visible switchback stair flights + Dual Elevator Core
-      f.add(makeStairShaft(-2.45, -0.35, 0.38, 0.44, 0.52));
-      f.add(makeStairShaft(-0.25, -0.35, 0.38, 0.44, 0.52));
-      f.add(makeDualElevator(-1.35, -0.55, 0.52));
-
-      // Interior architectural partitions (semi-transparent so Red/Blue routes remain razor clear)
-      if (i === 0) {
-        // L1: Reception desk, security desk, corridor partitions & cantilevered North Entry Canopy
-        const reception = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.16, 0.18), parapetMat);
-        reception.position.set(-1.35, 0.12, -0.05);
-        addEdges(reception, 0x475569, 0.55);
-        const secDesk = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.14), coreMat);
-        secDesk.position.set(-0.78, 0.11, -0.82);
-        const westLobbyWall = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.46, 1.15), partitionMat);
-        westLobbyWall.position.set(-2.0, 0.27, 0.62);
-        addEdges(westLobbyWall, 0x64748b, 0.4);
-        const swSuiteWall = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.46, 0.03), partitionMat);
-        swSuiteWall.position.set(-2.44, 0.27, 1.18);
-        addEdges(swSuiteWall, 0x64748b, 0.4);
-        f.add(reception, secDesk, westLobbyWall, swSuiteWall);
-
-        // Cantilevered North Entry Canopy
-        const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.05, 0.54), mullionMat);
-        canopy.position.set(-1.35, 0.46, -1.44);
-        addEdges(canopy, 0x1e293b, 0.55);
-        for (const cx of [-1.85, -0.85]) {
-          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.44, 8), mullionMat);
-          post.position.set(cx, 0.22, -1.62);
-          f.add(post);
-        }
-        f.add(canopy);
-
-        // Covered Ground Breezeway connector to Garage P1
-        const bw = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.07, 0.56), garageMat);
-        bw.position.set(0.7, 0, 0.35);
-        addEdges(bw, 0x475569, 0.5);
-        const bwRoof = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.04, 0.6), parapetMat);
-        bwRoof.position.set(0.7, 0.44, 0.35);
-        addEdges(bwRoof, 0x475569, 0.45);
-        for (const bx of [0.48, 0.92]) {
-          for (const bz of [0.1, 0.6]) {
-            const post = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.42, 0.035), mullionMat);
-            post.position.set(bx, 0.22, bz);
-            f.add(post);
-          }
-        }
-        f.add(bw, bwRoof);
-      }
-
-      if (i === 1) {
-        // L2: Recessed Central Atrium mezzanine railing + East Lounge partitions
-        const atriumRail = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.16, 0.58), partitionMat);
-        atriumRail.position.set(-1.35, 0.12, 0.35);
-        addEdges(atriumRail, 0x1d4ed8, 0.42);
-        const loungeWall = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.46, 1.05), partitionMat);
-        loungeWall.position.set(-0.65, 0.27, 0.62);
-        addEdges(loungeWall, 0x64748b, 0.4);
-        const swConfWall = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.46, 0.66), partitionMat);
-        swConfWall.position.set(-2.42, 0.27, 1.54);
-        addEdges(swConfWall, 0x64748b, 0.4);
-        f.add(atriumRail, loungeWall, swConfWall);
-
-        // Truss-framed Level 2 Glass Skybridge connector
-        skybridgeGroup = new THREE.Group();
-        const sbFloor = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.07, 0.5), slabMat);
-        sbFloor.position.set(0.7, 0, 0);
-        addEdges(sbFloor, 0x1d4ed8, 0.65);
-        const sbRoof = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.04, 0.52), mullionMat);
-        sbRoof.position.set(0.7, 0.41, 0);
-        addEdges(sbRoof, 0x1e293b, 0.5);
-        const sbGlassN = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.36, 0.02), glassMat);
-        sbGlassN.position.set(0.7, 0.21, -0.24);
-        const sbGlassS = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.36, 0.02), glassMat);
-        sbGlassS.position.set(0.7, 0.21, 0.24);
-        skybridgeGroup.add(sbFloor, sbRoof, sbGlassN, sbGlassS);
-        // Steel truss vertical struts along both skybridge sides
-        for (const sx of [0.42, 0.7, 0.98]) {
-          for (const sz of [-0.24, 0.24]) {
-            const strut = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.38, 0.028), mullionMat);
-            strut.position.set(sx, 0.21, sz);
-            skybridgeGroup.add(strut);
-          }
-        }
-        f.add(skybridgeGroup);
-      }
-
-      if (i === 2) {
-        // L3: West Suite executive partitions + East corridor offices + Atrium mezzanine
-        const atriumRail = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.16, 0.58), partitionMat);
-        atriumRail.position.set(-1.35, 0.12, 0.35);
-        addEdges(atriumRail, 0x475569, 0.4);
-        const suiteDiv1 = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.46, 1.35), partitionMat);
-        suiteDiv1.position.set(-1.95, 0.27, 0.48);
-        addEdges(suiteDiv1, 0x64748b, 0.4);
-        const suiteDiv2 = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.46, 0.03), partitionMat);
-        suiteDiv2.position.set(-2.48, 0.27, 0.18);
-        addEdges(suiteDiv2, 0x64748b, 0.4);
-        const eastOffice = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.46, 1.15), partitionMat);
-        eastOffice.position.set(-0.68, 0.27, 0.58);
-        addEdges(eastOffice, 0x64748b, 0.4);
-        f.add(atriumRail, suiteDiv1, suiteDiv2, eastOffice);
-      }
-
-      if (isL4) {
-        // L4: North Conference glass enclosure + Stepped East Roof Terrace + Rooftop Mechanical Penthouse
-        const confGlassN = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.46, 0.03), partitionMat);
-        confGlassN.position.set(-1.35, 0.27, 0.22);
-        addEdges(confGlassN, 0x475569, 0.45);
-        const confTable = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.12, 0.28), parapetMat);
-        confTable.position.set(-1.35, 0.1, 0.66);
-        addEdges(confTable, 0x475569, 0.5);
-        f.add(confGlassN, confTable);
-
-        // Stepped L4 East Roof Terrace balustrade & planter
-        const terraceGlassE = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.18, 2.36), stairGlassMat);
-        terraceGlassE.position.set(0.4, 0.13, 0);
-        addEdges(terraceGlassE, 0x475569, 0.5);
-        const terracePlanter = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 1.4), foliageMat);
-        terracePlanter.position.set(0.24, 0.11, 0.3);
-        addEdges(terracePlanter, 0x3f6212, 0.35);
-        f.add(terraceGlassE, terracePlanter);
-
-        // L4 West Tower Roof Cap + Mechanical Penthouse + Twin HVAC Units + Atrium Skylight
-        const roofCap = new THREE.Mesh(new THREE.BoxGeometry(2.64, 0.06, 2.42), parapetMat);
-        roofCap.position.set(-1.73, 0.58, 0);
-        addEdges(roofCap, 0x475569, 0.55);
-        const swRoofCap = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.06, 0.72), parapetMat);
-        swRoofCap.position.set(-2.44, 0.58, 1.56);
-        addEdges(swRoofCap, 0x475569, 0.55);
-
-        // Parapet trim along roof perimeter
-        const parapetN = new THREE.Mesh(new THREE.BoxGeometry(2.64, 0.12, 0.06), parapetMat);
-        parapetN.position.set(-1.73, 0.66, -1.18);
-        addEdges(parapetN, 0x475569, 0.45);
-        const parapetW = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 3.12), parapetMat);
-        parapetW.position.set(-3.02, 0.66, 0.36);
-        addEdges(parapetW, 0x475569, 0.45);
-
-        // Mechanical Penthouse & HVAC units
-        const penthouse = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.28, 0.72), roofEquipMat);
-        penthouse.position.set(-2.12, 0.75, -0.45);
-        addEdges(penthouse, 0x334155, 0.55);
-        for (const hx of [-2.42, -2.02]) {
-          const hvac = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.34), elevMat);
-          hvac.position.set(hx, 0.69, 0.45);
-          addEdges(hvac, 0x1e293b, 0.45);
-          f.add(hvac);
-        }
-        // Central Atrium Skylight frame
-        const skylight = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.1, 0.56), stairGlassMat);
-        skylight.position.set(-1.35, 0.66, 0.35);
-        addEdges(skylight, 0x1d4ed8, 0.55);
-
-        f.add(roofCap, swRoofCap, parapetN, parapetW, penthouse, skylight);
-      }
-
-      bldgFloors.push(f);
-      buildingGroup.add(f);
-    }
-
-    // 3-deck Detailed Attached Parking Garage (x: 1.0..3.1, z: -0.9..1.2)
-    for (let i = 0; i < 3; i++) {
-      const d = new THREE.Group();
-      const slab = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.08, 2.14), garageMat);
-      slab.position.set(2.05, 0, 0.15);
-      addEdges(slab, 0x475569, 0.55);
-      d.add(slab);
-
-      // Structural garage columns
-      for (const cx of [1.12, 2.05, 2.98]) {
-        for (const cz of [-0.78, 0.15, 1.08]) {
-          if (cx === 2.05 && cz === 0.15) continue; // keep center drive aisle open
-          const col = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.52, 0.08), colMat);
-          col.position.set(cx, 0.3, cz);
-          d.add(col);
-        }
-      }
-
-      // Concrete perimeter parapet walls (North, East, South)
-      const parapetS = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.18, 0.05), parapetMat);
-      parapetS.position.set(2.05, 0.13, 1.19);
-      addEdges(parapetS, 0x64748b, 0.45);
-      const parapetN = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.18, 0.05), parapetMat);
-      parapetN.position.set(2.05, 0.13, -0.89);
-      addEdges(parapetN, 0x64748b, 0.45);
-      const parapetE = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.18, 2.12), parapetMat);
-      parapetE.position.set(3.09, 0.13, 0.15);
-      addEdges(parapetE, 0x64748b, 0.45);
-      d.add(parapetS, parapetN, parapetE);
-
-      // Vertical architectural louver fins along East & North garage facades
-      for (let fz = -0.68; fz <= 0.98; fz += 0.24) {
-        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.44, 0.02), mullionMat);
-        fin.position.set(3.11, 0.34, fz);
-        d.add(fin);
-      }
-      for (let fx = 1.65; fx <= 2.9; fx += 0.25) {
-        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.44, 0.04), mullionMat);
-        fin.position.set(fx, 0.34, -0.91);
-        d.add(fin);
-      }
-
-      // Painted parking-bay lane stripes (North & South rows + drive aisle dashes)
-      for (const sx of [1.62, 1.92, 2.22, 2.52]) {
-        const stripeN = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.008, 0.46), stripeMat);
-        stripeN.position.set(sx, 0.045, -0.62);
-        const stripeS = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.008, 0.46), stripeMat);
-        stripeS.position.set(sx, 0.045, 0.9);
-        d.add(stripeN, stripeS);
-      }
-      for (const dx of [1.45, 1.85, 2.25]) {
-        const dash = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.008, 0.025), stripeMat);
-        dash.position.set(dx, 0.045, 0.15);
-        d.add(dash);
-      }
-
-      // Minimalist low-poly parked vehicle silhouettes (tucked inside bays, clear of route lines)
-      const carPositions: [number, number, number][] =
-        i === 0
-          ? [[1.77, -0.62, 0], [2.37, -0.62, Math.PI], [1.77, 0.9, Math.PI]]
-          : i === 1
-            ? [[1.77, -0.62, 0], [2.07, -0.62, 0], [2.37, 0.9, Math.PI]]
-            : [[1.77, -0.62, Math.PI], [2.37, -0.62, 0], [1.77, 0.9, 0]];
-      carPositions.forEach(([cx, cz, ry], idx) => {
-        d.add(makeCar(cx, cz, ry, idx % 2 === 0 ? carMatA : carMatB));
-      });
-
-      // Glass-and-steel Garage Stair Tower with visible switchback flights
-      d.add(makeStairShaft(1.35, -0.55, 0.36, 0.4, 0.52));
-      if (i === 2) {
-        // Rooftop stair bulkhead cap on P3
-        const bulkhead = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.18, 0.44), roofEquipMat);
-        bulkhead.position.set(1.35, 0.62, -0.55);
-        addEdges(bulkhead, 0x334155, 0.55);
-        d.add(bulkhead);
-      }
-
-      // Visible sloped vehicle ramp with side curbs connecting P1->P2 and P2->P3 on East side
-      if (i < 2) {
-        const rampGroup = new THREE.Group();
-        rampGroup.position.set(2.78, 0.35, 0.15);
-        rampGroup.rotation.x = -0.47;
-        const rampSlab = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.05, 1.18), garageMat);
-        addEdges(rampSlab, 0x475569, 0.52);
-        const curbL = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.11, 1.18), parapetMat);
-        curbL.position.set(-0.22, 0.06, 0);
-        const curbR = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.11, 1.18), parapetMat);
-        curbR.position.set(0.22, 0.06, 0);
-        const rampStripe = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.008, 1.05), stripeMat);
-        rampStripe.position.set(0, 0.03, 0);
-        rampGroup.add(rampSlab, curbL, curbR, rampStripe);
-        d.add(rampGroup);
-      }
-
-      garageDecks.push(d);
-      buildingGroup.add(d);
-    }
-
-    // Exterior Muster Pads for Building + Garage
-    buildingGroup.add(makePad(-1.35, 0.04, -2.05, 0x059669)); // North Plaza Muster
-    buildingGroup.add(makePad(2.05, 0.04, 2.02, 0x059669));   // South Garage Apron Muster
-
-    // =========================================================================
-    // 2. COMMERCIAL SHIP GROUP (4-deck maritime cutaway)
-    // =========================================================================
-    const shipGroup = new THREE.Group();
-    shipGroup.visible = false;
-    root.add(shipGroup);
-
-    const shipDecks: THREE.Group[] = [];
-    const shipSpecs = [
-      { length: 4.5, beam: 1.5 },
-      { length: 4.85, beam: 1.65 },
-      { length: 4.75, beam: 1.68 },
-      { length: 3.35, beam: 1.38 },
-    ];
-    shipSpecs.forEach((spec, i) => {
-      const deck = new THREE.Group();
-      const shape = makeHullShape(spec.length, spec.beam);
-      const extrude = new THREE.ExtrudeGeometry(shape, { depth: 0.07, bevelEnabled: false });
-      extrude.rotateX(-Math.PI / 2);
-      const slab = new THREE.Mesh(extrude, slabMat);
-      addEdges(slab, 0x334155, 0.65);
-      deck.add(slab);
-
-      const portWall = new THREE.Mesh(new THREE.BoxGeometry(spec.length * 0.62, 0.34, 0.03), glassMat);
-      portWall.position.set(-0.2, 0.21, -spec.beam * 0.45);
-      deck.add(portWall);
-
-      for (const sx of [-1.35, 0.95]) {
-        const core = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.36, 0.36), coreMat);
-        core.position.set(sx, 0.22, 0);
-        addEdges(core, 0x0f172a, 0.4);
-        deck.add(core);
-      }
-
-      if (i === 2) {
-        for (const mx of [-1.35, 0.35]) {
-          const muster = new THREE.Mesh(
-            new THREE.BoxGeometry(0.56, 0.18, 0.18),
-            new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.35 }),
-          );
-          muster.position.set(mx, 0.15, 0.73);
-          addEdges(muster, 0x065f46, 0.55);
-          deck.add(muster);
-        }
-      }
-      if (i === 3) {
-        const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.34, 1.12), slabMat);
-        bridge.position.set(0.85, 0.22, 0);
-        addEdges(bridge, 0x334155, 0.6);
-        const win = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 1.02), coreMat);
-        win.position.set(1.22, 0.27, 0);
-        deck.add(bridge, win);
-      }
-
-      shipDecks.push(deck);
-      shipGroup.add(deck);
-    });
-
-    // =========================================================================
-    // 3. DAYCARE / YOUTH CENTER GROUP (Multi-wing architectural campus)
-    // =========================================================================
-    const daycareGroup = new THREE.Group();
-    daycareGroup.visible = false;
-    root.add(daycareGroup);
-
-    const dcBase = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.08, 3.0), slabMat);
-    dcBase.position.set(-0.15, 0.12, 0.0);
-    addEdges(dcBase, 0x475569, 0.55);
-    daycareGroup.add(dcBase);
-
-    // Courtyard green pad
-    const cyPad = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.09, 1.25), courtyardMat);
-    cyPad.position.set(1.55, 0.125, 0.85);
-    addEdges(cyPad, 0x059669, 0.45);
-    daycareGroup.add(cyPad);
-
-    // Classroom & hall architectural partition walls (low cutaway height 0.55)
-    const wallSpecs: [number, number, number, number][] = [
-      // [x, z, w, d]
-      [-2.15, 0.0, 1.4, 0.05],   // Divider between Lobby & Infant room
-      [-1.35, -0.75, 0.05, 1.3], // Infant / Toddler divider
-      [0.85, -0.75, 0.05, 1.3],  // Toddler / Pre-K divider
-      [-0.25, 0.85, 2.2, 0.05],  // South Hall wall
-      [-2.88, 0.0, 0.05, 2.95],  // West perimeter
-      [2.58, 0.0, 0.05, 2.95],   // East perimeter
-      [-0.15, -1.48, 5.45, 0.05], // North perimeter
-    ];
-    for (const [wx, wz, ww, wd] of wallSpecs) {
-      const wall = new THREE.Mesh(new THREE.BoxGeometry(ww, 0.5, wd), glassMat);
-      wall.position.set(wx, 0.41, wz);
-      addEdges(wall, 0x475569, 0.5);
-      daycareGroup.add(wall);
-    }
-
-    // North & South Safe Pickup Gates
-    daycareGroup.add(makePad(0.0, 0.06, -1.95, 0x059669));
-    daycareGroup.add(makePad(1.55, 0.06, 1.95, 0x059669));
-
-    // =========================================================================
-    // DYNAMIC OVERLAYS (Red Baseline Line, Blue Pierce Line, Hazard, Avatars)
-    // =========================================================================
     const overlayGroup = new THREE.Group();
     root.add(overlayGroup);
 
     const userGroup = new THREE.Group();
-    const userDot = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 20), userMat);
+    const userDot = new THREE.Mesh(new THREE.SphereGeometry(0.13, 18, 18), userMat);
     const userRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.18, 0.24, 32),
+      new THREE.RingGeometry(0.2, 0.28, 28),
       new THREE.MeshBasicMaterial({ color: 0x1d4ed8, transparent: true, opacity: 0.65, side: THREE.DoubleSide }),
     );
     userRing.rotation.x = -Math.PI / 2;
@@ -788,131 +402,809 @@ export function InstrumentModel() {
     root.add(userGroup);
 
     const partnerGroup = new THREE.Group();
-    const partnerDot = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 20), partnerMat);
-    const partnerRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.18, 0.25, 32),
-      new THREE.MeshBasicMaterial({ color: 0x059669, transparent: true, opacity: 0.65, side: THREE.DoubleSide }),
-    );
-    partnerRing.rotation.x = -Math.PI / 2;
-    partnerRing.position.y = -0.05;
-    partnerGroup.add(partnerDot, partnerRing);
+    const partnerDot = new THREE.Mesh(new THREE.SphereGeometry(0.13, 18, 18), partnerMat);
+    partnerGroup.add(partnerDot);
     root.add(partnerGroup);
 
-    let lastSig = "";
+    // Dynamic handles updated per facility rebuild
+    let clickableMeshes: THREE.Object3D[] = [];
+    let garageRootGroup: THREE.Group | null = null;
+    let lastFacilitySig = "";
+
+    const dummy = new THREE.Object3D();
+
+    const rebuildFacility = () => {
+      const { envId: curEnvId, facilityConfig: cfg, env: curEnv, explode, totalLevels: totL } = stateRef.current;
+      const sig = `${curEnvId}|${cfg.buildingFloors}|${cfg.garageEnabled}|${cfg.garageDecks}|${cfg.garageSide}|${cfg.shipDecks}|${cfg.shipDocked}|${cfg.hospitalFloors}|${cfg.arenaScale}|${cfg.museumFloors}|${cfg.daycareScale}|${explode.toFixed(2)}`;
+      if (sig === lastFacilitySig) return;
+      lastFacilitySig = sig;
+
+      disposeGroup(facilityGroup);
+      clickableMeshes = [];
+      garageRootGroup = null;
+
+      // =======================================================================
+      // 1. HIGH-RISE & VEGAS RESORT-CASINO (2 TO 100 FLOORS, INSTANCEDMESH)
+      // =======================================================================
+      if (curEnvId === "building") {
+        const floors = Math.max(2, Math.min(100, cfg.buildingFloors));
+        const garageOn = cfg.garageEnabled;
+        const gDecks = garageOn ? Math.max(1, Math.min(8, cfg.garageDecks)) : 0;
+        const side = cfg.garageSide;
+        const { gx, gz } = getGarageAnchor(side);
+
+        // Perimeter Fire-Lane Road & Site Plazas
+        const fireLane = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.025, 6.2), roadMat);
+        fireLane.position.set(-0.9, 0.012, 0.0);
+        addEdges(fireLane, 0x94a3b8, 0.35);
+        facilityGroup.add(fireLane);
+
+        // Rear Loading Dock & Delivery Trucks + Central Chiller / Utility Plant
+        const loadingDock = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.35, 1.1), parapetMat);
+        loadingDock.position.set(-3.35, 0.18, -1.65);
+        addEdges(loadingDock, 0x475569, 0.5);
+        facilityGroup.add(loadingDock);
+        facilityGroup.add(makeVehicle(-3.6, 0.03, -2.55, 0.72, 0.28, 0x64748b, 0.15));
+        facilityGroup.add(makeVehicle(-3.1, 0.03, -2.6, 0.72, 0.28, 0x94a3b8, -0.05));
+
+        const chillerPlant = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.42, 0.9), roofEquipMat);
+        chillerPlant.position.set(-4.35, 0.21, -0.95);
+        addEdges(chillerPlant, 0x334155, 0.5);
+        facilityGroup.add(chillerPlant);
+        for (const cz of [-1.15, -0.75]) {
+          const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.32, 12), elevMat);
+          tower.position.set(-4.35, 0.56, cz);
+          facilityGroup.add(tower);
+        }
+
+        // Grand Porte-Cochère / Valet Drop-Off Canopy (North)
+        const porte = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.08, 0.95), mullionMat);
+        porte.position.set(-1.0, 0.52, -1.85);
+        addEdges(porte, 0x1e293b, 0.55);
+        facilityGroup.add(porte);
+        facilityGroup.add(makeTree(-2.4, -2.35, 1.0), makeTree(0.4, -2.35, 1.0));
+
+        // GRAND RESORT PODIUM (L1-L3): Casino, Convention Wing, Theater Pavilion, Embedded Medical Clinic & Daycare!
+        const podiumCount = Math.min(3, floors);
+        for (let i = 0; i < podiumCount; i++) {
+          const y = getLevelY("building", i, explode, totL);
+          const tag = `L${i + 1}`;
+          // Main Casino / Podium Slab
+          const pSlab = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.09, 3.0), slabMat);
+          pSlab.position.set(-1.0, y, 0.1);
+          pSlab.userData = { clickableFloor: true, level: i, floorTag: tag, zoneLabel: i === 0 ? "Casino Podium" : "Resort Podium" };
+          addEdges(pSlab, 0x475569, 0.55);
+          facilityGroup.add(pSlab);
+          clickableMeshes.push(pSlab);
+
+          if (i === 0) {
+            // Convention & Ballroom Wing (West)
+            const conv = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.48, 2.2), partitionMat);
+            conv.position.set(-2.85, y + 0.28, 0.25);
+            addEdges(conv, 0x475569, 0.5);
+            // Theater / Arena Pavilion (East)
+            const theater = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.82, 0.52, 12), partitionMat);
+            theater.position.set(1.15, y + 0.28, -0.65);
+            addEdges(theater, 0x475569, 0.5);
+            // Embedded In-Building Medical Clinic / Urgent Care (South-West Podium with crimson cross accent)
+            const clinic = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.42, 0.82), partitionMat);
+            clinic.position.set(-2.25, y + 0.24, 1.45);
+            addEdges(clinic, 0xdc2626, 0.65);
+            const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.03, 0.07), clinicRedMat);
+            crossH.position.set(-2.25, y + 0.47, 1.45);
+            const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.03, 0.24), clinicRedMat);
+            crossV.position.set(-2.25, y + 0.47, 1.45);
+            facilityGroup.add(conv, theater, clinic, crossH, crossV);
+          }
+
+          if (i === 1) {
+            // Embedded L2 In-Building Daycare & Youth Wing (East Podium with emerald terrace accent)
+            const dcWing = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.4, 0.88), partitionMat);
+            dcWing.position.set(1.05, y + 0.23, 0.95);
+            addEdges(dcWing, 0x059669, 0.65);
+            const dcAccent = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.04, 0.68), daycareGreenMat);
+            dcAccent.position.set(1.05, y + 0.05, 0.95);
+            facilityGroup.add(dcWing, dcAccent);
+          }
+
+          if (i === 2) {
+            // L3 Resort Pool Deck on podium terrace
+            const pool = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 0.62), poolMat);
+            pool.position.set(0.65, y + 0.06, 0.85);
+            facilityGroup.add(pool);
+          }
+        }
+
+        // HIGH-RISE TOWER (L4..L100) using Three.js InstancedMesh for silky-smooth 60 FPS!
+        if (floors > 3) {
+          const towerCount = floors - 3;
+          const slabGeo = new THREE.BoxGeometry(2.75, 0.065, 1.95);
+          const instSlabs = new THREE.InstancedMesh(slabGeo, slabMat, towerCount);
+          instSlabs.userData = { clickableFloor: true, isInstancedTower: true, startLevel: 3, zoneLabel: "High-Rise Tower" };
+
+          const glassGeo = new THREE.BoxGeometry(2.72, 0.065, 1.92);
+          const instGlass = new THREE.InstancedMesh(glassGeo, glassMat, towerCount);
+
+          for (let t = 0; t < towerCount; t++) {
+            const lv = t + 3;
+            const y = getLevelY("building", lv, explode, totL);
+            const frac = lv / floors;
+            // Iconic Vegas stepped/terraced supertall profile
+            const sx = frac > 0.75 ? 0.76 : frac > 0.45 ? 0.88 : 1.0;
+            const sz = frac > 0.75 ? 0.78 : frac > 0.45 ? 0.9 : 1.0;
+
+            dummy.position.set(-1.0, y, 0.1);
+            dummy.scale.set(sx, 1, sz);
+            dummy.updateMatrix();
+            instSlabs.setMatrixAt(t, dummy.matrix);
+
+            const nextY = lv + 1 < floors ? getLevelY("building", lv + 1, explode, totL) : y + 0.14;
+            const bandH = Math.max(0.05, (nextY - y) * 0.72);
+            dummy.position.set(-1.0, y + bandH * 0.5, 0.1);
+            dummy.scale.set(sx * 0.98, bandH / 0.065, sz * 0.98);
+            dummy.updateMatrix();
+            instGlass.setMatrixAt(t, dummy.matrix);
+          }
+          instSlabs.instanceMatrix.needsUpdate = true;
+          instGlass.instanceMatrix.needsUpdate = true;
+          facilityGroup.add(instSlabs, instGlass);
+          clickableMeshes.push(instSlabs);
+
+          // Highlighted Sky-Lobby / Refuge Transfer Floors (L25, L50, L75)
+          for (const sl of [24, 49, 74]) {
+            if (sl < floors - 1) {
+              const sy = getLevelY("building", sl, explode, totL);
+              const skyBand = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.12, 1.88), skyLobbyMat);
+              skyBand.position.set(-1.0, sy + 0.04, 0.1);
+              addEdges(skyBand, 0x1d4ed8, 0.65);
+              facilityGroup.add(skyBand);
+            }
+          }
+        }
+
+        // 4 Full-Height Pressurized Stairwell Cores + Express Elevator Shaft
+        const topY = getLevelY("building", floors - 1, explode, totL);
+        const coreH = topY + 0.35;
+        for (const [sx, sz] of [[-2.05, -0.65], [0.05, -0.65], [-2.05, 0.85], [0.05, 0.85]]) {
+          const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.26, coreH, 0.28), coreMat);
+          shaft.position.set(sx, coreH / 2 + 0.1, sz);
+          facilityGroup.add(shaft);
+        }
+        const elevShaft = new THREE.Mesh(new THREE.BoxGeometry(0.42, coreH, 0.3), elevMat);
+        elevShaft.position.set(-1.0, coreH / 2 + 0.1, -0.55);
+        facilityGroup.add(elevShaft);
+
+        // Rooftop Mechanical Penthouse + Rooftop Pool + Helipad (H)
+        const penthouse = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.32, 0.72), roofEquipMat);
+        penthouse.position.set(-1.45, topY + 0.22, -0.25);
+        addEdges(penthouse, 0x334155, 0.55);
+        const roofPool = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.05, 0.42), poolMat);
+        roofPool.position.set(-1.35, topY + 0.08, 0.45);
+        facilityGroup.add(penthouse, roofPool, makeHelipad(-0.35, topY + 0.12, 0.15, 0.38));
+
+        // Draggable / Dockable Multi-Deck Parking Garage (1..8 decks via InstancedMesh!)
+        if (garageOn && gDecks > 0) {
+          garageRootGroup = new THREE.Group();
+          garageRootGroup.position.set(gx, 0, gz);
+          facilityGroup.add(garageRootGroup);
+
+          const gGeo = new THREE.BoxGeometry(2.1, 0.075, 2.1);
+          const gInst = new THREE.InstancedMesh(gGeo, garageMat, gDecks);
+          gInst.userData = { clickableFloor: true, isInstancedGarage: true, startLevel: 0, zoneLabel: "Parking Garage" };
+          for (let gi = 0; gi < gDecks; gi++) {
+            const gy = getLevelY("building", gi, explode, totL);
+            dummy.position.set(0, gy, 0);
+            dummy.scale.set(1, 1, 1);
+            dummy.updateMatrix();
+            gInst.setMatrixAt(gi, dummy.matrix);
+          }
+          gInst.instanceMatrix.needsUpdate = true;
+          garageRootGroup.add(gInst);
+          clickableMeshes.push(gInst);
+
+          const gTopY = getLevelY("building", gDecks - 1, explode, totL);
+          const gStairH = gTopY + 0.45;
+          const gStair = new THREE.Mesh(new THREE.BoxGeometry(0.36, gStairH, 0.38), coreMat);
+          gStair.position.set(-0.65, gStairH / 2 + 0.1, -0.65);
+          garageRootGroup.add(gStair);
+
+          // Parked car silhouettes on top garage deck
+          garageRootGroup.add(makeVehicle(-0.2, gTopY + 0.05, 0.55, 0.42, 0.13, 0x64748b, 0));
+          garageRootGroup.add(makeVehicle(0.35, gTopY + 0.05, 0.55, 0.42, 0.13, 0x94a3b8, Math.PI));
+
+          // Auto-rebuilt Ground Breezeway + L2 Glass Skybridge connecting Building <-> Garage
+          const y1 = getLevelY("building", 0, explode, totL);
+          const y2 = getLevelY("building", 1, explode, totL);
+          if (side === "east" || side === "west") {
+            const cx = side === "east" ? 1.85 : -3.85;
+            const bw = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.08, 0.55), garageMat);
+            bw.position.set(cx, y1, 0.1);
+            addEdges(bw, 0x475569, 0.5);
+            facilityGroup.add(bw);
+            if (gDecks >= 2) {
+              const sb = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.36, 0.48), glassMat);
+              sb.position.set(cx, y2 + 0.18, 0.1);
+              addEdges(sb, 0x1d4ed8, 0.7);
+              facilityGroup.add(sb);
+            }
+          } else {
+            const cz = side === "south" ? 2.2 : -2.1;
+            const bw = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 0.95), garageMat);
+            bw.position.set(-1.0, y1, cz);
+            addEdges(bw, 0x475569, 0.5);
+            facilityGroup.add(bw);
+            if (gDecks >= 2) {
+              const sb = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.36, 0.95), glassMat);
+              sb.position.set(-1.0, y2 + 0.18, cz);
+              addEdges(sb, 0x1d4ed8, 0.7);
+              facilityGroup.add(sb);
+            }
+          }
+        }
+
+        for (const mId of curEnv.musterNodeIds) {
+          const mn = curEnv.nodes.find((n) => n.id === mId);
+          if (mn) facilityGroup.add(makePad(mn.x, 0.04, mn.z, 0x059669));
+        }
+      }
+
+      // =======================================================================
+      // 2. SHIP (3-20 DECKS) + FULL CRUISE TERMINAL & PORT DOCK COMPLEX
+      // =======================================================================
+      else if (curEnvId === "ship") {
+        const { decks, baseLength, baseBeam } = getShipScale(cfg.shipDecks);
+        const docked = cfg.shipDocked;
+        const musterIdx = Math.min(decks - 2, Math.max(1, Math.floor(decks * 0.45)));
+        const aftX = -baseLength * 0.3;
+        const fwdX = baseLength * 0.25;
+
+        // Waterline plane
+        const water = new THREE.Mesh(new THREE.PlaneGeometry(18, 12), waterMat);
+        water.rotation.x = -Math.PI / 2;
+        water.position.set(0, 0.02, docked ? -1.2 : 0);
+        facilityGroup.add(water);
+
+        // Tapered Multi-Deck Hull (3..20 decks)
+        const baseShape = makeHullShape(baseLength, baseBeam);
+        const baseExtrude = new THREE.ExtrudeGeometry(baseShape, { depth: 0.06, bevelEnabled: false });
+        baseExtrude.rotateX(-Math.PI / 2);
+
+        const instDecks = new THREE.InstancedMesh(baseExtrude, slabMat, decks);
+        instDecks.userData = { clickableFloor: true, isInstancedShip: true, startLevel: 0, zoneLabel: "Vessel Deck" };
+        for (let i = 0; i < decks; i++) {
+          const y = getLevelY("ship", i, explode, totL);
+          const frac = i / Math.max(1, decks - 1);
+          const sx = frac > 0.72 ? 1 - (frac - 0.72) * 0.72 : 0.94 + Math.sin(frac * Math.PI) * 0.06;
+          const sz = frac > 0.78 ? 0.85 : 1.0;
+          dummy.position.set(0, y, 0);
+          dummy.scale.set(sx, 1, sz);
+          dummy.updateMatrix();
+          instDecks.setMatrixAt(i, dummy.matrix);
+        }
+        instDecks.instanceMatrix.needsUpdate = true;
+        facilityGroup.add(instDecks);
+        clickableMeshes.push(instDecks);
+
+        // Vertical Aft & Forward Stair Cores
+        const topY = getLevelY("ship", decks - 1, explode, totL);
+        for (const sx of [aftX, fwdX]) {
+          const core = new THREE.Mesh(new THREE.BoxGeometry(0.32, topY + 0.15, 0.34), coreMat);
+          core.position.set(sx, (topY + 0.15) / 2 + 0.15, 0);
+          facilityGroup.add(core);
+        }
+
+        // Instanced Lifeboat / Tender Davit Bays on Muster Deck
+        const musterY = getLevelY("ship", musterIdx, explode, totL);
+        const boatCount = Math.max(4, Math.min(12, Math.floor(baseLength * 1.4)));
+        const boatGeo = new THREE.BoxGeometry(0.42, 0.14, 0.16);
+        const instBoats = new THREE.InstancedMesh(boatGeo, amberMat, boatCount);
+        for (let b = 0; b < boatCount; b++) {
+          const bx = -baseLength * 0.34 + (b / Math.max(1, boatCount - 1)) * (baseLength * 0.62);
+          dummy.position.set(bx, musterY + 0.12, -baseBeam * 0.48);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          instBoats.setMatrixAt(b, dummy.matrix);
+        }
+        instBoats.instanceMatrix.needsUpdate = true;
+        facilityGroup.add(instBoats);
+
+        // Top Deck: Lido Pool, Twin Funnel Stack, Navigation Bridge & Aft Helipad (H)
+        const lidoPool = new THREE.Mesh(new THREE.BoxGeometry(baseLength * 0.22, 0.05, baseBeam * 0.36), poolMat);
+        lidoPool.position.set(-0.2, topY + 0.08, 0);
+        const funnel1 = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 0.52, 10), coreMat);
+        funnel1.position.set(-baseLength * 0.16, topY + 0.32, -0.18);
+        const funnel2 = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 0.52, 10), coreMat);
+        funnel2.position.set(-baseLength * 0.16, topY + 0.32, 0.18);
+        const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.28, baseBeam * 0.72), slabMat);
+        bridge.position.set(baseLength * 0.2, topY + 0.2, 0);
+        addEdges(bridge, 0x334155, 0.6);
+        facilityGroup.add(lidoPool, funnel1, funnel2, bridge, makeHelipad(-baseLength * 0.34, topY + 0.12, 0, 0.34));
+
+        // FULL ATTACHED CRUISE TERMINAL & PORT DOCK COMPLEX (when Docked at Pier)
+        if (docked) {
+          const pierZ = baseBeam * 0.55 + 1.15;
+          const termZ = pierZ + 1.35;
+
+          // Concrete Pier / Wharf
+          const pier = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.18, 4.4), parapetMat);
+          pier.position.set(0, 0.09, pierZ + 1.1);
+          pier.userData = { clickableFloor: true, level: 0, floorTag: "Pier Apron", zoneLabel: "Port Dock" };
+          addEdges(pier, 0x475569, 0.5);
+          facilityGroup.add(pier);
+          clickableMeshes.push(pier);
+
+          // Articulated Passenger Gangway (Vessel Deck 2 <-> Terminal L2)
+          const d2Y = getLevelY("ship", 1, explode, totL);
+          const gangway = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.32, 1.85), glassMat);
+          gangway.position.set(-0.05, d2Y + 0.16, pierZ - 0.1);
+          gangway.userData = { clickableFloor: true, level: 1, floorTag: "Gangway", zoneLabel: "Passenger Gangway" };
+          addEdges(gangway, 0x1d4ed8, 0.75);
+          facilityGroup.add(gangway);
+          clickableMeshes.push(gangway);
+
+          // Two-Story Cruise Terminal (Security, Customs/Baggage, Pierce Pass Gates)
+          const term = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.92, 1.5), slabMat);
+          term.position.set(-0.05, 0.62, termZ);
+          term.userData = { clickableFloor: true, level: 1, floorTag: "Terminal L2", zoneLabel: "Cruise Terminal" };
+          addEdges(term, 0x334155, 0.6);
+          facilityGroup.add(term);
+          clickableMeshes.push(term);
+
+          // Port Parking Structure (East of Terminal) + Shuttle/Coach Staging Bays
+          const portGarage = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.78, 1.45), garageMat);
+          portGarage.position.set(2.85, 0.55, termZ + 0.1);
+          addEdges(portGarage, 0x475569, 0.55);
+          facilityGroup.add(portGarage);
+          facilityGroup.add(makeVehicle(1.6, 0.18, termZ + 1.15, 0.82, 0.26, 0x1d4ed8, Math.PI / 2));
+          facilityGroup.add(makeVehicle(2.6, 0.18, termZ + 1.15, 0.82, 0.26, 0x64748b, Math.PI / 2));
+
+          // Provisioning Cargo Crane & Supply Yard (West of Terminal)
+          const craneMast = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.45, 0.16), amberMat);
+          craneMast.position.set(-3.4, 0.9, pierZ + 0.2);
+          const craneBoom = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 1.85), amberMat);
+          craneBoom.position.set(-3.4, 1.55, pierZ - 0.5);
+          const container1 = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.26, 0.28), elevMat);
+          container1.position.set(-3.6, 0.31, termZ);
+          facilityGroup.add(craneMast, craneBoom, container1);
+
+          // Shoreline Muster Assembly Pad
+          facilityGroup.add(makePad(-2.35, 0.2, termZ + 0.25, 0x059669));
+        }
+      }
+
+      // =======================================================================
+      // 3. DEDICATED HOSPITAL CAMPUS (3 TO 12 FLOORS, INSTANCEDMESH)
+      // =======================================================================
+      else if (curEnvId === "hospital") {
+        const floors = Math.max(3, Math.min(12, cfg.hospitalFloors));
+        const slabGeo = new THREE.BoxGeometry(3.2, 0.08, 2.0);
+        const instHosp = new THREE.InstancedMesh(slabGeo, slabMat, floors);
+        instHosp.userData = { clickableFloor: true, isInstancedTower: true, startLevel: 0, zoneLabel: "Inpatient Tower" };
+        for (let i = 0; i < floors; i++) {
+          const y = getLevelY("hospital", i, explode, totL);
+          dummy.position.set(-0.6, y, 0);
+          dummy.scale.set(i < 2 ? 1.15 : 0.95, 1, i < 2 ? 1.1 : 0.92);
+          dummy.updateMatrix();
+          instHosp.setMatrixAt(i, dummy.matrix);
+        }
+        instHosp.instanceMatrix.needsUpdate = true;
+        facilityGroup.add(instHosp);
+        clickableMeshes.push(instHosp);
+
+        // ER & Ambulance Bay (West) with parked ambulances & Red Cross accent
+        const erWing = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.5, 1.4), partitionMat);
+        erWing.position.set(-2.85, 0.39, 0.65);
+        addEdges(erWing, 0xdc2626, 0.65);
+        const erCanopy = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.06, 0.7), clinicRedMat);
+        erCanopy.position.set(-3.35, 0.52, 1.35);
+        facilityGroup.add(erWing, erCanopy);
+        facilityGroup.add(makeVehicle(-3.55, 0.04, 1.45, 0.55, 0.24, 0xffffff, 0.2));
+        facilityGroup.add(makeVehicle(-3.05, 0.04, 1.55, 0.55, 0.24, 0xffffff, 0.1));
+
+        // Diagnostic Imaging Wing + Attached Visitor Garage (East)
+        const imaging = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.5, 1.3), partitionMat);
+        imaging.position.set(1.25, 0.39, 0.55);
+        addEdges(imaging, 0x475569, 0.5);
+        const vGarage = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.15, 1.85), garageMat);
+        vGarage.position.set(2.95, 0.62, 0.1);
+        addEdges(vGarage, 0x475569, 0.55);
+        facilityGroup.add(imaging, vGarage);
+
+        // Rooftop Medevac Helipad (H)
+        const hTopY = getLevelY("hospital", floors - 1, explode, totL);
+        facilityGroup.add(makeHelipad(-0.6, hTopY + 0.1, 0, 0.48));
+        facilityGroup.add(makePad(-0.6, 0.04, -2.35, 0x059669), makePad(-2.35, 0.04, 2.35, 0x059669));
+      }
+
+      // =======================================================================
+      // 4. GENERIC SPORTING ARENA (TIERED SEATING BOWL & CONCOURSES)
+      // =======================================================================
+      else if (curEnvId === "arena") {
+        const scale = cfg.arenaScale;
+        const r = scale === "compact" ? 2.1 : scale === "mega" ? 2.85 : 2.45;
+
+        // Event Floor / Center Court
+        const court = new THREE.Mesh(new THREE.BoxGeometry(r * 0.9, 0.08, r * 0.55), courtMat);
+        court.position.set(0, 0.14, 0);
+        court.userData = { clickableFloor: true, level: 0, floorTag: "Floor", zoneLabel: "Event Court" };
+        addEdges(court, 0xb45309, 0.6);
+        facilityGroup.add(court);
+        clickableMeshes.push(court);
+
+        // Tiered Octagonal Seating Bowl + Lower & Upper Concourse Rings
+        for (let lv = 0; lv < 3; lv++) {
+          const y = getLevelY("arena", lv, explode, 3);
+          const outerR = r * (0.78 + lv * 0.16);
+          const innerR = r * (0.52 + lv * 0.14);
+          const shape = new THREE.Shape();
+          for (let s = 0; s < 8; s++) {
+            const a = (s / 8) * Math.PI * 2 + Math.PI / 8;
+            const px = Math.cos(a) * outerR;
+            const pz = Math.sin(a) * outerR * 0.85;
+            if (s === 0) shape.moveTo(px, pz);
+            else shape.lineTo(px, pz);
+          }
+          shape.closePath();
+          const hole = new THREE.Path();
+          for (let s = 0; s < 8; s++) {
+            const a = (s / 8) * Math.PI * 2 + Math.PI / 8;
+            const px = Math.cos(a) * innerR;
+            const pz = Math.sin(a) * innerR * 0.85;
+            if (s === 0) hole.moveTo(px, pz);
+            else hole.lineTo(px, pz);
+          }
+          hole.closePath();
+          shape.holes.push(hole);
+
+          const extrude = new THREE.ExtrudeGeometry(shape, { depth: 0.16, bevelEnabled: false });
+          extrude.rotateX(-Math.PI / 2);
+          const bowlRing = new THREE.Mesh(extrude, lv === 1 ? skyLobbyMat : slabMat);
+          bowlRing.position.y = y;
+          bowlRing.userData = {
+            clickableFloor: true,
+            level: lv,
+            floorTag: lv === 0 ? "Lower" : lv === 1 ? "L1 Ring" : "Upper Bowl",
+            zoneLabel: "Arena Concourse",
+          };
+          addEdges(bowlRing, 0x334155, 0.55);
+          facilityGroup.add(bowlRing);
+          clickableMeshes.push(bowlRing);
+        }
+
+        // North & South Exterior Transit / Parking Muster Plazas
+        facilityGroup.add(makePad(0, 0.04, -r - 1.15, 0x059669), makePad(0, 0.04, r + 1.15, 0x059669));
+      }
+
+      // =======================================================================
+      // 5. HORIZON SCIENCE MUSEUM (SYNTHETIC, 2-5 FLOORS + PLANETARIUM DOME)
+      // =======================================================================
+      else if (curEnvId === "museum") {
+        const floors = Math.max(2, Math.min(5, cfg.museumFloors));
+        for (let i = 0; i < floors; i++) {
+          const y = getLevelY("museum", i, explode, totL);
+          const slab = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.08, 2.2), slabMat);
+          slab.position.set(-0.4, y, 0.1);
+          slab.userData = { clickableFloor: true, level: i, floorTag: `L${i + 1}`, zoneLabel: "Exhibition Gallery" };
+          addEdges(slab, 0x475569, 0.55);
+          facilityGroup.add(slab);
+          clickableMeshes.push(slab);
+        }
+
+        // Central Skylight Rotunda
+        const topY = getLevelY("museum", floors - 1, explode, totL);
+        const rotunda = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, topY + 0.35, 20), glassMat);
+        rotunda.position.set(-0.4, (topY + 0.35) / 2 + 0.1, 0);
+        addEdges(rotunda, 0x1d4ed8, 0.5);
+        facilityGroup.add(rotunda);
+
+        // Planetarium / IMAX Hemisphere Dome
+        const dome = new THREE.Mesh(
+          new THREE.SphereGeometry(0.82, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2),
+          parapetMat,
+        );
+        dome.position.set(1.85, 0.14, -0.95);
+        addEdges(dome, 0x334155, 0.45);
+        facilityGroup.add(dome);
+
+        // Sculpture Garden trees & Muster Pads
+        facilityGroup.add(makeTree(-1.8, 1.9, 1.0), makeTree(1.0, 1.9, 1.0));
+        facilityGroup.add(makePad(-0.4, 0.04, 2.25, 0x059669), makePad(-0.4, 0.04, -2.35, 0x059669));
+      }
+
+      // =======================================================================
+      // 6. DEDICATED DAYCARE / YOUTH CENTER (WITH PARENT PICKUP LANE)
+      // =======================================================================
+      else {
+        const scale = cfg.daycareScale;
+        const isCompact = scale === "compact";
+        const isMulti = scale === "multiwing";
+
+        const wBase = isCompact ? 4.4 : 5.5;
+        const dcBase = new THREE.Mesh(new THREE.BoxGeometry(wBase, 0.08, 3.0), slabMat);
+        dcBase.position.set(-0.15, 0.12, 0);
+        dcBase.userData = { clickableFloor: true, level: 0, floorTag: "L1", zoneLabel: "Daycare Campus" };
+        addEdges(dcBase, 0x475569, 0.55);
+        facilityGroup.add(dcBase);
+        clickableMeshes.push(dcBase);
+
+        // Parent Pickup Drive-Through Lane & Parent Cars
+        const driveLane = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.03, 0.9), roadMat);
+        driveLane.position.set(-0.15, 0.02, -2.15);
+        facilityGroup.add(driveLane);
+        facilityGroup.add(makeVehicle(-1.6, 0.04, -2.15, 0.48, 0.16, 0x64748b, Math.PI / 2));
+        facilityGroup.add(makeVehicle(1.2, 0.04, -2.15, 0.48, 0.16, 0x94a3b8, Math.PI / 2));
+
+        if (!isCompact) {
+          const cyPad = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.09, 1.25), daycareGreenMat);
+          cyPad.position.set(1.55, 0.13, 0.85);
+          facilityGroup.add(cyPad);
+        }
+
+        if (isMulti) {
+          const y2 = getLevelY("daycare", 1, explode, 2);
+          const uSlab = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.08, 1.85), slabMat);
+          uSlab.position.set(-0.1, y2, -0.35);
+          uSlab.userData = { clickableFloor: true, level: 1, floorTag: "L2 Upper", zoneLabel: "STEM & Art Wing" };
+          addEdges(uSlab, 0x475569, 0.55);
+          facilityGroup.add(uSlab);
+          clickableMeshes.push(uSlab);
+        }
+
+        facilityGroup.add(makePad(0.0, 0.06, -1.95, 0x059669), makePad(1.55, 0.06, 1.95, 0x059669));
+      }
+    };
+
+    let lastOverlaySig = "";
     let bluePts: THREE.Vector3[] = [];
     let hazardBoxMesh: THREE.Mesh | null = null;
 
     const rebuildOverlays = () => {
-      const { envId: curEnvId, route: curRoute, emergencyType: curEm, activeHazard: curHz, explode } = stateRef.current;
-      const sig = `${curEnvId}|${curRoute.baselineNodeIds.join(",")}| ${curRoute.safeNodeIds.join(",")}| ${curEm}|${curHz.id}|${explode.toFixed(2)}`;
-      if (sig === lastSig) return;
-      lastSig = sig;
+      const {
+        envId: curEnvId,
+        env: curEnv,
+        route: curRoute,
+        emergencyType: curEm,
+        activeHazard: curHz,
+        explode,
+        totalLevels: totL,
+      } = stateRef.current;
+      const sig = `${curEnvId}|${curRoute.baselineNodeIds.join(",")}| ${curRoute.safeNodeIds.join(",")}| ${curEm}|${curHz.id}|${curHz.x.toFixed(2)}|${curHz.z.toFixed(2)}|${curHz.level}|${explode.toFixed(2)}|${totL}`;
+      if (sig === lastOverlaySig) return;
+      lastOverlaySig = sig;
 
-      // Clear previous overlay meshes
-      while (overlayGroup.children.length > 0) {
-        const child = overlayGroup.children[0];
-        overlayGroup.remove(child);
-        child.traverse((o) => {
-          if ((o as THREE.Mesh).geometry) (o as THREE.Mesh).geometry.dispose();
-        });
-      }
+      disposeGroup(overlayGroup);
       hazardBoxMesh = null;
 
-      const cfg = ENVIRONMENTS[curEnvId];
-      const nMap = Object.fromEntries(cfg.nodes.map((n) => [n.id, n]));
-
+      const nMap = Object.fromEntries(curEnv.nodes.map((n) => [n.id, n]));
       const toVec = (id: string, yOffset: number) => {
         const n = nMap[id];
         if (!n) return new THREE.Vector3(0, 0.2, 0);
-        return new THREE.Vector3(n.x, getLevelY(curEnvId, n.level, explode) + yOffset, n.z);
+        return new THREE.Vector3(n.x, getLevelY(curEnvId, n.level, explode, totL) + yOffset, n.z);
       };
 
-      // RED LINE: Without Pierce (Current Conditions / Baseline Path)
       if (curRoute.baselineNodeIds.length >= 2) {
-        const redPts = curRoute.baselineNodeIds.map((id) => toVec(id, 0.19));
-        // Slight x/z offset so red and blue are both clearly visible even where paths share a corridor
-        const offsetRed = redPts.map((p) => new THREE.Vector3(p.x + 0.05, p.y, p.z + 0.05));
+        const redPts = curRoute.baselineNodeIds.map((id) => toVec(id, 0.2));
+        const offsetRed = redPts.map((p) => new THREE.Vector3(p.x + 0.06, p.y, p.z + 0.06));
         const redCurve = new THREE.CatmullRomCurve3(offsetRed, false, "catmullrom", 0.08);
         const redTube = new THREE.Mesh(
-          new THREE.TubeGeometry(redCurve, Math.max(24, offsetRed.length * 10), 0.028, 8, false),
+          new THREE.TubeGeometry(redCurve, Math.max(24, offsetRed.length * 10), 0.032, 8, false),
           redRouteMat,
         );
         overlayGroup.add(redTube);
       }
 
-      // BLUE LINE: With Pierce (Expedited Safe Reroute)
       if (curRoute.safeNodeIds.length >= 2) {
-        bluePts = curRoute.safeNodeIds.map((id) => toVec(id, 0.13));
+        bluePts = curRoute.safeNodeIds.map((id) => toVec(id, 0.14));
         const blueCurve = new THREE.CatmullRomCurve3(bluePts, false, "catmullrom", 0.08);
         const blueTube = new THREE.Mesh(
-          new THREE.TubeGeometry(blueCurve, Math.max(28, bluePts.length * 12), 0.044, 10, false),
+          new THREE.TubeGeometry(blueCurve, Math.max(28, bluePts.length * 12), 0.048, 10, false),
           blueRouteMat,
         );
         overlayGroup.add(blueTube);
       } else {
-        bluePts = [toVec(curRoute.targetNodeId, 0.13)];
+        bluePts = [toVec(curRoute.targetNodeId, 0.14)];
       }
 
-      // VERMILION 3D HAZARD VOLUME
       if (curEm !== "none") {
         const [sx, sy, sz] = curHz.size;
-        const hzGeo = new THREE.BoxGeometry(sx, sy, sz);
-        const hzMesh = new THREE.Mesh(hzGeo, hazardMat);
-        hzMesh.position.set(curHz.x, getLevelY(curEnvId, curHz.level, explode) + sy / 2 + 0.04, curHz.z);
+        const hzMesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), hazardMat);
+        hzMesh.position.set(curHz.x, getLevelY(curEnvId, curHz.level, explode, totL) + sy / 2 + 0.04, curHz.z);
         addEdges(hzMesh, 0xdc2626, 0.92);
         overlayGroup.add(hzMesh);
         hazardBoxMesh = hzMesh;
       }
 
-      // Partner marker position
       if (curRoute.partnerNodeId && nMap[curRoute.partnerNodeId]) {
-        const pv = toVec(curRoute.partnerNodeId, 0.16);
-        partnerGroup.position.copy(pv);
+        partnerGroup.position.copy(toVec(curRoute.partnerNodeId, 0.16));
         partnerGroup.visible = true;
       } else {
         partnerGroup.visible = false;
       }
     };
 
-    // Orbit state
-    let dragging = false;
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+    const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+    let draggingOrbit = false;
+    let draggingGarage = false;
     let lastX = 0;
     let lastY = 0;
     let rotY = 0.42;
-    let rotX = 0.22;
+    let rotX = 0.24;
     let zoom = 1;
+
+    const renderFrame = (now: number, allowSpin: boolean) => {
+      const { envId: curEnvId, explode, walkProgress: wp, totalLevels: totL, canvasTool: tool } = stateRef.current;
+
+      if (allowSpin && !draggingOrbit && !draggingGarage && tool === "orbit" && !reduced) {
+        rotY += 0.0012;
+      }
+
+      rebuildFacility();
+      rebuildOverlays();
+
+      if (hazardBoxMesh && !reduced) {
+        hazardMat.opacity = 0.24 + 0.1 * Math.sin(now * 0.005);
+      }
+
+      if (bluePts.length >= 2) {
+        const totalSegs = bluePts.length - 1;
+        const scaled = Math.min(totalSegs - 0.0001, Math.max(0, wp * totalSegs));
+        const segIdx = Math.floor(scaled);
+        const t = scaled - segIdx;
+        userGroup.position.lerpVectors(bluePts[segIdx], bluePts[segIdx + 1], t);
+        userGroup.position.y += 0.06;
+      } else if (bluePts.length === 1) {
+        userGroup.position.copy(bluePts[0]);
+        userGroup.position.y += 0.06;
+      }
+
+      root.rotation.y = rotY;
+      root.rotation.x = rotX;
+
+      // Auto-fit camera distance smoothly for 2F..100F supertalls and 3D..20D mega-vessels!
+      const topHeight = getLevelY(curEnvId, Math.max(0, totL - 1), explode, totL);
+      const targetY = curEnvId === "daycare" ? 0.35 : Math.max(0.7, topHeight * 0.48);
+      const baseDist =
+        curEnvId === "building"
+          ? Math.max(1.38, 1.1 + topHeight * 0.16)
+          : curEnvId === "ship"
+            ? Math.max(1.35, 1.05 + totL * 0.045)
+            : curEnvId === "hospital"
+              ? Math.max(1.22, 1.0 + topHeight * 0.12)
+              : curEnvId === "arena"
+                ? 1.25
+                : 1.1;
+
+      camera.position.set(
+        (6.0 * baseDist) / zoom,
+        (4.1 * baseDist) / zoom,
+        (6.4 * baseDist) / zoom,
+      );
+      camera.lookAt(0, targetY, 0);
+      renderer.render(scene, camera);
+    };
 
     api.current = {
       zoom: (d: number) => {
-        zoom = Math.min(1.6, Math.max(0.65, zoom + d));
+        zoom = Math.min(2.2, Math.max(0.5, zoom + d));
+        renderFrame(performance.now(), false);
       },
       reset: () => {
         rotY = 0.42;
-        rotX = 0.22;
+        rotX = 0.24;
         zoom = 1;
-        setExplodeUi(0.24);
+        setExplodeUi(0.2);
       },
+      renderNow: () => renderFrame(performance.now(), false),
+    };
+
+    const updateNdc = (e: PointerEvent) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    };
+
+    const getLocalGroundPoint = (e: PointerEvent): THREE.Vector3 | null => {
+      updateNdc(e);
+      raycaster.setFromCamera(pointerNdc, camera);
+      const worldHit = new THREE.Vector3();
+      if (!raycaster.ray.intersectPlane(groundPlane, worldHit)) return null;
+      return root.worldToLocal(worldHit);
     };
 
     const onDown = (e: PointerEvent) => {
-      dragging = true;
+      const { canvasTool: tool, envId: curEnvId } = stateRef.current;
+
+      if (tool === "inject") {
+        updateNdc(e);
+        raycaster.setFromCamera(pointerNdc, camera);
+        const hits = raycaster.intersectObjects(clickableMeshes, false);
+        if (hits.length > 0) {
+          const hit = hits[0];
+          const localPt = root.worldToLocal(hit.point.clone());
+          const ud = hit.object.userData as {
+            level?: number;
+            floorTag?: string;
+            zoneLabel?: string;
+            isInstancedTower?: boolean;
+            isInstancedGarage?: boolean;
+            isInstancedShip?: boolean;
+            startLevel?: number;
+          };
+          let level = ud.level ?? 0;
+          let floorTag = ud.floorTag ?? "L1";
+          if (hit.instanceId !== undefined && ud.startLevel !== undefined) {
+            level = ud.startLevel + hit.instanceId;
+            floorTag = ud.isInstancedShip
+              ? `Deck ${level + 1}`
+              : ud.isInstancedGarage
+                ? `P${level + 1}`
+                : `L${level + 1}`;
+          }
+          callbacksRef.current.onInjectHazard({
+            x: Number(localPt.x.toFixed(2)),
+            z: Number(localPt.z.toFixed(2)),
+            level,
+            floorTag,
+            zoneLabel: ud.zoneLabel ?? "Facility",
+          });
+          return;
+        }
+      }
+
+      if (tool === "drag-garage" && curEnvId === "building" && garageRootGroup) {
+        draggingGarage = true;
+        const pt = getLocalGroundPoint(e);
+        if (pt) {
+          garageRootGroup.position.x = Math.max(-5.8, Math.min(4.2, pt.x));
+          garageRootGroup.position.z = Math.max(-4.2, Math.min(4.2, pt.z));
+          renderFrame(performance.now(), false);
+        }
+        return;
+      }
+
+      draggingOrbit = true;
       lastX = e.clientX;
       lastY = e.clientY;
     };
+
     const onMove = (e: PointerEvent) => {
-      if (!dragging) return;
+      if (draggingGarage && garageRootGroup) {
+        const pt = getLocalGroundPoint(e);
+        if (pt) {
+          garageRootGroup.position.x = Math.max(-5.8, Math.min(4.2, pt.x));
+          garageRootGroup.position.z = Math.max(-4.2, Math.min(4.2, pt.z));
+          renderFrame(performance.now(), false);
+        }
+        return;
+      }
+      if (!draggingOrbit) return;
       rotY += (e.clientX - lastX) * 0.008;
-      rotX = Math.max(-0.22, Math.min(0.75, rotX + (e.clientY - lastY) * 0.006));
+      rotX = Math.max(-0.22, Math.min(0.8, rotX + (e.clientY - lastY) * 0.006));
       lastX = e.clientX;
       lastY = e.clientY;
+      renderFrame(performance.now(), false);
     };
+
     const onUp = () => {
-      dragging = false;
+      if (draggingGarage && garageRootGroup) {
+        draggingGarage = false;
+        const dx = garageRootGroup.position.x - -1.0;
+        const dz = garageRootGroup.position.z - 0.1;
+        const nextSide: GarageDockSide =
+          Math.abs(dx) >= Math.abs(dz) ? (dx >= 0 ? "east" : "west") : dz >= 0 ? "south" : "north";
+        const { gx, gz } = getGarageAnchor(nextSide);
+        garageRootGroup.position.set(gx, 0, gz);
+        callbacksRef.current.onDockGarage(nextSide);
+      }
+      draggingOrbit = false;
     };
 
     renderer.domElement.addEventListener("pointerdown", onDown);
     renderer.domElement.addEventListener("pointermove", onMove);
-    renderer.domElement.addEventListener("pointerup", onUp);
+    window.addEventListener("pointerup", onUp);
 
     let visible = true;
     const io = new IntersectionObserver(([entry]) => {
@@ -925,61 +1217,17 @@ export function InstrumentModel() {
       camera.aspect = w / height;
       camera.updateProjectionMatrix();
       renderer.setSize(w, height);
+      renderFrame(performance.now(), false);
     };
     window.addEventListener("resize", resize);
+
+    renderFrame(performance.now(), false);
 
     let raf = 0;
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
       if (!visible || document.hidden) return;
-      if (!dragging && !reduced) rotY += 0.0014;
-
-      const { envId: curEnvId, explode, walkProgress: wp } = stateRef.current;
-
-      buildingGroup.visible = curEnvId === "building";
-      shipGroup.visible = curEnvId === "ship";
-      daycareGroup.visible = curEnvId === "daycare";
-
-      // Update level heights
-      bldgFloors.forEach((f, i) => {
-        f.position.y = getLevelY("building", i, explode);
-      });
-      garageDecks.forEach((d, i) => {
-        d.position.y = getLevelY("building", i, explode);
-      });
-      shipDecks.forEach((d, i) => {
-        d.position.y = getLevelY("ship", i, explode);
-      });
-
-      rebuildOverlays();
-
-      // Subtle pulse on active hazard volume
-      if (hazardBoxMesh && !reduced) {
-        const pulse = 0.24 + 0.1 * Math.sin(now * 0.005);
-        hazardMat.opacity = pulse;
-      }
-
-      // Position user avatar along blue safe route
-      if (bluePts.length >= 2) {
-        const totalSegs = bluePts.length - 1;
-        const scaled = Math.min(totalSegs - 0.0001, Math.max(0, wp * totalSegs));
-        const segIdx = Math.floor(scaled);
-        const t = scaled - segIdx;
-        userGroup.position.lerpVectors(bluePts[segIdx], bluePts[segIdx + 1], t);
-        userGroup.position.y += 0.05;
-      } else if (bluePts.length === 1) {
-        userGroup.position.copy(bluePts[0]);
-        userGroup.position.y += 0.05;
-      }
-
-      root.rotation.y = rotY;
-      root.rotation.x = rotX;
-
-      const targetY = curEnvId === "daycare" ? 0.35 : 1.05 + explode * 0.65;
-      const baseDist = curEnvId === "building" ? 1.18 : curEnvId === "daycare" ? 0.98 : 1.02;
-      camera.position.set((5.6 * baseDist) / zoom, (3.9 * baseDist) / zoom, (6.0 * baseDist) / zoom);
-      camera.lookAt(0, targetY, 0);
-      renderer.render(scene, camera);
+      renderFrame(now, true);
     };
     raf = requestAnimationFrame(tick);
 
@@ -989,7 +1237,7 @@ export function InstrumentModel() {
       window.removeEventListener("resize", resize);
       renderer.domElement.removeEventListener("pointerdown", onDown);
       renderer.domElement.removeEventListener("pointermove", onMove);
-      renderer.domElement.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointerup", onUp);
       scene.traverse((obj) => {
         if ((obj as THREE.Mesh).geometry) (obj as THREE.Mesh).geometry.dispose();
         const mat = (obj as THREE.Mesh).material;
@@ -1001,44 +1249,46 @@ export function InstrumentModel() {
     };
   }, []);
 
+  // Always re-render WebGL immediately when any parametric state changes
+  useEffect(() => {
+    api.current?.renderNow?.();
+  }, [envId, facilityConfig, route, emergencyType, activeHazard, explodeUi, walkProgress]);
+
   const handleSelectStep = (idx: number) => {
     setPlaying(false);
     setActiveStep(idx);
-    if (route.steps.length > 0) {
-      setWalkProgress(idx / route.steps.length);
-    }
+    if (route.steps.length > 0) setWalkProgress(idx / route.steps.length);
   };
 
   const handleNextStep = () => {
     if (route.steps.length === 0) return;
-    const next = (activeStep + 1) % route.steps.length;
-    handleSelectStep(next);
+    handleSelectStep((activeStep + 1) % route.steps.length);
   };
 
   return (
     <div className="panel">
-      {/* Top Header: Environment Tabs + Pierce Function Switcher */}
+      {/* Top Header: 6 Architectural Worlds + 3 Pierce Capabilities */}
       <div className="panel-pad demo-top">
         <div>
-          <span className="badge badge-cyan">Interactive 3D + Virtual Phone Demo</span>
-          <h3 style={{ marginTop: 10 }}>Test Pierce across Land, Sea, and Daycare</h3>
-          <p className="muted" style={{ margin: "6px 0 0", maxWidth: "46rem" }}>
-            {env.subtitle} Pick your location, destination, and emergency below to compare Current Conditions (Red) against Pierce&apos;s offline reroute (Blue) and live phone guidance.
+          <span className="badge badge-cyan">Reconfigurable 3D Facility Sandbox · 6 Worlds + Virtual Phone</span>
+          <h3 style={{ marginTop: 10 }}>Configure any facility up to 100 floors or 20 ship decks, inject an emergency anywhere, and run it</h3>
+          <p className="muted" style={{ margin: "6px 0 0", maxWidth: "52rem" }}>
+            {env.subtitle}
           </p>
         </div>
 
         <div className="demo-switchers">
           <div className="tabs" role="tablist" aria-label="3D Environment">
-            {(["building", "ship", "daycare"] as EnvironmentId[]).map((id) => (
+            {ALL_ENVS.map((item) => (
               <button
-                key={id}
+                key={item.id}
                 className="tab"
                 type="button"
                 role="tab"
-                aria-selected={envId === id}
-                onClick={() => handleEnvChange(id)}
+                aria-selected={envId === item.id}
+                onClick={() => handleEnvChange(item.id)}
               >
-                {ENVIRONMENTS[id].label}
+                {item.label}
               </button>
             ))}
           </div>
@@ -1064,6 +1314,215 @@ export function InstrumentModel() {
             ))}
           </div>
         </div>
+      </div>
+
+      {/* Dynamic Parametric Facility Configurator Bar */}
+      <div className="cfg-bar" aria-label="Parametric Facility Configurator">
+        {envId === "building" && (
+          <>
+            <div className="cfg-group">
+              <span className="cfg-label">Tower Scale</span>
+              <div className="cfg-dock-row">
+                {[
+                  { label: "Office · 6F", f: 6 },
+                  { label: "Hotel · 25F", f: 25 },
+                  { label: "Vegas Resort · 60F", f: 60 },
+                  { label: "Supertall · 100F", f: 100 },
+                ].map((p) => (
+                  <button
+                    key={p.f}
+                    type="button"
+                    className={"cfg-pill" + (facilityConfig.buildingFloors === p.f ? " active" : "")}
+                    onClick={() => setFacilityConfig((c) => ({ ...c, buildingFloors: p.f }))}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="cfg-group">
+              <span className="cfg-label">Floors (2–100)</span>
+              <div className="cfg-stepper">
+                <button
+                  type="button"
+                  className="cfg-btn"
+                  aria-label="Remove building floor"
+                  disabled={facilityConfig.buildingFloors <= 2}
+                  onClick={() => setFacilityConfig((c) => ({ ...c, buildingFloors: Math.max(2, c.buildingFloors - 1) }))}
+                >
+                  −
+                </button>
+                <span className="cfg-val mono">{facilityConfig.buildingFloors}</span>
+                <button
+                  type="button"
+                  className="cfg-btn"
+                  aria-label="Add building floor"
+                  disabled={facilityConfig.buildingFloors >= 100}
+                  onClick={() => setFacilityConfig((c) => ({ ...c, buildingFloors: Math.min(100, c.buildingFloors + 1) }))}
+                >
+                  +
+                </button>
+              </div>
+            </div>
+
+            <div className="cfg-group">
+              <span className="cfg-label">Garage</span>
+              <button
+                type="button"
+                className={"cfg-pill" + (facilityConfig.garageEnabled ? " active" : "")}
+                onClick={() => setFacilityConfig((c) => ({ ...c, garageEnabled: !c.garageEnabled }))}
+              >
+                {facilityConfig.garageEnabled ? `On (${facilityConfig.garageDecks}D)` : "Off"}
+              </button>
+              {facilityConfig.garageEnabled && (
+                <div className="cfg-dock-row">
+                  {(["east", "west", "south", "north"] as GarageDockSide[]).map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      className={"cfg-btn" + (facilityConfig.garageSide === s ? " active" : "")}
+                      onClick={() => setFacilityConfig((c) => ({ ...c, garageSide: s }))}
+                    >
+                      {s[0].toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </>
+        )}
+
+        {envId === "ship" && (
+          <>
+            <div className="cfg-group">
+              <span className="cfg-label">Vessel Scale</span>
+              <div className="cfg-dock-row">
+                {[
+                  { label: "Coastal · 3D", d: 3 },
+                  { label: "Mid-Size · 6D", d: 6 },
+                  { label: "Ocean Voyager · 11D", d: 11 },
+                  { label: "Mega-Vessel · 20D", d: 20 },
+                ].map((p) => (
+                  <button
+                    key={p.d}
+                    type="button"
+                    className={"cfg-pill" + (facilityConfig.shipDecks === p.d ? " active" : "")}
+                    onClick={() => setFacilityConfig((c) => ({ ...c, shipDecks: p.d }))}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="cfg-group">
+              <span className="cfg-label">Port Mode</span>
+              <button
+                type="button"
+                className={"cfg-pill" + (facilityConfig.shipDocked ? " active" : "")}
+                onClick={() => setFacilityConfig((c) => ({ ...c, shipDocked: !c.shipDocked }))}
+              >
+                {facilityConfig.shipDocked ? "Docked at Pier (Terminal On)" : "At Sea"}
+              </button>
+            </div>
+          </>
+        )}
+
+        {envId === "hospital" && (
+          <div className="cfg-group">
+            <span className="cfg-label">Hospital Scale (3–12F)</span>
+            <div className="cfg-dock-row">
+              {[
+                { label: "Community · 4F", f: 4 },
+                { label: "Regional · 8F", f: 8 },
+                { label: "Trauma Center · 12F", f: 12 },
+              ].map((p) => (
+                <button
+                  key={p.f}
+                  type="button"
+                  className={"cfg-pill" + (facilityConfig.hospitalFloors === p.f ? " active" : "")}
+                  onClick={() => setFacilityConfig((c) => ({ ...c, hospitalFloors: p.f }))}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {envId === "arena" && (
+          <div className="cfg-group">
+            <span className="cfg-label">Arena Capacity</span>
+            <div className="cfg-dock-row">
+              {(
+                [
+                  { id: "compact", label: "Compact · 8,000" },
+                  { id: "pro", label: "Pro Arena · 15,000" },
+                  { id: "mega", label: "Mega Stadium · 22,000" },
+                ] as { id: ArenaScale; label: string }[]
+              ).map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  className={"cfg-pill" + (facilityConfig.arenaScale === p.id ? " active" : "")}
+                  onClick={() => setFacilityConfig((c) => ({ ...c, arenaScale: p.id }))}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {envId === "museum" && (
+          <div className="cfg-group">
+            <span className="cfg-label">Exhibition Floors (2–5)</span>
+            <div className="cfg-stepper">
+              <button
+                type="button"
+                className="cfg-btn"
+                disabled={facilityConfig.museumFloors <= 2}
+                onClick={() => setFacilityConfig((c) => ({ ...c, museumFloors: Math.max(2, c.museumFloors - 1) }))}
+              >
+                −
+              </button>
+              <span className="cfg-val mono">{facilityConfig.museumFloors}</span>
+              <button
+                type="button"
+                className="cfg-btn"
+                disabled={facilityConfig.museumFloors >= 5}
+                onClick={() => setFacilityConfig((c) => ({ ...c, museumFloors: Math.min(5, c.museumFloors + 1) }))}
+              >
+                +
+              </button>
+            </div>
+          </div>
+        )}
+
+        {envId === "daycare" && (
+          <div className="cfg-group">
+            <span className="cfg-label">Campus Scale</span>
+            <div className="cfg-dock-row">
+              {(
+                [
+                  { id: "compact", label: "Compact · 3 Rooms" },
+                  { id: "standard", label: "Standard · 6 Rooms" },
+                  { id: "multiwing", label: "Multi-Wing · 2 Floors" },
+                ] as { id: DaycareScale; label: string }[]
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={"cfg-pill" + (facilityConfig.daycareScale === opt.id ? " active" : "")}
+                  onClick={() => setFacilityConfig((c) => ({ ...c, daycareScale: opt.id }))}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 4-Column Selectable Control Menu */}
@@ -1099,10 +1558,7 @@ export function InstrumentModel() {
 
         <label className="demo-field">
           <span>3. Emergency Type</span>
-          <select
-            value={emergencyType}
-            onChange={(e) => setEmergencyType(e.target.value as EmergencyType)}
-          >
+          <select value={emergencyType} onChange={(e) => setEmergencyType(e.target.value as EmergencyType)}>
             {EMERGENCY_TYPES.map((em) => (
               <option key={em.id} value={em.id}>
                 {em.label}
@@ -1116,8 +1572,17 @@ export function InstrumentModel() {
           <select
             value={hazardId}
             disabled={emergencyType === "none"}
-            onChange={(e) => setHazardId(e.target.value)}
+            onChange={(e) => {
+              const v = e.target.value;
+              setHazardId(v);
+              if (v !== "__custom__") setCustomHazard(null);
+            }}
           >
+            {customHazard && (
+              <option value="__custom__">
+                Custom 3D Point ({customHazard.floorTag} · {customHazard.zoneLabel})
+              </option>
+            )}
             {env.hazards.map((h) => (
               <option key={h.id} value={h.id}>
                 {h.label} ({h.floorTag})
@@ -1130,6 +1595,46 @@ export function InstrumentModel() {
       {/* Main Split: 3D Architectural Canvas + Synced Virtual Phone */}
       <div className="demo-split">
         <div className="demo-3d-col">
+          <div className="tool-strip">
+            <div className="tool-modes" role="group" aria-label="3D Canvas Interaction Mode">
+              <button
+                type="button"
+                className={"tool-btn" + (canvasTool === "orbit" ? " active" : "")}
+                onClick={() => setCanvasTool("orbit")}
+              >
+                Orbit View
+              </button>
+              <button
+                type="button"
+                className={"tool-btn tool-btn-danger" + (canvasTool === "inject" ? " active" : "")}
+                onClick={() => setCanvasTool("inject")}
+              >
+                Inject Emergency (Click 3D)
+              </button>
+              {envId === "building" && facilityConfig.garageEnabled && (
+                <button
+                  type="button"
+                  className={"tool-btn" + (canvasTool === "drag-garage" ? " active" : "")}
+                  onClick={() => setCanvasTool("drag-garage")}
+                >
+                  Drag Garage
+                </button>
+              )}
+            </div>
+
+            <button type="button" className="btn btn-primary tool-run-btn" onClick={handleRunScenario}>
+              ▶ Run Scenario
+            </button>
+          </div>
+
+          {canvasTool !== "orbit" && (
+            <div className="tool-hint">
+              {canvasTool === "inject"
+                ? "Click anywhere on any floor, tower story, ship deck, gangway, concourse, or room in 3D to inject the emergency at that exact point."
+                : "Click and drag on the 3D canvas to move the parking garage around the complex — release to snap and reconnect Skybridge & Breezeway."}
+            </div>
+          )}
+
           <div className="demo-legend">
             <span className="legend-item">
               <i className="legend-swatch swatch-red" />
@@ -1146,9 +1651,9 @@ export function InstrumentModel() {
           </div>
 
           <div
-            className="instrument-wrap demo-canvas-wrap"
+            className={"instrument-wrap demo-canvas-wrap tool-cursor-" + canvasTool}
             ref={mount}
-            aria-label="Interactive 3D Building, Ship, and Daycare emergency routing canvas"
+            aria-label="Interactive 3D Facility Emergency Routing Sandbox"
           />
 
           <div className="sim-hud">
@@ -1158,16 +1663,16 @@ export function InstrumentModel() {
             <button className="btn" type="button" onClick={handleNextStep}>
               Next Step
             </button>
-            <button className="btn" type="button" onClick={() => api.current?.zoom(0.14)}>
+            <button className="btn" type="button" onClick={() => api.current?.zoom(0.16)}>
               Zoom +
             </button>
-            <button className="btn" type="button" onClick={() => api.current?.zoom(-0.14)}>
+            <button className="btn" type="button" onClick={() => api.current?.zoom(-0.16)}>
               Zoom −
             </button>
             <button className="btn" type="button" onClick={() => api.current?.reset()}>
               Reset
             </button>
-            {envId !== "daycare" ? (
+            {totalLevels > 1 ? (
               <label className="muted" style={{ flex: 1, minWidth: 150 }}>
                 Explode levels
                 <input
@@ -1183,7 +1688,6 @@ export function InstrumentModel() {
             ) : null}
           </div>
 
-          {/* Scenario-Specific Emergency Data Comparison: Without Pierce vs With Pierce */}
           <div className="demo-impact">
             <div className="demo-impact-grid">
               <div className="impact-card impact-red">
