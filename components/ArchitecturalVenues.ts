@@ -356,35 +356,33 @@ type Anchor = {
   height: number;
 };
 
-function hullShape(length: number, beam: number) {
-  const l = length / 2, b = beam / 2;
-  const s = new THREE.Shape();
-  s.moveTo(-l, -b * 0.82);
-  s.lineTo(l * 0.42, -b);
-  s.quadraticCurveTo(l * 0.86, -b, l, 0);
-  s.quadraticCurveTo(l * 0.86, b, l * 0.42, b);
-  s.lineTo(-l, b * 0.82);
-  s.quadraticCurveTo(-l * 1.04, 0, -l, -b * 0.82);
-  return s;
-}
-
+// Plan-view half-beam of a modern cruise liner at longitudinal position x.
+// Long parallel mid-body, rounded transom stern, and a fine pointed bow.
 function hullHalf(x: number, length: number, beam: number) {
   const l = length / 2;
   const b = beam / 2;
-  if (x <= -l) return b * 0.82;
-  if (x >= l) return 0;
-  if (x <= l * 0.42) {
-    const t = (x + l) / (l * 1.42);
-    return b * (0.82 + 0.18 * t);
+  const u = Math.max(-1, Math.min(1, x / l));
+  if (u < -0.84) {
+    const t = (u + 1) / 0.16;
+    return b * (0.62 + 0.38 * Math.sin(Math.min(1, t) * Math.PI / 2));
   }
-  let lo = 0, hi = 1;
-  for (let i = 0; i < 16; i++) {
-    const t = (lo + hi) / 2;
-    const px = (1 - t) * (1 - t) * l * 0.42 + 2 * (1 - t) * t * l * 0.86 + t * t * l;
-    if (px < x) lo = t; else hi = t;
-  }
-  const t = (lo + hi) / 2;
-  return (1 - t) * (1 - t) * b + 2 * (1 - t) * t * b;
+  if (u <= 0.42) return b;
+  const t = (u - 0.42) / 0.58;
+  // Nearly straight taper to a fine point, with a slight convex sheer.
+  return b * Math.pow(Math.max(0, 1 - t), 0.82) * (1 - 0.12 * t);
+}
+
+function hullShape(length: number, beam: number) {
+  const l = length / 2;
+  const s = new THREE.Shape();
+  const n = 64;
+  const xs: number[] = [];
+  for (let i = 0; i <= n; i++) xs.push(-l + (2 * l * i) / n);
+  s.moveTo(xs[0], -hullHalf(xs[0], length, beam));
+  for (let i = 1; i <= n; i++) s.lineTo(xs[i], -hullHalf(xs[i], length, beam));
+  for (let i = n; i >= 0; i--) s.lineTo(xs[i], hullHalf(xs[i], length, beam));
+  s.closePath();
+  return s;
 }
 
 const environmentMaps = new WeakMap<THREE.WebGLRenderer, { target: THREE.WebGLRenderTarget; users: number }>();
@@ -658,10 +656,16 @@ diffuseColor.a *= archFragmentAlpha;
     }
     if (b.env === "ship") {
       const s = getShipScale(b.cfg.shipDecks);
+      const L = s.baseLength;
       const frac = lv / Math.max(1, s.decks - 1);
-      const sx = frac > 0.72 ? 1 - (frac - 0.72) * 0.72 : 0.94 + Math.sin(frac * Math.PI) * 0.06;
-      const sz = frac > 0.78 ? 0.85 : 1;
-      return { x: 0, z: 0, w: s.baseLength * sx, d: s.baseBeam * sz };
+      // Lower hull keeps the full length (and a slight forward rake at the bow).
+      // Upper decks terrace back from the stern while the bow edge stays forward,
+      // and the superstructure steps gently inward from lower to upper decks.
+      const bow = L * (lv <= 1 ? 0.5 : 0.485 - Math.max(0, frac - 0.8) * 0.12);
+      const sternPull = lv <= 1 ? 0 : 0.03 + 0.17 * Math.pow(frac, 1.15);
+      const stern = -L * 0.5 + L * sternPull;
+      const sz = frac > 0.84 ? 0.76 : frac > 0.66 ? 0.86 : frac > 0.42 ? 0.94 : 1;
+      return { x: (bow + stern) / 2, z: 0, w: bow - stern, d: s.baseBeam * sz };
     }
     const r = b.cfg.arenaScale === "compact" ? 2.1 : b.cfg.arenaScale === "mega" ? 2.85 : 2.45;
     return { x: 0, z: 0, w: r * 2.3, d: r * 1.96 };
@@ -1317,61 +1321,125 @@ diffuseColor.a *= archFragmentAlpha;
     const s = getShipScale(b.cfg.shipDecks);
     const L = s.baseLength, B = s.baseBeam;
     const n = s.decks;
+    const docked = b.cfg.shipDocked;
     const pierZ = B * 0.55 + 1.15;
-    box("water", SITE, 0, 0, -0.015, b.cfg.shipDocked ? 0.5 : 0, 12.5, 0.05, b.cfg.shipDocked ? 8.5 : 6.5, undefined, 0, [4, 3]);
+    const pierLen = Math.max(12, L + 3.4);
+    const waterW = Math.max(16, L + 6.5);
+    const waterD = docked ? Math.max(10, B + 8.2) : Math.max(8, B + 6);
+    box("water", SITE, 0, 0, -0.015, docked ? 0.55 : 0, waterW, 0.05, waterD, undefined, 0, [5, 3]);
 
-    // Lower navy hull with a white upper band and a fine bronze waterline.
-    custom(hull(L * 0.98, B * 0.98, 0.42), "navy", EXT, 0, 0, 0.19, 0);
-    custom(hull(L * 1.005, B * 1.005, 0.035), "bronze", EXT, 0, 0, 0.12, 0);
-    custom(hull(L * 1.01, B * 1.01, 0.12), "white", EXT, 0, 0, 0.44, 0);
+    // Deep navy lower hull, crisp boot-top stripe at the waterline, white topsides.
+    // The lower hull stops short of the deck bow so the stem rakes forward as it rises.
+    const hullBottom = -0.16;
+    const lowerShift = -L * 0.035;
+    custom(hull(L * 0.93, B * 0.97, 0.40), "navy", EXT, 0, lowerShift, hullBottom + 0.20, 0);
+    custom(hull(L * 0.945, B * 0.995, 0.03), "red", EXT, 0, lowerShift, 0.035, 0);
+    custom(hull(L * 0.95, B * 1.0, 0.20), "navy", EXT, 0, lowerShift * 0.8, 0.15, 0);
+    // White topside band between the boot-top and the main deck.
+    custom(hull(L * 0.965, B * 1.005, 0.10), "white", EXT, 0, lowerShift * 0.5, 0.27, 0);
+
+    // Bulbous bow just below the waterline, projecting ahead of the stem foot.
+    const stemFootX = lowerShift + L * 0.465;
+    add("sphere", "navy", EXT, 0, stemFootX + 0.16, -0.02, 0, 0.70, 0.20, 0.24);
+    add("sphere", "navy", EXT, 0, stemFootX + 0.02, 0.04, 0, 0.36, 0.30, 0.26);
+
+    // Raked bow stem: a narrow wedge rising forward from the stem foot to the forecastle tip.
+    {
+      const lf = footprint(1);
+      const deckBowX = lf.x + lf.w / 2;
+      const yTop = Y(1) + 0.02;
+      const g = new THREE.BufferGeometry();
+      const v: number[] = [];
+      const steps = 10;
+      const ring = (k: number) => {
+        const t = k / steps;
+        const x = stemFootX + (deckBowX - stemFootX) * Math.pow(t, 0.9);
+        const y = hullBottom + 0.18 + (yTop - hullBottom - 0.18) * t;
+        const half = 0.025 + 0.20 * t * t;
+        return { x, y, half };
+      };
+      for (let k = 0; k < steps; k++) {
+        const a = ring(k), b2 = ring(k + 1);
+        for (const side of [-1, 1]) {
+          const za0 = side * a.half, zb0 = side * b2.half;
+          v.push(a.x - 0.35, a.y, za0, b2.x - 0.35, b2.y, zb0, b2.x, b2.y, zb0);
+          v.push(a.x - 0.35, a.y, za0, b2.x, b2.y, zb0, a.x, a.y, za0);
+        }
+        v.push(a.x, a.y, -a.half, a.x, a.y, a.half, b2.x, b2.y, b2.half);
+        v.push(a.x, a.y, -a.half, b2.x, b2.y, b2.half, b2.x, b2.y, -b2.half);
+      }
+      g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(v), 3));
+      g.computeVertexNormals();
+      custom(g, "white", EXT, 0);
+      add("sphere", "navy", EXT, 0, stemFootX - 0.05, 0.12, 0, 0.30, 0.26, 0.16);
+    }
+
+    const muster = Math.min(n - 2, Math.max(2, Math.floor(n * 0.36)));
 
     for (let i = 0; i < n; i++) {
       const f = footprint(i);
       const y = Y(i), h = H(i);
-      const deckMat = i === 0 ? "white" : "white";
-      custom(hull(f.w + 0.08, f.d + 0.08, 0.055), deckMat, EXT, i, 0, y + 0.015, 0);
-      custom(hull(f.w, f.d, 0.06), "floor", INT, i, 0, y, 0);
+      const cx = f.x;
+      const isBalcony = i >= 2 && i < n - 1 && i !== muster;
+      custom(hull(f.w + 0.10, f.d + 0.10, 0.05), "white", EXT, i, cx, y + 0.012, 0);
+      custom(hull(f.w, f.d, 0.05), "floor", INT, i, cx, y, 0);
 
-      const segments = 28;
+      const segments = 40;
+      const xStart = cx - f.w / 2;
       for (const side of [-1, 1]) {
         for (let j = 0; j < segments; j++) {
-          const x0 = -f.w / 2 + f.w * (j / segments) * 0.985;
-          const x1 = -f.w / 2 + f.w * ((j + 1) / segments) * 0.985;
-          const inset = i === 0 ? 1 : 0.88;
-          const z0 = side * hullHalf(x0, f.w, f.d) * inset;
-          const z1 = side * hullHalf(x1, f.w, f.d) * inset;
+          const x0 = xStart + f.w * (j / segments) * 0.99;
+          const x1 = xStart + f.w * ((j + 1) / segments) * 0.99;
+          const inset = i <= 1 ? 1 : isBalcony ? 0.90 : 0.97;
+          const z0 = side * hullHalf(x0 - cx, f.w, f.d) * inset;
+          const z1 = side * hullHalf(x1 - cx, f.w, f.d) * inset;
           const len = Math.hypot(x1 - x0, z1 - z0);
           const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
-          // Outward normal for a segment.
           let nx = -(z1 - z0) / len;
           let nz = (x1 - x0) / len;
           if (nz * side < 0) { nx = -nx; nz = -nz; }
           const rot = Math.atan2(nx, nz);
           const dir: [number, number] = [nx, nz];
-          const mat = i === 0 ? "navy" : i === 1 ? "shipFacade" : "shipFacade";
-          add("plane", mat, EXT, i, mx, y + h / 2, mz, len + 0.008, h, 1, [0, rot, 0], dir, [0.25, 1]);
+          if (i === muster) {
+            // Recessed promenade lifeboat bay: dark shaded interior wall.
+            add("plane", "dark", EXT, i, mx, y + h * 0.5, mz, len + 0.006, h * 0.92, 1, [0, rot, 0], dir);
+          } else if (isBalcony) {
+            // Long horizontal balcony cabin band: recessed dark glass.
+            add("plane", "skylight", EXT, i, mx, y + h * 0.52, mz, len + 0.006, h * 0.62, 1, [0, rot, 0], dir);
+            add("plane", "white", EXT, i, mx + nx * 0.004, y + h * 0.1, mz + nz * 0.004, len + 0.006, h * 0.2, 1, [0, rot, 0], dir);
+          } else {
+            const mat = i === 0 ? "navy" : "shipFacade";
+            add("plane", mat, EXT, i, mx, y + h / 2, mz, len + 0.006, h, 1, [0, rot, 0], dir, [0.25, 1]);
+          }
           add("plane", "white", EXT, i, mx - nx * 0.015, y + h / 2, mz - nz * 0.015,
-            len + 0.008, h, 1, [0, rot + Math.PI, 0], dir);
+            len + 0.006, h, 1, [0, rot + Math.PI, 0], dir);
 
-          if (i > 0 && j > 0 && j < segments - 2) {
-            const ox = side * hullHalf(mx, f.w, f.d);
-            beam("white", EXT, i, V(x0, y + 0.12, side * hullHalf(x0, f.w, f.d)),
-              V(x1, y + 0.12, side * hullHalf(x1, f.w, f.d)), 0.022, dir);
-            if (j % 2 === 0) {
-              box("white", EXT, i, mx, y + h * 0.48, (mz + ox) / 2, 0.018, h * 0.9, Math.abs(ox - mz) + 0.025, dir);
+          if (i > 0) {
+            // Thin white deck divider / balcony rail along the outer deck edge.
+            const e0 = side * hullHalf(x0 - cx, f.w, f.d);
+            const e1 = side * hullHalf(x1 - cx, f.w, f.d);
+            beam("white", EXT, i, V(x0, y + 0.10, e0), V(x1, y + 0.10, e1), 0.02, dir);
+            if (isBalcony && j % 2 === 0 && j < segments - 1) {
+              box("white", EXT, i, mx, y + h * 0.5, (mz + side * hullHalf(mx - cx, f.w, f.d)) / 2,
+                0.014, h * 0.62, Math.abs(side * hullHalf(mx - cx, f.w, f.d) - mz) + 0.02, dir);
             }
           }
         }
       }
-      // Stern closure.
-      box("shipFacade", EXT, i, -f.w / 2 - 0.005, y + h / 2, 0, 0.035, h, f.d * 0.82, [-1, 0]);
+      // Stern closure (terraced aft face).
+      const sternX = cx - f.w / 2;
+      box(i === 0 ? "navy" : "shipFacade", EXT, i, sternX - 0.004, y + h / 2, 0, 0.03, h, hullHalf(sternX - cx, f.w, f.d) * 1.9, [-1, 0]);
+      if (i >= 2) {
+        // Aft terrace railing.
+        box("white", EXT, i, sternX - 0.03, y + 0.11, 0, 0.018, 0.02, hullHalf(sternX - cx, f.w, f.d) * 1.8, [-1, 0]);
+      }
 
       // Interior corridor and cabin partitions.
-      box("wood", INT, i, 0, y + 0.036, 0, f.w * 0.78, 0.012, 0.3);
-      const cabins = Math.max(4, Math.round(f.w / 0.65));
+      box("wood", INT, i, cx, y + 0.036, 0, f.w * 0.78, 0.012, 0.3);
+      const cabins = Math.max(4, Math.round(f.w / 0.55));
       for (let j = 0; j < cabins; j++) {
-        const x = -f.w * 0.38 + (j / cabins) * f.w * 0.72;
-        const half = hullHalf(x, f.w, f.d) * 0.85;
+        const x = cx - f.w * 0.38 + (j / cabins) * f.w * 0.72;
+        const half = hullHalf(x - cx, f.w, f.d) * 0.85;
         for (const side of [-1, 1]) {
           box("partition", INT, i, x, y + 0.1, side * (half + 0.16) / 2, 0.025, 0.13, Math.max(0.05, half - 0.16));
           box("furniture", INT, i, x + 0.16, y + 0.075, side * half * 0.62, 0.18, 0.07, 0.25);
@@ -1382,51 +1450,105 @@ diffuseColor.a *= archFragmentAlpha;
       }
     }
 
-    // Lifeboats along both sides.
-    const muster = Math.min(n - 1, Math.max(1, Math.floor(n * 0.3)));
+    // Promenade lifeboat bay: bright orange enclosed lifeboats tucked under davits.
     const mf = footprint(muster);
-    const boats = Math.max(4, Math.min(10, Math.floor(L * 1.2)));
+    const boats = Math.max(5, Math.min(14, Math.floor(L * 0.85)));
+    const boatY = Y(muster) + H(muster) * 0.42;
     for (const side of [-1, 1]) for (let j = 0; j < boats; j++) {
-      const x = -L * 0.3 + j / (boats - 1) * L * 0.55;
-      const z = side * (hullHalf(x, mf.w, mf.d) + 0.1);
-      add("sphere", "orange", EXT, muster, x, Y(muster) + 0.1, z, 0.38, 0.16, 0.16, undefined, [0, side]);
-      add("sphere", "white", EXT, muster, x, Y(muster) + 0.15, z, 0.3, 0.08, 0.13, undefined, [0, side]);
+      const x = mf.x - mf.w * 0.34 + (j / (boats - 1)) * mf.w * 0.62;
+      const edge = hullHalf(x - mf.x, mf.w, mf.d);
+      const z = side * (edge * 0.9 + 0.07);
+      add("sphere", "orange", EXT, muster, x, boatY, z, 0.50, 0.15, 0.15, undefined, [0, side]);
+      box("white", EXT, muster, x, boatY + 0.075, z, 0.34, 0.035, 0.10, [0, side]);
+      for (const dx of [-0.17, 0.17]) {
+        beam("white", EXT, muster, V(x + dx, Y(muster) + H(muster) * 0.95, side * edge * 0.9),
+          V(x + dx, boatY + 0.08, z + side * 0.02), 0.018, [0, side]);
+      }
     }
 
     const top = n - 1;
     const tf = footprint(top);
     const ty = Y(top) + H(top);
-    custom(hull(tf.w + 0.06, tf.d + 0.06, 0.07), "wood", ROOF, top, 0, ty, 0);
-    box("white", ROOF, top, -L * 0.02, ty + 0.055, 0, L * 0.25, 0.06, tf.d * 0.48);
-    box("pool", ROOF, top, -L * 0.02, ty + 0.09, 0, L * 0.22, 0.025, tf.d * 0.38);
-    for (let j = 0; j < 5; j++) for (const side of [-1, 1]) {
-      box("white", ROOF, top, -L * 0.13 + j * L * 0.055, ty + 0.07, side * tf.d * 0.34, 0.1, 0.04, 0.22);
+    const tcx = tf.x;
+    const bowEdge = tcx + tf.w / 2;
+    const sternEdge = tcx - tf.w / 2;
+    custom(hull(tf.w + 0.06, tf.d + 0.06, 0.06), "wood", ROOF, top, tcx, ty, 0);
+
+    // Sunlit lido / pool deck with turquoise basins and loungers.
+    const poolX = tcx - tf.w * 0.02;
+    box("white", ROOF, top, poolX, ty + 0.05, 0, tf.w * 0.26, 0.05, tf.d * 0.62);
+    box("pool", ROOF, top, poolX - tf.w * 0.05, ty + 0.08, 0, tf.w * 0.12, 0.025, tf.d * 0.40);
+    cyl("pool", ROOF, top, poolX + tf.w * 0.06, ty + 0.08, 0, tf.d * 0.15, 0.025);
+    for (let j = 0; j < 6; j++) for (const side of [-1, 1]) {
+      box("white", ROOF, top, poolX - tf.w * 0.11 + j * tf.w * 0.044, ty + 0.065, side * tf.d * 0.40, 0.12, 0.035, 0.16);
+    }
+    // Sun deck railings.
+    for (const side of [-1, 1]) {
+      beam("white", ROOF, top, V(sternEdge + 0.1, ty + 0.16, side * tf.d * 0.5), V(bowEdge - 0.1, ty + 0.16, side * hullHalf(bowEdge - tcx - 0.1, tf.w, tf.d)), 0.018);
     }
 
-    // Navigation bridge and projecting bridge wings.
-    const bx = tf.w * 0.27;
-    box("white", ROOF, top, bx, ty + 0.2, 0, 0.65, 0.36, tf.d * 0.78);
-    box("navy", ROOF, top, bx + 0.02, ty + 0.27, 0, 0.68, 0.13, tf.d * 0.8);
-    box("white", ROOF, top, bx, ty + 0.4, 0, 0.78, 0.055, tf.d + 0.35);
-    box("white", ROOF, top, bx, ty + 0.12, 0, 0.35, 0.08, tf.d + 0.35);
-    cyl("white", ROOF, top, bx - 0.1, ty + 0.65, 0, 0.025, 0.48);
-    box("white", ROOF, top, bx - 0.1, ty + 0.76, 0, 0.05, 0.035, 0.4);
+    // Overhanging navigation bridge with wide glass windows and bridge wings.
+    const bx = bowEdge - Math.min(1.25, tf.w * 0.13);
+    const bridgeD = tf.d * 0.86;
+    box("white", ROOF, top, bx, ty + 0.17, 0, 0.62, 0.30, bridgeD);
+    box("skylight", ROOF, top, bx + 0.30, ty + 0.24, 0, 0.03, 0.13, bridgeD * 0.96, [1, 0]);
+    for (const side of [-1, 1]) {
+      box("skylight", ROOF, top, bx + 0.02, ty + 0.24, side * (bridgeD / 2 + 0.006), 0.52, 0.12, 0.02, [0, side]);
+    }
+    // Bridge wings projecting out past the ship's sides.
+    const wingSpan = B * 1.22;
+    box("white", ROOF, top, bx + 0.05, ty + 0.12, 0, 0.34, 0.06, wingSpan);
+    box("white", ROOF, top, bx + 0.05, ty + 0.34, 0, 0.70, 0.045, bridgeD + 0.12);
+    for (const side of [-1, 1]) {
+      box("white", ROOF, top, bx + 0.05, ty + 0.22, side * wingSpan / 2, 0.34, 0.16, 0.025, [0, side]);
+    }
+    // Radar mast just aft of the bridge.
+    cyl("white", ROOF, top, bx - 0.42, ty + 0.62, 0, 0.028, 0.56);
+    box("white", ROOF, top, bx - 0.42, ty + 0.80, 0, 0.04, 0.03, 0.46);
+    box("dark", ROOF, top, bx - 0.42, ty + 0.90, 0, 0.05, 0.05, 0.22);
 
-    // Sculpted funnel.
-    const funnel = new THREE.CylinderGeometry(0.23, 0.32, 0.85, 24);
-    custom(funnel, "navy", ROOF, top, -L * 0.19, ty + 0.46, 0, 1.35, 1, 0.8, [0, 0, 0.12]);
-    cyl("white", ROOF, top, -L * 0.19 - 0.035, ty + 0.73, 0, 0.25, 0.1, 0.2);
-    add("cyl", "dark", ROOF, top, -L * 0.19 - 0.055, ty + 0.9, 0, 0.62, 0.08, 0.37);
-    helipad(-tf.w * 0.36, ty + 0.06, 0, Math.min(0.34, tf.d * 0.28), top);
+    // Sculpted swept-back funnel aft of midship: navy body, cobalt band, dark cap.
+    const fx = tcx - tf.w * 0.20;
+    const funnel = new THREE.CylinderGeometry(0.20, 0.34, 0.92, 28);
+    custom(funnel, "navy", ROOF, top, fx, ty + 0.48, 0, 1.55, 1, 0.72, [0, 0, 0.30]);
+    const band = new THREE.CylinderGeometry(0.215, 0.25, 0.16, 28);
+    custom(band, "pool", ROOF, top, fx - 0.10, ty + 0.66, 0, 1.55, 1, 0.74, [0, 0, 0.30]);
+    const cap = new THREE.CylinderGeometry(0.17, 0.21, 0.10, 28);
+    custom(cap, "dark", ROOF, top, fx - 0.16, ty + 0.95, 0, 1.6, 1, 0.76, [0, 0, 0.30]);
+    // Swept funnel fins.
+    for (const side of [-1, 1]) {
+      box("navy", ROOF, top, fx - 0.30, ty + 0.30, side * 0.20, 0.55, 0.36, 0.035, undefined, 0);
+    }
 
-    if (b.cfg.shipDocked) {
+    // Aft terrace pool on the stepped stern.
+    if (n >= 4) {
+      const ai = Math.max(2, Math.floor(n * 0.55));
+      const af = footprint(ai);
+      const above = footprint(Math.min(n - 1, ai + 1));
+      const terraceStern = af.x - af.w / 2;
+      const nextStern = above.x - above.w / 2;
+      if (nextStern - terraceStern > 0.35) {
+        const px = (terraceStern + nextStern) / 2;
+        const ay = Y(ai) + H(ai);
+        cyl("pool", ROOF, ai, px, ay + 0.03, 0, Math.min(0.32, (nextStern - terraceStern) * 0.36), 0.03);
+      }
+    }
+    helipad(sternEdge + Math.min(0.55, tf.w * 0.08), ty + 0.05, 0, Math.min(0.34, tf.d * 0.30), top);
+
+    if (docked) {
       const termZ = pierZ + 1.35;
-      box("concrete", SITE, 0, 0, 0.09, pierZ + 1.1, 10.5, 0.18, 4.4);
-      box("wood", SITE, 0, 0, 0.19, pierZ - 0.85, 10.3, 0.025, 0.42);
-      for (let x = -4.8; x <= 4.81; x += 0.8) {
+      // Concrete pier running the full length of the moored ship.
+      box("concrete", SITE, 0, 0, 0.09, pierZ + 1.1, pierLen, 0.18, 4.4);
+      box("wood", SITE, 0, 0, 0.19, pierZ - 0.85, pierLen - 0.2, 0.025, 0.42);
+      for (let x = -pierLen / 2 + 0.45; x <= pierLen / 2 - 0.44; x += 0.8) {
         cyl("dark", SITE, 0, x, 0.27, pierZ - 1.02, 0.055, 0.16);
         cyl("dark", SITE, 0, x, 0.02, pierZ - 1.12, 0.1, 0.3);
       }
+      // Mooring lines from bow and stern to pier bollards.
+      const pierEdgeZ = pierZ - 1.02;
+      beam("dark", SITE, 0, V(L * 0.40, 0.30, hullHalf(L * 0.40, L, B)), V(Math.min(pierLen / 2 - 0.5, L * 0.5 + 0.9), 0.34, pierEdgeZ), 0.018);
+      beam("dark", SITE, 0, V(-L * 0.44, 0.30, hullHalf(-L * 0.44, L, B)), V(Math.max(-pierLen / 2 + 0.5, -L * 0.5 - 0.9), 0.34, pierEdgeZ), 0.018);
+
       const terminal = { x: -0.05, z: termZ, w: 3.44, d: 1.54 };
       shellFloor(terminal, 0, "glass", "white", 0.18, 0.9, ANNEX);
       box("white", ANNEX, 0, terminal.x, 1.12, terminal.z, 3.7, 0.1, 1.8);
@@ -1436,16 +1558,27 @@ diffuseColor.a *= archFragmentAlpha;
       shellFloor(pg, 0, "garageFacade", "concrete", 0.58, 0.4, ANNEX, false);
       box("concrete", ANNEX, 0, pg.x, 1.0, pg.z, 2.0, 0.06, 1.55);
 
+      // Two articulated glass passenger gangways meeting the ship's boarding doors.
       const d2 = Y(1);
-      const start = V(-0.05, d2 + 0.12, B * 0.43);
-      const end = V(-0.05, 0.65, termZ - 0.77);
-      beam("white", SITE, 0, start, end, 0.12);
-      const mid = start.clone().add(end).multiplyScalar(0.5);
-      const length = start.distanceTo(end);
-      const slope = Math.atan2(end.y - start.y, end.z - start.z);
-      add("box", "skylight", SITE, 0, mid.x, mid.y + 0.1, mid.z, 0.4, 0.25, length, [-slope, 0, 0]);
-      add("box", "white", SITE, 0, mid.x, mid.y + 0.24, mid.z, 0.48, 0.045, length + 0.04, [-slope, 0, 0]);
-      for (const x of [-4.6, -4.0, 4.0, 4.6]) tree(x, termZ + 0.8, 0.75, 0.19);
+      const gangway = (gx: number) => {
+        const hullZ = hullHalf(gx, L * 1.0, B * 1.0);
+        const start = V(gx, d2 + 0.10, hullZ - 0.02);
+        const end = V(gx, 0.66, pierZ - 0.62);
+        const mid = start.clone().add(end).multiplyScalar(0.5);
+        const length = start.distanceTo(end);
+        const slope = Math.atan2(end.y - start.y, end.z - start.z);
+        beam("white", SITE, 0, start, end, 0.10);
+        add("box", "skylight", SITE, 0, mid.x, mid.y + 0.12, mid.z, 0.40, 0.26, length, [-slope, 0, 0]);
+        add("box", "white", SITE, 0, mid.x, mid.y + 0.27, mid.z, 0.48, 0.04, length + 0.04, [-slope, 0, 0]);
+        // Boarding door on the hull and support column on the pier.
+        box("dark", EXT, 1, gx, d2 + 0.16, hullZ + 0.012, 0.30, 0.30, 0.02, [0, 1]);
+        cyl("white", SITE, 0, gx, 0.33, end.z, 0.05, 0.66);
+      };
+      gangway(-0.05);
+      gangway(-L * 0.22);
+
+      const treeX = pierLen / 2 - 0.6;
+      for (const x of [-treeX, -treeX + 0.6, treeX - 0.6, treeX]) tree(x, termZ + 0.8, 0.75, 0.19);
     }
   };
 

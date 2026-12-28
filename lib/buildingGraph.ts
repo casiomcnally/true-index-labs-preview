@@ -379,8 +379,9 @@ export function getGarageAnchor(side: GarageDockSide): { gx: number; gz: number 
 export function getShipScale(shipDecks: number) {
   const decks = Math.max(3, Math.min(20, shipDecks));
   const t = (decks - 3) / 17; // 0 for 3D -> 1 for 20D
-  const baseLength = 3.9 + t * 4.3; // 3.9 -> 8.2
-  const baseBeam = 1.38 + t * 0.92; // 1.38 -> 2.30
+  // Elongated modern cruise-liner proportions: length-to-beam ~7.4:1 (3 decks) up to ~8.2:1 (20 decks).
+  const baseBeam = 1.28 + t * 0.72; // 1.28 -> 2.00
+  const baseLength = baseBeam * (7.4 + t * 0.8); // ~9.5 -> ~16.4
   return { decks, baseLength, baseBeam, t };
 }
 

@@ -237,7 +237,7 @@ export function VenueMiniatures({ active, title, venues, store, onSelect }: {
         const h = Math.max(1, Math.round(rect.height));
         const x = Math.round(rect.left - base.left);
         const y = Math.round(base.bottom - rect.bottom);
-        m.root.rotation.y = angle;
+        m.root.rotation.y = angle + (v.id === "ship" ? 1.36 : 0);
         m.camera.aspect = w / h;
         const emergency = preview.emergency !== "none";
         const radius = m.radius * (emergency ? 0.83 : 0.73);

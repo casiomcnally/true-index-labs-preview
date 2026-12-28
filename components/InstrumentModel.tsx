@@ -291,12 +291,13 @@ class SimCurve extends THREE.Curve<THREE.Vector3> {
   }
 }
 
+const SHIP_YAW = 1.36;
 function venueCameraFactor(envId: EnvironmentId, totL: number, explode: number) {
   const topHeight = getLevelY(envId, Math.max(0, totL - 1), explode, totL);
   return envId === "building"
     ? Math.max(1.38, 1.1 + topHeight * 0.16)
     : envId === "ship"
-      ? Math.max(1.35, 1.05 + totL * 0.045)
+      ? Math.max(1.35, 1.05 + totL * 0.045) * Math.max(1, getShipScale(totL).baseLength / 6.3) * 0.76
       : envId === "hospital"
         ? Math.max(1.22, 1.0 + topHeight * 0.12)
         : envId === "arena"
@@ -2829,7 +2830,7 @@ export function InstrumentModel({
         suiteScene?.update(t, now);
       }
 
-      root.rotation.y = rig.rotY;
+      root.rotation.y = rig.rotY + (curEnvId === "ship" ? SHIP_YAW : 0);
       // Keep buildings upright; vertical orbiting changes the camera elevation.
       root.rotation.x = 0;
       root.updateMatrixWorld(true);
