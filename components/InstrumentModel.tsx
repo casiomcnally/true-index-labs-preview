@@ -231,8 +231,98 @@ export function InstrumentModel() {
     scene.add(root);
 
     // =========================================================================
-    // 1. BUILDING + ATTACHED PARKING GARAGE GROUP
+    // 1. COMPLEX MULTI-WING BUILDING + DETAILED ATTACHED PARKING GARAGE
     // =========================================================================
+    const partitionMat = new THREE.MeshStandardMaterial({
+      color: 0xe2e8f0,
+      roughness: 0.45,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false,
+    });
+    const stairGlassMat = new THREE.MeshStandardMaterial({
+      color: 0xbfdbfe,
+      roughness: 0.18,
+      metalness: 0.1,
+      transparent: true,
+      opacity: 0.16,
+      depthWrite: false,
+    });
+    const mullionMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.42, metalness: 0.35 });
+    const parapetMat = new THREE.MeshStandardMaterial({ color: 0xdbe0e8, roughness: 0.68, metalness: 0.05 });
+    const stripeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
+    const carMatA = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.45, metalness: 0.25 });
+    const carMatB = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.45, metalness: 0.25 });
+    const foliageMat = new THREE.MeshStandardMaterial({ color: 0x6b9071, roughness: 0.85, metalness: 0.02 });
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.9 });
+    const pavingMat = new THREE.MeshStandardMaterial({ color: 0xe7e9ee, roughness: 0.88, metalness: 0.02 });
+    const roofEquipMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.55, metalness: 0.2 });
+
+    const makeStairShaft = (x: number, z: number, w: number, d: number, h: number) => {
+      const sg = new THREE.Group();
+      sg.position.set(x, 0, z);
+      const enclosure = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), stairGlassMat);
+      enclosure.position.y = h / 2 + 0.04;
+      addEdges(enclosure, 0x334155, 0.55);
+      sg.add(enclosure);
+
+      // Visible switchback stair flights + mid landing
+      const flight1 = new THREE.Mesh(new THREE.BoxGeometry(w * 0.38, 0.03, d * 0.68), coreMat);
+      flight1.position.set(-w * 0.2, h * 0.3, 0);
+      flight1.rotation.x = 0.52;
+      const landing = new THREE.Mesh(new THREE.BoxGeometry(w * 0.82, 0.03, d * 0.24), coreMat);
+      landing.position.set(0, h * 0.52, -d * 0.32);
+      const flight2 = new THREE.Mesh(new THREE.BoxGeometry(w * 0.38, 0.03, d * 0.68), coreMat);
+      flight2.position.set(w * 0.2, h * 0.74, 0);
+      flight2.rotation.x = -0.52;
+      sg.add(flight1, landing, flight2);
+      return sg;
+    };
+
+    const makeDualElevator = (x: number, z: number, h: number) => {
+      const eg = new THREE.Group();
+      eg.position.set(x, 0, z);
+      for (const ox of [-0.12, 0.12]) {
+        const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.21, h, 0.32), stairGlassMat);
+        shaft.position.set(ox, h / 2 + 0.04, 0);
+        addEdges(shaft, 0x334155, 0.52);
+        const cab = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.18, 0.22), elevMat);
+        cab.position.set(ox, h * 0.38, 0);
+        eg.add(shaft, cab);
+      }
+      return eg;
+    };
+
+    const makeCar = (x: number, z: number, rotY: number, mat: THREE.Material) => {
+      const cg = new THREE.Group();
+      cg.position.set(x, 0.04, z);
+      cg.rotation.y = rotY;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.44), mat);
+      body.position.y = 0.06;
+      addEdges(body, 0x334155, 0.35);
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.07, 0.22), mat);
+      cabin.position.set(0, 0.135, -0.02);
+      addEdges(cabin, 0x334155, 0.35);
+      cg.add(body, cabin);
+      return cg;
+    };
+
+    const makeTree = (x: number, z: number, scale = 1) => {
+      const tg = new THREE.Group();
+      tg.position.set(x, 0, z);
+      const planter = new THREE.Mesh(new THREE.BoxGeometry(0.32 * scale, 0.1, 0.32 * scale), parapetMat);
+      planter.position.y = 0.05;
+      addEdges(planter, 0x64748b, 0.45);
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.025 * scale, 0.03 * scale, 0.16 * scale, 8), trunkMat);
+      trunk.position.y = 0.16 * scale;
+      const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16 * scale, 0), foliageMat);
+      crown.position.y = 0.33 * scale;
+      addEdges(crown, 0x3f6212, 0.25);
+      tg.add(planter, trunk, crown);
+      return tg;
+    };
+
     const buildingGroup = new THREE.Group();
     root.add(buildingGroup);
 
@@ -240,102 +330,338 @@ export function InstrumentModel() {
     const garageDecks: THREE.Group[] = [];
     let skybridgeGroup: THREE.Group | null = null;
 
-    // 4-floor main building (x: -3.05..0.35, z: -1.2..1.2)
+    // Ground architectural site context: plazas, walkways, planters & low-poly trees
+    const northPlaza = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.03, 1.45), pavingMat);
+    northPlaza.position.set(-1.35, 0.015, -1.92);
+    addEdges(northPlaza, 0x94a3b8, 0.4);
+    const southApron = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.03, 1.35), pavingMat);
+    southApron.position.set(2.05, 0.015, 1.88);
+    addEdges(southApron, 0x94a3b8, 0.4);
+    const westWalk = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.03, 0.9), pavingMat);
+    westWalk.position.set(-2.45, 0.015, 1.56);
+    addEdges(westWalk, 0x94a3b8, 0.35);
+    buildingGroup.add(northPlaza, southApron, westWalk);
+
+    buildingGroup.add(
+      makeTree(-2.85, -1.65, 1.0),
+      makeTree(-2.3, -2.25, 0.85),
+      makeTree(-0.1, -1.75, 0.95),
+      makeTree(-3.45, 1.45, 0.9),
+      makeTree(0.95, 1.88, 0.9),
+      makeTree(3.12, 1.85, 0.95),
+    );
+
+    // 4-story L-shaped / stepped multi-wing Main Building
+    // West Tower: full 4 stories (x: -3.05..-0.45, z: -1.2..1.2) + SW L-Wing (x: -3.05..-1.85, z: 1.2..1.88)
+    // East Concourse / Atrium Wing: 3 stories (L1-L3, x: -0.45..0.42, z: -1.2..1.2), stepping down to L4 roof terrace
     for (let i = 0; i < 4; i++) {
       const f = new THREE.Group();
-      const slab = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.08, 2.4), slabMat);
-      slab.position.set(-1.35, 0, 0);
+      const isL4 = i === 3;
+
+      // Primary slab
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(3.46, 0.08, 2.4), slabMat);
+      slab.position.set(-1.32, 0, 0);
       addEdges(slab, 0x475569, 0.55);
       f.add(slab);
 
-      // Cutaway architectural glass walls (back + west)
-      const backW = new THREE.Mesh(new THREE.BoxGeometry(3.38, 0.52, 0.03), glassMat);
-      backW.position.set(-1.35, 0.3, -1.18);
-      const westW = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.52, 2.36), glassMat);
-      westW.position.set(-3.03, 0.3, 0);
-      f.add(backW, westW);
+      // South-West L-Wing projection (creates rich L-shaped footprint on all 4 stories)
+      const lWing = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.08, 0.72), slabMat);
+      lWing.position.set(-2.44, 0, 1.56);
+      addEdges(lWing, 0x475569, 0.55);
+      f.add(lWing);
 
-      // Columns
-      for (const cx of [-2.92, -1.35, 0.22]) {
+      // Perimeter cutaway glass walls + curtain-wall mullions
+      const backWLen = isL4 ? 2.62 : 3.44;
+      const backWX = isL4 ? -1.74 : -1.32;
+      const backW = new THREE.Mesh(new THREE.BoxGeometry(backWLen, 0.52, 0.025), glassMat);
+      backW.position.set(backWX, 0.3, -1.18);
+      const westW = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.52, 3.08), glassMat);
+      westW.position.set(-3.04, 0.3, 0.36);
+      const swWingWall = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.52, 0.025), glassMat);
+      swWingWall.position.set(-2.44, 0.3, 1.9);
+      f.add(backW, westW, swWingWall);
+
+      // Curtain-wall vertical mullions along North & West facades
+      const mullionXs = isL4 ? [-2.8, -2.28, -1.75, -1.22, -0.7] : [-2.8, -2.28, -1.75, -1.22, -0.7, -0.18, 0.34];
+      for (const mx of mullionXs) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.52, 0.032), mullionMat);
+        m.position.set(mx, 0.3, -1.18);
+        f.add(m);
+      }
+      for (const mz of [-0.95, -0.35, 0.25, 0.85, 1.45]) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.52, 0.022), mullionMat);
+        m.position.set(-3.04, 0.3, mz);
+        f.add(m);
+      }
+
+      // Structural columns
+      const colXs = isL4 ? [-2.94, -1.85, -0.52] : [-2.94, -1.85, -0.52, 0.32];
+      for (const cx of colXs) {
         for (const cz of [-1.06, 1.06]) {
-          const col = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.52, 0.07), colMat);
+          const col = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.52, 0.065), colMat);
           col.position.set(cx, 0.3, cz);
           f.add(col);
         }
       }
-
-      // West & East Stairwells + Central Elevator Bank
-      const wStair = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.54, 0.42), coreMat);
-      wStair.position.set(-2.45, 0.31, -0.35);
-      addEdges(wStair, 0x0f172a, 0.4);
-      const eStair = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.54, 0.42), coreMat);
-      eStair.position.set(-0.25, 0.31, -0.35);
-      addEdges(eStair, 0x0f172a, 0.4);
-      const elev = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.54, 0.34), elevMat);
-      elev.position.set(-1.35, 0.31, -0.55);
-      addEdges(elev, 0x1e293b, 0.4);
-      f.add(wStair, eStair, elev);
-
-      // Ground breezeway connector on L1 (level 0)
-      if (i === 0) {
-        const bw = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.07, 0.54), garageMat);
-        bw.position.set(0.68, 0, 0.35);
-        addEdges(bw, 0x475569, 0.5);
-        f.add(bw);
+      // SW L-wing corner columns
+      for (const cx of [-2.94, -1.88]) {
+        const col = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.52, 0.065), colMat);
+        col.position.set(cx, 0.3, 1.82);
+        f.add(col);
       }
 
-      // Level 2 Skybridge connector (level 1)
+      // Glass-enclosed West & East Stairwells with visible switchback stair flights + Dual Elevator Core
+      f.add(makeStairShaft(-2.45, -0.35, 0.38, 0.44, 0.52));
+      f.add(makeStairShaft(-0.25, -0.35, 0.38, 0.44, 0.52));
+      f.add(makeDualElevator(-1.35, -0.55, 0.52));
+
+      // Interior architectural partitions (semi-transparent so Red/Blue routes remain razor clear)
+      if (i === 0) {
+        // L1: Reception desk, security desk, corridor partitions & cantilevered North Entry Canopy
+        const reception = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.16, 0.18), parapetMat);
+        reception.position.set(-1.35, 0.12, -0.05);
+        addEdges(reception, 0x475569, 0.55);
+        const secDesk = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.14), coreMat);
+        secDesk.position.set(-0.78, 0.11, -0.82);
+        const westLobbyWall = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.46, 1.15), partitionMat);
+        westLobbyWall.position.set(-2.0, 0.27, 0.62);
+        addEdges(westLobbyWall, 0x64748b, 0.4);
+        const swSuiteWall = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.46, 0.03), partitionMat);
+        swSuiteWall.position.set(-2.44, 0.27, 1.18);
+        addEdges(swSuiteWall, 0x64748b, 0.4);
+        f.add(reception, secDesk, westLobbyWall, swSuiteWall);
+
+        // Cantilevered North Entry Canopy
+        const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.05, 0.54), mullionMat);
+        canopy.position.set(-1.35, 0.46, -1.44);
+        addEdges(canopy, 0x1e293b, 0.55);
+        for (const cx of [-1.85, -0.85]) {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.44, 8), mullionMat);
+          post.position.set(cx, 0.22, -1.62);
+          f.add(post);
+        }
+        f.add(canopy);
+
+        // Covered Ground Breezeway connector to Garage P1
+        const bw = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.07, 0.56), garageMat);
+        bw.position.set(0.7, 0, 0.35);
+        addEdges(bw, 0x475569, 0.5);
+        const bwRoof = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.04, 0.6), parapetMat);
+        bwRoof.position.set(0.7, 0.44, 0.35);
+        addEdges(bwRoof, 0x475569, 0.45);
+        for (const bx of [0.48, 0.92]) {
+          for (const bz of [0.1, 0.6]) {
+            const post = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.42, 0.035), mullionMat);
+            post.position.set(bx, 0.22, bz);
+            f.add(post);
+          }
+        }
+        f.add(bw, bwRoof);
+      }
+
       if (i === 1) {
+        // L2: Recessed Central Atrium mezzanine railing + East Lounge partitions
+        const atriumRail = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.16, 0.58), partitionMat);
+        atriumRail.position.set(-1.35, 0.12, 0.35);
+        addEdges(atriumRail, 0x1d4ed8, 0.42);
+        const loungeWall = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.46, 1.05), partitionMat);
+        loungeWall.position.set(-0.65, 0.27, 0.62);
+        addEdges(loungeWall, 0x64748b, 0.4);
+        const swConfWall = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.46, 0.66), partitionMat);
+        swConfWall.position.set(-2.42, 0.27, 1.54);
+        addEdges(swConfWall, 0x64748b, 0.4);
+        f.add(atriumRail, loungeWall, swConfWall);
+
+        // Truss-framed Level 2 Glass Skybridge connector
         skybridgeGroup = new THREE.Group();
-        const sbFloor = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.07, 0.48), slabMat);
-        sbFloor.position.set(0.68, 0, 0);
+        const sbFloor = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.07, 0.5), slabMat);
+        sbFloor.position.set(0.7, 0, 0);
         addEdges(sbFloor, 0x1d4ed8, 0.65);
-        const sbGlassN = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.34, 0.025), glassMat);
-        sbGlassN.position.set(0.68, 0.21, -0.23);
-        const sbGlassS = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.34, 0.025), glassMat);
-        sbGlassS.position.set(0.68, 0.21, 0.23);
-        skybridgeGroup.add(sbFloor, sbGlassN, sbGlassS);
+        const sbRoof = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.04, 0.52), mullionMat);
+        sbRoof.position.set(0.7, 0.41, 0);
+        addEdges(sbRoof, 0x1e293b, 0.5);
+        const sbGlassN = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.36, 0.02), glassMat);
+        sbGlassN.position.set(0.7, 0.21, -0.24);
+        const sbGlassS = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.36, 0.02), glassMat);
+        sbGlassS.position.set(0.7, 0.21, 0.24);
+        skybridgeGroup.add(sbFloor, sbRoof, sbGlassN, sbGlassS);
+        // Steel truss vertical struts along both skybridge sides
+        for (const sx of [0.42, 0.7, 0.98]) {
+          for (const sz of [-0.24, 0.24]) {
+            const strut = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.38, 0.028), mullionMat);
+            strut.position.set(sx, 0.21, sz);
+            skybridgeGroup.add(strut);
+          }
+        }
         f.add(skybridgeGroup);
+      }
+
+      if (i === 2) {
+        // L3: West Suite executive partitions + East corridor offices + Atrium mezzanine
+        const atriumRail = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.16, 0.58), partitionMat);
+        atriumRail.position.set(-1.35, 0.12, 0.35);
+        addEdges(atriumRail, 0x475569, 0.4);
+        const suiteDiv1 = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.46, 1.35), partitionMat);
+        suiteDiv1.position.set(-1.95, 0.27, 0.48);
+        addEdges(suiteDiv1, 0x64748b, 0.4);
+        const suiteDiv2 = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.46, 0.03), partitionMat);
+        suiteDiv2.position.set(-2.48, 0.27, 0.18);
+        addEdges(suiteDiv2, 0x64748b, 0.4);
+        const eastOffice = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.46, 1.15), partitionMat);
+        eastOffice.position.set(-0.68, 0.27, 0.58);
+        addEdges(eastOffice, 0x64748b, 0.4);
+        f.add(atriumRail, suiteDiv1, suiteDiv2, eastOffice);
+      }
+
+      if (isL4) {
+        // L4: North Conference glass enclosure + Stepped East Roof Terrace + Rooftop Mechanical Penthouse
+        const confGlassN = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.46, 0.03), partitionMat);
+        confGlassN.position.set(-1.35, 0.27, 0.22);
+        addEdges(confGlassN, 0x475569, 0.45);
+        const confTable = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.12, 0.28), parapetMat);
+        confTable.position.set(-1.35, 0.1, 0.66);
+        addEdges(confTable, 0x475569, 0.5);
+        f.add(confGlassN, confTable);
+
+        // Stepped L4 East Roof Terrace balustrade & planter
+        const terraceGlassE = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.18, 2.36), stairGlassMat);
+        terraceGlassE.position.set(0.4, 0.13, 0);
+        addEdges(terraceGlassE, 0x475569, 0.5);
+        const terracePlanter = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 1.4), foliageMat);
+        terracePlanter.position.set(0.24, 0.11, 0.3);
+        addEdges(terracePlanter, 0x3f6212, 0.35);
+        f.add(terraceGlassE, terracePlanter);
+
+        // L4 West Tower Roof Cap + Mechanical Penthouse + Twin HVAC Units + Atrium Skylight
+        const roofCap = new THREE.Mesh(new THREE.BoxGeometry(2.64, 0.06, 2.42), parapetMat);
+        roofCap.position.set(-1.73, 0.58, 0);
+        addEdges(roofCap, 0x475569, 0.55);
+        const swRoofCap = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.06, 0.72), parapetMat);
+        swRoofCap.position.set(-2.44, 0.58, 1.56);
+        addEdges(swRoofCap, 0x475569, 0.55);
+
+        // Parapet trim along roof perimeter
+        const parapetN = new THREE.Mesh(new THREE.BoxGeometry(2.64, 0.12, 0.06), parapetMat);
+        parapetN.position.set(-1.73, 0.66, -1.18);
+        addEdges(parapetN, 0x475569, 0.45);
+        const parapetW = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 3.12), parapetMat);
+        parapetW.position.set(-3.02, 0.66, 0.36);
+        addEdges(parapetW, 0x475569, 0.45);
+
+        // Mechanical Penthouse & HVAC units
+        const penthouse = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.28, 0.72), roofEquipMat);
+        penthouse.position.set(-2.12, 0.75, -0.45);
+        addEdges(penthouse, 0x334155, 0.55);
+        for (const hx of [-2.42, -2.02]) {
+          const hvac = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.34), elevMat);
+          hvac.position.set(hx, 0.69, 0.45);
+          addEdges(hvac, 0x1e293b, 0.45);
+          f.add(hvac);
+        }
+        // Central Atrium Skylight frame
+        const skylight = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.1, 0.56), stairGlassMat);
+        skylight.position.set(-1.35, 0.66, 0.35);
+        addEdges(skylight, 0x1d4ed8, 0.55);
+
+        f.add(roofCap, swRoofCap, parapetN, parapetW, penthouse, skylight);
       }
 
       bldgFloors.push(f);
       buildingGroup.add(f);
     }
 
-    // 3-deck Attached Parking Garage (x: 1.0..3.1, z: -0.9..1.2)
+    // 3-deck Detailed Attached Parking Garage (x: 1.0..3.1, z: -0.9..1.2)
     for (let i = 0; i < 3; i++) {
       const d = new THREE.Group();
-      const slab = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.08, 2.1), garageMat);
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.08, 2.14), garageMat);
       slab.position.set(2.05, 0, 0.15);
       addEdges(slab, 0x475569, 0.55);
       d.add(slab);
 
-      // Garage columns & low parapet
+      // Structural garage columns
       for (const cx of [1.12, 2.05, 2.98]) {
-        for (const cz of [-0.78, 1.08]) {
+        for (const cz of [-0.78, 0.15, 1.08]) {
+          if (cx === 2.05 && cz === 0.15) continue; // keep center drive aisle open
           const col = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.52, 0.08), colMat);
           col.position.set(cx, 0.3, cz);
           d.add(col);
         }
       }
-      const parapet = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.16, 0.04), garageMat);
-      parapet.position.set(2.05, 0.12, 1.18);
-      addEdges(parapet, 0x64748b, 0.45);
-      d.add(parapet);
 
-      // Garage Stair Tower
-      const gStair = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.54, 0.38), coreMat);
-      gStair.position.set(1.35, 0.31, -0.55);
-      addEdges(gStair, 0x0f172a, 0.4);
-      d.add(gStair);
+      // Concrete perimeter parapet walls (North, East, South)
+      const parapetS = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.18, 0.05), parapetMat);
+      parapetS.position.set(2.05, 0.13, 1.19);
+      addEdges(parapetS, 0x64748b, 0.45);
+      const parapetN = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.18, 0.05), parapetMat);
+      parapetN.position.set(2.05, 0.13, -0.89);
+      addEdges(parapetN, 0x64748b, 0.45);
+      const parapetE = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.18, 2.12), parapetMat);
+      parapetE.position.set(3.09, 0.13, 0.15);
+      addEdges(parapetE, 0x64748b, 0.45);
+      d.add(parapetS, parapetN, parapetE);
 
-      // Sloped vehicle ramp between P1->P2 and P2->P3 on east side
+      // Vertical architectural louver fins along East & North garage facades
+      for (let fz = -0.68; fz <= 0.98; fz += 0.24) {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.44, 0.02), mullionMat);
+        fin.position.set(3.11, 0.34, fz);
+        d.add(fin);
+      }
+      for (let fx = 1.65; fx <= 2.9; fx += 0.25) {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.44, 0.04), mullionMat);
+        fin.position.set(fx, 0.34, -0.91);
+        d.add(fin);
+      }
+
+      // Painted parking-bay lane stripes (North & South rows + drive aisle dashes)
+      for (const sx of [1.62, 1.92, 2.22, 2.52]) {
+        const stripeN = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.008, 0.46), stripeMat);
+        stripeN.position.set(sx, 0.045, -0.62);
+        const stripeS = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.008, 0.46), stripeMat);
+        stripeS.position.set(sx, 0.045, 0.9);
+        d.add(stripeN, stripeS);
+      }
+      for (const dx of [1.45, 1.85, 2.25]) {
+        const dash = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.008, 0.025), stripeMat);
+        dash.position.set(dx, 0.045, 0.15);
+        d.add(dash);
+      }
+
+      // Minimalist low-poly parked vehicle silhouettes (tucked inside bays, clear of route lines)
+      const carPositions: [number, number, number][] =
+        i === 0
+          ? [[1.77, -0.62, 0], [2.37, -0.62, Math.PI], [1.77, 0.9, Math.PI]]
+          : i === 1
+            ? [[1.77, -0.62, 0], [2.07, -0.62, 0], [2.37, 0.9, Math.PI]]
+            : [[1.77, -0.62, Math.PI], [2.37, -0.62, 0], [1.77, 0.9, 0]];
+      carPositions.forEach(([cx, cz, ry], idx) => {
+        d.add(makeCar(cx, cz, ry, idx % 2 === 0 ? carMatA : carMatB));
+      });
+
+      // Glass-and-steel Garage Stair Tower with visible switchback flights
+      d.add(makeStairShaft(1.35, -0.55, 0.36, 0.4, 0.52));
+      if (i === 2) {
+        // Rooftop stair bulkhead cap on P3
+        const bulkhead = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.18, 0.44), roofEquipMat);
+        bulkhead.position.set(1.35, 0.62, -0.55);
+        addEdges(bulkhead, 0x334155, 0.55);
+        d.add(bulkhead);
+      }
+
+      // Visible sloped vehicle ramp with side curbs connecting P1->P2 and P2->P3 on East side
       if (i < 2) {
-        const ramp = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.05, 1.15), garageMat);
-        ramp.position.set(2.75, 0.36, 0.15);
-        ramp.rotation.x = -0.48;
-        addEdges(ramp, 0x475569, 0.5);
-        d.add(ramp);
+        const rampGroup = new THREE.Group();
+        rampGroup.position.set(2.78, 0.35, 0.15);
+        rampGroup.rotation.x = -0.47;
+        const rampSlab = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.05, 1.18), garageMat);
+        addEdges(rampSlab, 0x475569, 0.52);
+        const curbL = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.11, 1.18), parapetMat);
+        curbL.position.set(-0.22, 0.06, 0);
+        const curbR = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.11, 1.18), parapetMat);
+        curbR.position.set(0.22, 0.06, 0);
+        const rampStripe = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.008, 1.05), stripeMat);
+        rampStripe.position.set(0, 0.03, 0);
+        rampGroup.add(rampSlab, curbL, curbR, rampStripe);
+        d.add(rampGroup);
       }
 
       garageDecks.push(d);

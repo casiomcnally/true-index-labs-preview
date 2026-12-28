@@ -3,6 +3,7 @@ import { HeroSim } from "@/components/HeroSim";
 import { InstrumentGate } from "@/components/InstrumentGate";
 import { PatentStrip } from "@/components/PatentStrip";
 import { PierceLab } from "@/components/PierceLab";
+import { PiercePassShowcase } from "@/components/PiercePassShowcase";
 import { PricingEstimator, QrKit } from "@/components/StudioPanels";
 import { DISCLAIMERS } from "@/lib/copy";
 import venue from "@/public/data/venue-cep-evac.json";
@@ -78,6 +79,8 @@ export default function HomePage() {
           <InstrumentGate />
         </div>
       </section>
+
+      <PiercePassShowcase variant="overview" />
 
       <PatentStrip />
 
