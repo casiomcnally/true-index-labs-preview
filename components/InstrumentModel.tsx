@@ -11,6 +11,7 @@ import {
   ENVIRONMENTS,
   getGarageAnchor,
   getLevelY,
+  getNormalAlarms,
   getShipScale,
   solveScenario,
   type ArenaScale,
@@ -957,6 +958,10 @@ export function InstrumentModel() {
     let lastOverlaySig = "";
     let bluePts: THREE.Vector3[] = [];
     let hazardBoxMesh: THREE.Mesh | null = null;
+    let smokePuffs: { mesh: THREE.Mesh; baseY: number; phase: number; ox: number; oz: number }[] = [];
+    let flameCore: THREE.Mesh | null = null;
+    let strobeMesh: THREE.Mesh | null = null;
+    let pulseRings: THREE.Mesh[] = [];
 
     const rebuildOverlays = () => {
       const {
@@ -974,6 +979,10 @@ export function InstrumentModel() {
 
       disposeGroup(overlayGroup);
       hazardBoxMesh = null;
+      smokePuffs = [];
+      flameCore = null;
+      strobeMesh = null;
+      pulseRings = [];
 
       const nMap = Object.fromEntries(curEnv.nodes.map((n) => [n.id, n]));
       const toVec = (id: string, yOffset: number) => {
@@ -1007,11 +1016,74 @@ export function InstrumentModel() {
 
       if (curEm !== "none") {
         const [sx, sy, sz] = curHz.size;
+        const hzY = getLevelY(curEnvId, curHz.level, explode, totL) + 0.06;
         const hzMesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), hazardMat);
-        hzMesh.position.set(curHz.x, getLevelY(curEnvId, curHz.level, explode, totL) + sy / 2 + 0.04, curHz.z);
-        addEdges(hzMesh, 0xdc2626, 0.92);
+        hzMesh.position.set(curHz.x, hzY + sy / 2, curHz.z);
+        addEdges(hzMesh, curEm === "structural" ? 0xd97706 : curEm === "medical" ? 0x1d4ed8 : 0xdc2626, 0.9);
         overlayGroup.add(hzMesh);
         hazardBoxMesh = hzMesh;
+
+        if (curEm === "fire") {
+          const flameMat = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.92 });
+          flameCore = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.62, 7), flameMat);
+          flameCore.position.set(curHz.x, hzY + 0.31, curHz.z);
+          overlayGroup.add(flameCore);
+
+          const smokeMat = new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.95, transparent: true, opacity: 0.44, depthWrite: false });
+          for (let i = 0; i < 5; i++) {
+            const puff = new THREE.Mesh(new THREE.SphereGeometry(0.18 + i * 0.035, 10, 10), smokeMat);
+            const ox = Math.cos(i * 1.4) * 0.14;
+            const oz = Math.sin(i * 1.4) * 0.14;
+            puff.position.set(curHz.x + ox, hzY + 0.38 + i * 0.24, curHz.z + oz);
+            overlayGroup.add(puff);
+            smokePuffs.push({ mesh: puff, baseY: hzY + 0.3, phase: i * 0.2, ox, oz });
+          }
+
+          strobeMesh = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 10), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+          strobeMesh.position.set(curHz.x, hzY + sy + 0.26, curHz.z);
+          overlayGroup.add(strobeMesh);
+        } else if (curEm === "threat") {
+          for (let r = 0; r < 2; r++) {
+            const ring = new THREE.Mesh(
+              new THREE.RingGeometry(0.32, 0.44, 32),
+              new THREE.MeshBasicMaterial({ color: r === 0 ? 0xdc2626 : 0xf59e0b, transparent: true, opacity: 0.78, side: THREE.DoubleSide }),
+            );
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.set(curHz.x, hzY + 0.08 + r * 0.03, curHz.z);
+            overlayGroup.add(ring);
+            pulseRings.push(ring);
+          }
+          strobeMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
+          strobeMesh.position.set(curHz.x, hzY + sy + 0.24, curHz.z);
+          overlayGroup.add(strobeMesh);
+        } else if (curEm === "structural") {
+          const debrisMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 });
+          const barrierMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45 });
+          for (const [dx, dz, rot] of [[-0.18, -0.1, 0.4], [0.16, 0.12, -0.5], [0, 0.04, 0.9]]) {
+            const blk = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 0.2), debrisMat);
+            blk.position.set(curHz.x + dx, hzY + 0.1, curHz.z + dz);
+            blk.rotation.set(rot * 0.4, rot, rot * 0.3);
+            overlayGroup.add(blk);
+          }
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(sx * 0.95, 0.14, 0.08), barrierMat);
+          bar.position.set(curHz.x, hzY + 0.26, curHz.z);
+          overlayGroup.add(bar);
+        } else if (curEm === "medical") {
+          const crossMat = new THREE.MeshBasicMaterial({ color: 0xdc2626 });
+          const cH = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.12), crossMat);
+          cH.position.set(curHz.x, hzY + 0.32, curHz.z);
+          const cV = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.42, 0.12), crossMat);
+          cV.position.set(curHz.x, hzY + 0.32, curHz.z);
+          overlayGroup.add(cH, cV);
+          const ring = new THREE.Mesh(
+            new THREE.RingGeometry(0.36, 0.46, 32),
+            new THREE.MeshBasicMaterial({ color: 0x1d4ed8, transparent: true, opacity: 0.72, side: THREE.DoubleSide }),
+          );
+          ring.rotation.x = -Math.PI / 2;
+          ring.position.set(curHz.x, hzY + 0.08, curHz.z);
+          overlayGroup.add(ring);
+          pulseRings.push(ring);
+        }
       }
 
       if (curRoute.partnerNodeId && nMap[curRoute.partnerNodeId]) {
@@ -1045,7 +1117,18 @@ export function InstrumentModel() {
       rebuildOverlays();
 
       if (hazardBoxMesh && !reduced) {
-        hazardMat.opacity = 0.24 + 0.1 * Math.sin(now * 0.005);
+        hazardMat.opacity = 0.22 + 0.1 * Math.sin(now * 0.005);
+        if (flameCore) flameCore.scale.set(1, 0.85 + 0.28 * Math.sin(now * 0.016), 1);
+        for (const p of smokePuffs) {
+          const cyc = (now * 0.00055 + p.phase) % 1;
+          p.mesh.position.y = p.baseY + cyc * 1.15;
+          p.mesh.scale.setScalar(0.75 + cyc * 0.7);
+        }
+        if (strobeMesh) strobeMesh.visible = Math.floor(now / 260) % 2 === 0;
+        pulseRings.forEach((ring, idx) => {
+          const cyc = (now * 0.0008 + idx * 0.5) % 1;
+          ring.scale.setScalar(0.75 + cyc * 1.45);
+        });
       }
 
       if (bluePts.length >= 2) {
@@ -1253,6 +1336,11 @@ export function InstrumentModel() {
   useEffect(() => {
     api.current?.renderNow?.();
   }, [envId, facilityConfig, route, emergencyType, activeHazard, explodeUi, walkProgress]);
+
+  const normalAlarm = useMemo(
+    () => getNormalAlarms(envId, emergencyType, activeHazard.label),
+    [envId, emergencyType, activeHazard.label],
+  );
 
   const handleSelectStep = (idx: number) => {
     setPlaying(false);
@@ -1689,6 +1777,21 @@ export function InstrumentModel() {
           </div>
 
           <div className="demo-impact">
+            <div className="alarm-feed" role="region" aria-label="Normal circumstances alarms vs Pierce guidance">
+              <div className="alarm-col alarm-normal">
+                <div className="alarm-kicker">Under Normal Circumstances (Baseline Alarms)</div>
+                <div className="alarm-signal mono">{normalAlarm.signal}</div>
+                <div className="alarm-quote">{normalAlarm.paQuote}</div>
+                <div className="alarm-note"><strong>Blind spot:</strong> {normalAlarm.blindSpot}</div>
+              </div>
+              <div className="alarm-col alarm-pierce">
+                <div className="alarm-kicker">With Pierce (Offline Hazard-Aware Phone Guidance)</div>
+                <div className="alarm-signal mono">100% OFFLINE · LOCAL MESH · ZERO MICROPHONES</div>
+                <div className="alarm-quote">{normalAlarm.pierceAdvantage}</div>
+                <div className="alarm-note">Pending final Apple approval, the app will… deliver authorized critical alerts through Silent Mode and Do Not Disturb. Never auto-dials 911.</div>
+              </div>
+            </div>
+
             <div className="demo-impact-grid">
               <div className="impact-card impact-red">
                 <div className="impact-kicker">Without Pierce · Current Conditions</div>

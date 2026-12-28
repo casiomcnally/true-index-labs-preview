@@ -1809,3 +1809,58 @@ th {
 .tool-cursor-drag-garage canvas:active {
   cursor: grabbing;
 }
+
+
+/* === BASELINE ALARMS VS PIERCE ALERT FEED === */
+.alarm-feed {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+@media (min-width: 820px) {
+  .alarm-feed {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.alarm-col {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  display: grid;
+  gap: 5px;
+  align-content: start;
+}
+.alarm-normal {
+  border-left: 3px solid var(--vermilion);
+  background: #fffafa;
+}
+.alarm-pierce {
+  border-left: 3px solid var(--accent);
+  background: #f8faff;
+}
+.alarm-kicker {
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.alarm-normal .alarm-kicker { color: #b91c1c; }
+.alarm-pierce .alarm-kicker { color: var(--accent); }
+.alarm-signal {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.alarm-quote {
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+  line-height: 1.45;
+}
+.alarm-note {
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.42;
+}

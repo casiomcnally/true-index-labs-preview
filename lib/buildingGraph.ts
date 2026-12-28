@@ -1526,3 +1526,108 @@ export function solveScenario(
     },
   };
 }
+
+
+export type NormalAlarmBrief = {
+  signal: string;
+  paQuote: string;
+  blindSpot: string;
+  pierceAdvantage: string;
+};
+
+export function getNormalAlarms(
+  envId: EnvironmentId,
+  emergencyType: EmergencyType,
+  hazardLabel: string,
+): NormalAlarmBrief {
+  if (emergencyType === "none") {
+    return {
+      signal: "NORMAL OPERATIONS · NO ACTIVE ALARM",
+      paQuote: "Standard venue signage and static floor maps only.",
+      blindSpot: "Inject any emergency type above or click anywhere in 3D to compare baseline alarms against Pierce.",
+      pierceAdvantage: "Pierce runs 100% offline in the background for group Meet Up, Fair Meetup, and Pierce Pass check-in.",
+    };
+  }
+
+  if (emergencyType === "fire") {
+    if (envId === "ship") {
+      return {
+        signal: "GENERAL EMERGENCY SIGNAL (7 short + 1 prolonged blast) · Deck Strobes",
+        paQuote: "“Attention all passengers and crew: proceed immediately to your assigned Muster Station.”",
+        blindSpot: `Generic bridge PA does not show which stair core or corridor (${hazardLabel}) is smoke-filled, causing deck bottlenecks.`,
+        pierceAdvantage: `Pierce routes each phone offline around ${hazardLabel}, disables lifts, and balances Muster Station load.`,
+      };
+    }
+    if (envId === "hospital") {
+      return {
+        signal: "CODE RED · Overhead Paging + Magnetic Fire Doors Closing",
+        paQuote: "“Code Red — close all corridor doors and prepare for horizontal patient relocation.”",
+        blindSpot: `Visitors and clinical float staff cannot see which stairwell or wing (${hazardLabel}) is sealed behind smoke doors.`,
+        pierceAdvantage: `Pierce provides offline clinical-priority routing around ${hazardLabel} plus patient/staff accountability check-in.`,
+      };
+    }
+    if (envId === "arena") {
+      return {
+        signal: "BOWL HORN/STROBE (85 dB) + Scoreboard Evacuation Banner",
+        paQuote: "“Attention fans, an emergency has been reported. Please exit via the nearest concourse tunnel.”",
+        blindSpot: `Spectators default to the closest vomitory even when ${hazardLabel} is blocked, creating dangerous crowd surges.`,
+        pierceAdvantage: `Pierce balances spectator flow offline across open quadrant tunnels away from ${hazardLabel}.`,
+      };
+    }
+    if (envId === "museum") {
+      return {
+        signal: "GALLERY HORN/STROBE · Overhead Docent PA",
+        paQuote: "“Please leave the exhibition halls calmly via the nearest stairs to the exterior plaza.”",
+        blindSpot: `School groups and families lose orientation across multi-floor galleries when ${hazardLabel} is blocked.`,
+        pierceAdvantage: `Pierce keeps every Constellation star routed offline around ${hazardLabel} to Sculpture Garden Muster.`,
+      };
+    }
+    if (envId === "daycare") {
+      return {
+        signal: "PULL-STATION HORN/STROBE · Delayed Parent SMS Blast",
+        paQuote: "“Evacuate classrooms immediately to exterior safe pickup gates.”",
+        blindSpot: `Indoor cell dead zones delay parent notifications, and ${hazardLabel} blocks the main hall.`,
+        pierceAdvantage: `Pierce routes staff offline around ${hazardLabel} and verifies guardian pickup with encrypted Pierce Pass.`,
+      };
+    }
+    return {
+      signal: "FIRE ALARM HORN/STROBE (85 dB) · Generic Voice-Evac PA",
+      paQuote: "“Attention, an emergency has been reported in the building. Proceed to the nearest exit. Do not use elevators.”",
+      blindSpot: `Standard voice-evac does not tell occupants that ${hazardLabel} is compromised—people walk into smoke and backtrack.`,
+      pierceAdvantage: `Pierce immediately recalculates an offline stairwell route around ${hazardLabel} on every guest and staff phone.`,
+    };
+  }
+
+  if (emergencyType === "threat") {
+    return {
+      signal:
+        envId === "hospital"
+          ? "CODE SILVER · Security Overhead Page + Lockdown Doors"
+          : envId === "daycare"
+            ? "LOCKDOWN CHIME / SILENT STAFF ALERT · Delayed Carrier SMS"
+            : "SECURITY LOCKDOWN ALERT · Generic PA / Mass Text (Cell Congestion)",
+      paQuote: "“Security alert in progress. Avoid the affected area and follow responder instructions.”",
+      blindSpot: `Mass texts stall under cellular overload and fail to give live stand-off routing away from ${hazardLabel}.`,
+      pierceAdvantage: `Pierce operates 100% offline with wide stand-off rerouting away from ${hazardLabel} and auto-shifts Meet Up points.`,
+    };
+  }
+
+  if (emergencyType === "structural") {
+    return {
+      signal: "FACILITY PA ANNOUNCEMENT · Manual Cones / Security Radio",
+      paQuote: "“Caution: corridor closure reported. Please use an alternate stairwell or exit.”",
+      blindSpot: `Occupants on other floors have no visibility into ${hazardLabel} until they hit the barricade and turn back.`,
+      pierceAdvantage: `Pierce propagates the ${hazardLabel} closure across the local mesh and reroutes every phone before arrival.`,
+    };
+  }
+
+  return {
+    signal:
+      envId === "hospital"
+        ? "CODE BLUE · Rapid Response Paging"
+        : "LOCAL SECURITY RADIO · EMS Dispatch (No Public Corridor Guidance)",
+    paQuote: "“Medical response in progress — please keep corridors clear for emergency personnel.”",
+    blindSpot: `Bystanders and foot traffic still crowd ${hazardLabel}, slowing responder access.`,
+    pierceAdvantage: `Pierce routes general foot traffic cleanly around ${hazardLabel} while guiding authorized responders straight in.`,
+  };
+}
