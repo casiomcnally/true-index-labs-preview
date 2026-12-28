@@ -1,5 +1,5 @@
-/* Interactive Pierce Feature Strip — sits directly below .live-cockpit */
-html body .command-venue.unified-venue .demo-3d-col > .fs-strip { order: 0; }
+/* Interactive Pierce Feature Strip — sits below the complete simulation, playback and timeline block */
+html body .command-venue.unified-venue > .fs-strip { order: 9; }
 
 .fs-strip {
   --fs-stone: #f6f3ec;

@@ -5071,7 +5071,6 @@ export function InstrumentModel({
             </details>
           ) : null}
           </div>
-          {unified && waypointSlot ? <PierceFeatureStrip /> : null}
 
           <div className="sim-hud">
             <SimPlaybackControls
@@ -5354,6 +5353,7 @@ export function InstrumentModel({
         </div>
 
       </div>
+      {unified && waypointSlot ? <PierceFeatureStrip /> : null}
     </div>
   );
 }
