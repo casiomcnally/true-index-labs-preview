@@ -903,6 +903,8 @@ th {
 .vphone-alert-critical { background: #dc2626; }
 .vphone-alert-warn { background: #b45309; }
 .vphone-alert-normal { background: #111315; }
+.vphone-alert-blue { background: #1d4ed8; }
+.vphone-alert-safe { background: #059669; }
 .vphone-alert-title {
   font-family: "Geist Mono", ui-monospace, monospace;
   font-size: 10px;

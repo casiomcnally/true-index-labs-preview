@@ -117,15 +117,17 @@ export function VirtualPhone({
   const step: RouteStep | undefined = route.steps[activeStepIndex] || route.steps[0];
   const remainingDist = snapshot ? snapshot.remainingFt : Math.max(0, Math.round(route.totalDistFt * (1 - walkProgress)));
   const remainingSec = snapshot ? snapshot.remainingSec : Math.max(0, Math.round(route.estWalkSec * (1 - walkProgress)));
+  const liveFloor = snapshot?.floor || step?.floorLabel || "";
+  const tTag = simTimeSec !== undefined ? `T+${formatMinSec(simTimeSec)}` : "";
 
-  const bannerClass =
+  let bannerClass =
     emInfo.severity === "critical"
       ? "vphone-alert vphone-alert-critical"
       : emInfo.severity === "warn"
         ? "vphone-alert vphone-alert-warn"
         : "vphone-alert vphone-alert-normal";
 
-  const bannerTitle =
+  let bannerTitle =
     emergencyType === "none"
       ? route.fn === "pass"
         ? "PIERCE PASS · OFFLINE CHECK-IN READY"
@@ -136,8 +138,42 @@ export function VirtualPhone({
         ? `REROUTED AROUND ${emInfo.shortLabel.toUpperCase()} · ${hazard.label.toUpperCase()}`
         : `${emInfo.shortLabel.toUpperCase()} ACTIVE · ${hazard.label.toUpperCase()}`;
 
+  if (snapshot && simTimeSec !== undefined) {
+    if (snapshot.safe) {
+      bannerClass = "vphone-alert vphone-alert-safe";
+      bannerTitle = `${tTag} · ✓ ${route.fn === "guidance" ? "SAFE AT MUSTER" : "ARRIVED AT DESTINATION"}`;
+    } else if (emergencyType !== "none") {
+      if (snapshot.activeEvent.kind === "alert") {
+        bannerTitle = `${tTag} · REROUTED AROUND ${emInfo.shortLabel.toUpperCase()}`;
+      } else if (snapshot.activeEvent.kind === "stairs") {
+        bannerClass = "vphone-alert vphone-alert-blue";
+        bannerTitle = `${tTag} · CLEAR STAIRWELL · ${liveFloor.toUpperCase()}`;
+      } else if (snapshot.activeEvent.id === "b-bypass") {
+        bannerClass = "vphone-alert vphone-alert-blue";
+        bannerTitle = `${tTag} · BYPASSING HAZARD ZONE · ${liveFloor.toUpperCase()}`;
+      } else if (snapshot.activeEvent.kind === "muster") {
+        bannerClass = "vphone-alert vphone-alert-blue";
+        bannerTitle = `${tTag} · APPROACHING MUSTER · ${liveFloor.toUpperCase()}`;
+      } else {
+        bannerClass = "vphone-alert vphone-alert-blue";
+        bannerTitle = `${tTag} · ${snapshot.status.toUpperCase()} · ${liveFloor.toUpperCase()}`;
+      }
+    } else {
+      bannerTitle = `${tTag} · ${snapshot.status.toUpperCase()} · ${liveFloor.toUpperCase()}`;
+    }
+  }
+
   return (
-    <div className="vphone-shell" aria-label="Virtual smartphone showing Pierce live phone guidance" data-sim-time={simTimeSec?.toFixed(2)}>
+    <div
+      className="vphone-shell"
+      aria-label="Virtual smartphone showing Pierce live phone guidance"
+      data-sim-time={simTimeSec?.toFixed(2)}
+      data-phone-floor={liveFloor}
+      data-phone-status={snapshot?.status ?? ""}
+      data-phone-remaining-ft={remainingDist}
+      data-phone-remaining-sec={remainingSec}
+      data-phone-step={activeStepIndex}
+    >
       <div className="vphone-bezel">
         <div className="vphone-statusbar">
           <span className="mono">9:41</span>
@@ -169,12 +205,14 @@ export function VirtualPhone({
 
           <div className={bannerClass}>
             <div className="vphone-alert-title">{bannerTitle}</div>
-            {route.avoidedElevator ? (
-              <div className="vphone-alert-sub">Elevators disabled — stairwell route enforced</div>
+            {snapshot?.safe ? (
+              <div className="vphone-alert-sub">Verified offline arrival at {route.targetLabel} · 0 ft remaining</div>
+            ) : route.avoidedElevator ? (
+              <div className="vphone-alert-sub">Elevators disabled — clear stairwell route enforced</div>
             ) : route.meetupRedirected && route.redirectReason ? (
               <div className="vphone-alert-sub">{route.redirectReason}</div>
             ) : emergencyType !== "none" ? (
-              <div className="vphone-alert-sub">Blue safe path verified offline around red hazard</div>
+              <div className="vphone-alert-sub">Blue safe path verified offline around {hazard.label}</div>
             ) : (
               <div className="vphone-alert-sub">Destination: {route.targetLabel}</div>
             )}
@@ -223,13 +261,17 @@ export function VirtualPhone({
               </div>
               <div className="vphone-maneuver-body">
                 <div className="vphone-maneuver-meta">
-                  <span className="vphone-floor-tag">{step.floorLabel}</span>
+                  <span className="vphone-floor-tag">{liveFloor || step.floorLabel}</span>
                   <span className="mono">
                     Step {activeStepIndex + 1}/{route.steps.length}
                   </span>
                 </div>
                 <div className="vphone-maneuver-text">{snapshot ? snapshot.instruction : step.instruction}</div>
-                <div className="vphone-maneuver-dist mono">{snapshot ? snapshot.stepRemainingFt : step.distanceFt} ft to next waypoint</div>
+                <div className="vphone-maneuver-dist mono">
+                  {snapshot?.safe
+                    ? "0 ft · Arrived"
+                    : `${snapshot ? snapshot.stepRemainingFt : step.distanceFt} ft to next waypoint`}
+                </div>
               </div>
             </div>
           ) : (
@@ -261,15 +303,13 @@ export function VirtualPhone({
               <div className="vphone-sum-val mono">{remainingDist} ft</div>
             </div>
             <div>
-              <div className="vphone-sum-label">{snapshot ? "ETA Remaining" : walkProgress > 0.01 ? "Est. Left" : "Est. Walk"}</div>
-              <div className="vphone-sum-val mono">
-                {snapshot ? formatMinSec(remainingSec) : formatWalkTime(walkProgress > 0.01 ? remainingSec : route.timeline.withPierceSec)}
-              </div>
+              <div className="vphone-sum-label">Est. left</div>
+              <div className="vphone-sum-val mono">{formatWalkTime(remainingSec)}</div>
             </div>
             <div>
-              <div className="vphone-sum-label">Status</div>
-              <div className="vphone-sum-badge">
-                {snapshot?.safe ? "✓ Safe" : route.rerouted ? "Hazard Avoided" : "Clear Path"}
+              <div className="vphone-sum-label">Route</div>
+              <div className="vphone-sum-val" style={{ color: snapshot?.safe ? "#047857" : "#1D4ED8" }}>
+                {snapshot?.safe ? "Safe" : "Blue Clear"}
               </div>
             </div>
           </div>

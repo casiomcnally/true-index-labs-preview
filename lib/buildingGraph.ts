@@ -141,6 +141,38 @@ export type TimelineEvent = {
   kind: TimelineEventKind;
   title: string;
   detail: string;
+  pathStartFrac: number;
+  pathEndFrac: number;
+  startFloorLabel: string;
+  endFloorLabel: string;
+};
+
+export type RouteSample = {
+  position3D: [number, number, number];
+  tracedPolylineFrac: number;
+  currentFloorLabel: string;
+  currentLocationLabel: string;
+  activeEvent: TimelineEvent;
+  activeStepIndex: number;
+  stepFraction: number;
+  stepRemainingFt: number;
+  remainingFt: number;
+  remainingSec: number;
+  eventRemainingSec: number;
+  statusBadge: string;
+  instruction: string;
+  safe: boolean;
+};
+
+export type SampleRouteOptions = {
+  track?: "red" | "blue";
+  totalDistFt?: number;
+  steps?: RouteStep[];
+  nodeIds?: string[];
+  env?: EnvironmentConfig;
+  targetLabel?: string;
+  fn?: PierceFunction;
+  hazardLabel?: string;
 };
 
 export type EvacuationTimeline = {
@@ -1447,6 +1479,326 @@ function packEvents(
   return { events, totalSec: cursor };
 }
 
+function clamp01(v: number): number {
+  return Math.max(0, Math.min(1, v));
+}
+
+function parseFloorNum(label: string): { prefix: string; num: number } | null {
+  const m = label.trim().match(/^([A-Za-z]+\s*)(\d+)$/);
+  if (!m) return null;
+  return { prefix: m[1], num: parseInt(m[2], 10) };
+}
+
+export function interpolateFloorLabel(startLabel: string, endLabel: string, frac: number): string {
+  const f = clamp01(frac);
+  if (!startLabel) return endLabel || "";
+  if (!endLabel || startLabel === endLabel || f <= 0.001) return startLabel;
+  if (f >= 0.999) return endLabel;
+
+  const a = parseFloorNum(startLabel);
+  const b = parseFloorNum(endLabel);
+  if (a && b && a.prefix.trim().toLowerCase() === b.prefix.trim().toLowerCase()) {
+    const val = Math.round(a.num + (b.num - a.num) * f);
+    return `${a.prefix}${val}`;
+  }
+  // Handle transitions like "L100" -> "Exterior" or "Deck 20" -> "Shore" by stepping to level 1 near the end
+  if (a && !b) {
+    if (f > 0.88) return endLabel;
+    const val = Math.max(1, Math.round(a.num + (1 - a.num) * (f / 0.88)));
+    return `${a.prefix}${val}`;
+  }
+  if (!a && b) {
+    if (f < 0.12) return startLabel;
+    const val = Math.max(1, Math.round(1 + (b.num - 1) * ((f - 0.12) / 0.88)));
+    return `${b.prefix}${val}`;
+  }
+  return f < 0.5 ? startLabel : endLabel;
+}
+
+export function computeNodeCumulativeFractions(
+  nodes: GraphNode[],
+  envId?: EnvironmentId,
+  totalLevels?: number,
+): number[] {
+  if (nodes.length <= 1) return nodes.map(() => 0);
+  const tot = totalLevels ?? Math.max(1, nodes.reduce((m, n) => Math.max(m, n.level + 1), 1));
+  const cum: number[] = [0];
+  let total = 0;
+  for (let i = 1; i < nodes.length; i++) {
+    const a = nodes[i - 1];
+    const b = nodes[i];
+    const ay = envId ? getLevelY(envId, a.level, 0, tot) : a.level * 0.85;
+    const by = envId ? getLevelY(envId, b.level, 0, tot) : b.level * 0.85;
+    const d = Math.hypot(b.x - a.x, by - ay, b.z - a.z);
+    total += Math.max(0.01, d);
+    cum.push(total);
+  }
+  return total > 0 ? cum.map((v) => v / total) : nodes.map((_, i) => i / Math.max(1, nodes.length - 1));
+}
+
+export function remapEventsTo3DBreakpoints(
+  events: TimelineEvent[],
+  breakpoints: { blockageFrac?: number; wanderEndFrac?: number; stairEntryFrac?: number },
+): TimelineEvent[] {
+  const fBlock = breakpoints.blockageFrac !== undefined ? clamp01(breakpoints.blockageFrac) : undefined;
+  const fWanderEnd = breakpoints.wanderEndFrac !== undefined ? clamp01(breakpoints.wanderEndFrac) : undefined;
+  if (fBlock === undefined || fWanderEnd === undefined) return events;
+
+  const fStair =
+    breakpoints.stairEntryFrac !== undefined
+      ? Math.max(0.02, Math.min(fBlock * 0.72, breakpoints.stairEntryFrac))
+      : fBlock * 0.28;
+
+  return events.map((ev) => {
+    if (ev.id === "r-alarm" || ev.kind === "alert") {
+      return { ...ev, pathStartFrac: 0, pathEndFrac: 0 };
+    }
+    if (ev.id === "r-approach") {
+      return { ...ev, pathStartFrac: 0, pathEndFrac: fStair };
+    }
+    if (ev.id === "r-stairs" || ev.id === "r-corridor") {
+      return { ...ev, pathStartFrac: fStair, pathEndFrac: fBlock };
+    }
+    if (ev.kind === "blockage" || ev.kind === "bottleneck") {
+      return { ...ev, pathStartFrac: fBlock, pathEndFrac: fBlock };
+    }
+    if (ev.kind === "wander") {
+      return { ...ev, pathStartFrac: fBlock, pathEndFrac: fWanderEnd };
+    }
+    if (ev.id === "r-exit" || ev.kind === "muster") {
+      return { ...ev, pathStartFrac: fWanderEnd, pathEndFrac: 1 };
+    }
+    return ev;
+  });
+}
+
+function samplePolyline3D(
+  polyline3D: [number, number, number][],
+  frac: number,
+): [number, number, number] {
+  if (!polyline3D.length) return [0, 0, 0];
+  if (polyline3D.length === 1) return polyline3D[0];
+  const f = clamp01(frac);
+  if (f <= 0) return polyline3D[0];
+  if (f >= 1) return polyline3D[polyline3D.length - 1];
+
+  const cum: number[] = [0];
+  let total = 0;
+  for (let i = 1; i < polyline3D.length; i++) {
+    const a = polyline3D[i - 1];
+    const b = polyline3D[i];
+    total += Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    cum.push(total);
+  }
+  if (total <= 1e-6) return polyline3D[0];
+
+  const target = f * total;
+  for (let i = 1; i < cum.length; i++) {
+    if (target <= cum[i] || i === cum.length - 1) {
+      const segLen = cum[i] - cum[i - 1];
+      const u = segLen > 1e-6 ? clamp01((target - cum[i - 1]) / segLen) : 0;
+      const a = polyline3D[i - 1];
+      const b = polyline3D[i];
+      return [
+        a[0] + (b[0] - a[0]) * u,
+        a[1] + (b[1] - a[1]) * u,
+        a[2] + (b[2] - a[2]) * u,
+      ];
+    }
+  }
+  return polyline3D[polyline3D.length - 1];
+}
+
+export function sampleRouteAtTime(
+  events: TimelineEvent[],
+  polyline3D: [number, number, number][],
+  simTimeSec: number,
+  options?: SampleRouteOptions,
+): RouteSample {
+  const track = options?.track ?? "blue";
+  const fallbackEv: TimelineEvent = {
+    id: "fallback",
+    startSec: 0,
+    durationSec: 1,
+    endSec: 1,
+    kind: "muster",
+    title: "Arrive at destination",
+    detail: "",
+    pathStartFrac: 0,
+    pathEndFrac: 1,
+    startFloorLabel: "",
+    endFloorLabel: "",
+  };
+  const lastEv = events.length > 0 ? events[events.length - 1] : fallbackEv;
+  const totalSec = Math.max(1, lastEv.endSec);
+  const t = Math.max(0, simTimeSec);
+  const safe = t >= totalSec;
+
+  const activeEvent = safe
+    ? lastEv
+    : events.find((e) => t >= e.startSec && t < e.endSec) ?? lastEv;
+
+  const evFrac = safe
+    ? 1
+    : clamp01((t - activeEvent.startSec) / Math.max(1e-6, activeEvent.durationSec));
+
+  const tracedPolylineFrac = safe
+    ? 1
+    : clamp01(activeEvent.pathStartFrac + (activeEvent.pathEndFrac - activeEvent.pathStartFrac) * evFrac);
+
+  const position3D = samplePolyline3D(polyline3D, tracedPolylineFrac);
+  const currentFloorLabel = safe
+    ? activeEvent.endFloorLabel
+    : interpolateFloorLabel(activeEvent.startFloorLabel, activeEvent.endFloorLabel, evFrac);
+
+  const remainingSec = safe ? 0 : Math.max(0, Math.ceil(totalSec - t));
+  const eventRemainingSec = safe ? 0 : Math.max(0, Math.ceil(activeEvent.endSec - t));
+  const totalDistFt = options?.totalDistFt ?? 0;
+  const remainingFt = safe ? 0 : Math.max(0, Math.round(totalDistFt * (1 - tracedPolylineFrac)));
+
+  // Map tracedPolylineFrac directly onto turn-by-turn steps & location label
+  let activeStepIndex = 0;
+  let stepFraction = 0;
+  let stepRemainingFt = 0;
+  let currentLocationLabel = options?.targetLabel ?? "";
+  let instruction = options?.targetLabel ? `Proceed to ${options.targetLabel}.` : activeEvent.title;
+
+  const steps = options?.steps ?? [];
+  const env = options?.env;
+  const nodeIds = options?.nodeIds ?? [];
+  const nodeMap = env ? new Map(env.nodes.map((n) => [n.id, n])) : null;
+
+  if (nodeMap && nodeIds.length > 0) {
+    const firstNode = nodeMap.get(nodeIds[0]);
+    const endNode = nodeMap.get(nodeIds[nodeIds.length - 1]);
+    if (firstNode) currentLocationLabel = firstNode.label;
+    if (safe && endNode) currentLocationLabel = endNode.label;
+  }
+
+  if (steps.length > 0 && nodeMap && env && nodeIds.length > 0) {
+    const lengths = steps.map((step) => {
+      const a = nodeIds.indexOf(step.fromId);
+      const b = nodeIds.indexOf(step.toId);
+      let len = 0;
+      if (a >= 0 && b > a) {
+        for (let i = a; i < b; i++) {
+          const p = nodeMap.get(nodeIds[i]);
+          const q = nodeMap.get(nodeIds[i + 1]);
+          if (p && q) { const tot = Math.max(1, env.nodes.reduce((m, n) => Math.max(m, n.level + 1), 1)); len += Math.hypot(q.x - p.x, getLevelY(env.id, q.level, 0, tot) - getLevelY(env.id, p.level, 0, tot), q.z - p.z); }
+        }
+      }
+      return Math.max(0.001, len || step.distanceFt);
+    });
+    const totalLen = lengths.reduce((acc, v) => acc + v, 0);
+
+    if (safe) {
+      activeStepIndex = steps.length - 1;
+      stepFraction = 1;
+      stepRemainingFt = 0;
+    } else if (tracedPolylineFrac <= 0) {
+      activeStepIndex = 0;
+      stepFraction = 0;
+      stepRemainingFt = steps[0].distanceFt;
+    } else {
+      let d = tracedPolylineFrac * totalLen;
+      activeStepIndex = steps.length - 1;
+      for (let i = 0; i < lengths.length; i++) {
+        if (d < lengths[i] || i === lengths.length - 1) {
+          activeStepIndex = i;
+          stepFraction = clamp01(d / lengths[i]);
+          break;
+        }
+        d -= lengths[i];
+      }
+      stepRemainingFt = Math.max(0, Math.round(steps[activeStepIndex].distanceFt * (1 - stepFraction)));
+    }
+
+    const activeStep = steps[activeStepIndex];
+    if (activeStep && !safe) {
+      const p = nodeMap.get(activeStep.fromId);
+      const q = nodeMap.get(activeStep.toId);
+      if (p && q) {
+        currentLocationLabel = stepFraction < 0.5 ? p.label : q.label;
+      } else if (p) {
+        currentLocationLabel = p.label;
+      }
+      instruction = activeStep.instruction;
+    }
+  }
+
+  if (safe && options?.targetLabel) {
+    currentLocationLabel = options.targetLabel;
+    instruction = `You have arrived at ${options.targetLabel}.`;
+  } else if (track === "red") {
+    if (activeEvent.kind === "blockage" || activeEvent.kind === "bottleneck") {
+      currentLocationLabel = options?.hazardLabel ?? activeEvent.title;
+    } else if (activeEvent.kind === "wander") {
+      currentLocationLabel = `Detour corridor (${currentFloorLabel})`;
+    }
+    instruction = activeEvent.detail || activeEvent.title;
+  }
+
+  let statusBadge = "Following Blue Line";
+  if (track === "blue") {
+    if (safe) {
+      statusBadge = options?.fn === "guidance" ? "Safe at Muster" : "Arrived at Destination";
+    } else if (activeEvent.kind === "alert") {
+      statusBadge = activeEvent.title.toLowerCase().includes("reroute")
+        ? "Rerouted Around Hazard"
+        : "Offline Blue Line Ready";
+    } else if (activeEvent.kind === "stairs") {
+      statusBadge = activeEvent.title.startsWith("Ascend")
+        ? "Ascending Clear Stair"
+        : "Descending Clear Stair";
+    } else if (activeEvent.id === "b-enter") {
+      statusBadge = activeEvent.title.toLowerCase().includes("corridor")
+        ? "Entering Clear Corridor"
+        : "Entering Clear Stair";
+    } else if (activeEvent.id === "b-bypass") {
+      statusBadge = "Bypassing Blocked Zone";
+    } else if (activeEvent.kind === "muster") {
+      statusBadge = "Approaching Muster";
+    }
+  } else {
+    if (safe) {
+      statusBadge = "Arrived at Muster (Delayed)";
+    } else if (activeEvent.kind === "alert") {
+      statusBadge = activeEvent.id === "r-orient" ? "Checking Floor Map" : "Alarm Sounding";
+    } else if (activeEvent.kind === "blockage") {
+      statusBadge = "Stopped at Blockage";
+    } else if (activeEvent.kind === "bottleneck") {
+      statusBadge = "Stalled in Bottleneck";
+    } else if (activeEvent.kind === "wander") {
+      statusBadge = "Backtracking / Wandering";
+    } else if (activeEvent.kind === "stairs") {
+      statusBadge = activeEvent.title.startsWith("Ascend")
+        ? "Ascending Primary Stair"
+        : "Descending Primary Stair";
+    } else if (activeEvent.kind === "muster") {
+      statusBadge = "Exiting via Secondary Route";
+    } else {
+      statusBadge = "Moving on Primary Route";
+    }
+  }
+
+  return {
+    position3D,
+    tracedPolylineFrac,
+    currentFloorLabel,
+    currentLocationLabel,
+    activeEvent,
+    activeStepIndex,
+    stepFraction,
+    stepRemainingFt,
+    remainingFt,
+    remainingSec,
+    eventRemainingSec,
+    statusBadge,
+    instruction,
+    safe,
+  };
+}
+
 export function buildEvacuationTimeline(params: {
   env: EnvironmentConfig;
   fn: PierceFunction;
@@ -1459,6 +1811,8 @@ export function buildEvacuationTimeline(params: {
   safeCostFt: number;
   rerouted: boolean;
   avoidedElevator: boolean;
+  baselineNodeIds?: string[];
+  safeNodeIds?: string[];
 }): EvacuationTimeline {
   const {
     env,
@@ -1472,6 +1826,8 @@ export function buildEvacuationTimeline(params: {
     safeCostFt,
     rerouted,
     avoidedElevator,
+    baselineNodeIds = [],
+    safeNodeIds = [],
   } = params;
 
   const emMeta = EMERGENCY_TYPES.find((e) => e.id === emergencyType) ?? EMERGENCY_TYPES[0];
@@ -1481,6 +1837,62 @@ export function buildEvacuationTimeline(params: {
   const targetLv = targetNode.level;
   const hazardLv = hazard.level;
   const levelSpan = Math.abs(startLv - targetLv);
+
+  const nodeMap = new Map(env.nodes.map((n) => [n.id, n]));
+  const safeNodes = safeNodeIds.map((id) => nodeMap.get(id)).filter((n): n is GraphNode => !!n);
+  const baseNodes = baselineNodeIds.map((id) => nodeMap.get(id)).filter((n): n is GraphNode => !!n);
+  const safeFracs = computeNodeCumulativeFractions(safeNodes, env.id, totalLevels);
+  const baseFracs = computeNodeCumulativeFractions(baseNodes, env.id, totalLevels);
+  const hazardPointFloorTag = /[–-]/.test(hazard.floorTag)
+    ? env.id === "ship"
+      ? `Deck ${hazard.level + 1}`
+      : `L${hazard.level + 1}`
+    : hazard.floorTag;
+
+  // Derive exact waypoint fractions from the real solved graph polylines
+  let firstBlueVertIdx = -1;
+  let lastBlueVertEndIdx = -1;
+  for (let i = 0; i < safeNodes.length - 1; i++) {
+    if (safeNodes[i].level !== safeNodes[i + 1].level) {
+      if (firstBlueVertIdx < 0) firstBlueVertIdx = i;
+      lastBlueVertEndIdx = i + 1;
+    }
+  }
+  const blueStairEntryFrac =
+    firstBlueVertIdx > 0
+      ? Math.max(0.06, Math.min(0.38, safeFracs[firstBlueVertIdx]))
+      : firstBlueVertIdx === 0
+        ? 0.08
+        : safeNodes.length >= 3
+          ? Math.max(0.14, Math.min(0.34, safeFracs[1]))
+          : 0.22;
+
+  const blueStairExitFrac =
+    lastBlueVertEndIdx > firstBlueVertIdx && lastBlueVertEndIdx >= 0
+      ? Math.max(blueStairEntryFrac + 0.18, Math.min(0.84, safeFracs[lastBlueVertEndIdx]))
+      : Math.max(blueStairEntryFrac + 0.22, 0.72);
+
+  const bluePenultimateFrac =
+    safeNodes.length >= 3 ? safeFracs[safeNodes.length - 2] : 0.86;
+  const blueBypassEndFrac = Math.max(
+    blueStairExitFrac + (1 - blueStairExitFrac) * 0.45,
+    Math.min(0.92, bluePenultimateFrac),
+  );
+
+  // Red polyline waypoint fractions (start -> primary stair -> blockage -> wander -> exit -> muster)
+  let firstRedVertIdx = -1;
+  for (let i = 0; i < baseNodes.length - 1; i++) {
+    if (baseNodes[i].level !== baseNodes[i + 1].level) {
+      firstRedVertIdx = i;
+      break;
+    }
+  }
+  const redBlockageFrac = 0.46;
+  const redWanderEndFrac = 0.72;
+  const redStairEntryFrac =
+    firstRedVertIdx > 0
+      ? Math.max(0.05, Math.min(redBlockageFrac * 0.55, baseFracs[firstRedVertIdx] * redBlockageFrac))
+      : redBlockageFrac * 0.26;
 
   const levelUnit: EvacuationTimeline["levelUnit"] =
     env.id === "ship"
@@ -1514,6 +1926,9 @@ export function buildEvacuationTimeline(params: {
     const stairRedSec = levelSpan > 0 ? Math.max(18, Math.round(levelSpan * 9.0)) : 0;
     const arriveRedSec = 15;
 
+    const normRedStairEntry = levelSpan > 0 ? blueStairEntryFrac : 0.82;
+    const normRedStairExit = levelSpan > 0 ? blueStairExitFrac : 0.82;
+
     const redRaw: Omit<TimelineEvent, "startSec" | "endSec">[] = [
       {
         id: "r-orient",
@@ -1521,6 +1936,10 @@ export function buildEvacuationTimeline(params: {
         durationSec: orientSec,
         title: "Check static floor map & signage",
         detail: `Locate ${targetLabel} from ${startNode.floorTag} using posted corridor signage.`,
+        pathStartFrac: 0,
+        pathEndFrac: 0,
+        startFloorLabel: startNode.floorTag,
+        endFloorLabel: startNode.floorTag,
       },
       {
         id: "r-walk",
@@ -1528,6 +1947,10 @@ export function buildEvacuationTimeline(params: {
         durationSec: walkRedSec,
         title: `Walk primary corridor from ${startNode.floorTag}`,
         detail: "Standard foot traffic along main concourse / hallway.",
+        pathStartFrac: 0,
+        pathEndFrac: normRedStairEntry,
+        startFloorLabel: startNode.floorTag,
+        endFloorLabel: startNode.floorTag,
       },
     ];
     if (levelSpan > 0) {
@@ -1537,6 +1960,10 @@ export function buildEvacuationTimeline(params: {
         durationSec: stairRedSec,
         title: `${startLv > targetLv ? "Descend" : "Ascend"} ${levelSpan} ${levelSpan === 1 ? unitSingular : levelUnit}`,
         detail: `Travel from ${startNode.floorTag} to ${targetNode.floorTag} via standard vertical core.`,
+        pathStartFrac: normRedStairEntry,
+        pathEndFrac: normRedStairExit,
+        startFloorLabel: startNode.floorTag,
+        endFloorLabel: targetNode.floorTag,
       });
     }
     redRaw.push({
@@ -1545,6 +1972,10 @@ export function buildEvacuationTimeline(params: {
       durationSec: arriveRedSec,
       title: `Arrive at ${targetLabel}`,
       detail: fn === "pass" ? "Check in at gate." : fn === "meetup" ? "Locate group member manually." : "Reach destination.",
+      pathStartFrac: levelSpan > 0 ? normRedStairExit : normRedStairEntry,
+      pathEndFrac: 1,
+      startFloorLabel: targetNode.floorTag,
+      endFloorLabel: targetNode.floorTag,
     });
 
     const blueWalkSec = Math.max(22, Math.round(safeCostFt / 4.0));
@@ -1554,15 +1985,23 @@ export function buildEvacuationTimeline(params: {
         id: "b-alert",
         kind: "alert",
         durationSec: 6,
-        title: "Instant offline Blue Line wayfinding",
-        detail: `Direct turn-by-turn guidance to ${targetLabel} with zero cellular dependency.`,
+        title: "Offline Blue Line guidance ready",
+        detail: `Turn-by-turn route locked from ${startNode.floorTag} with zero cell dependency.`,
+        pathStartFrac: 0,
+        pathEndFrac: 0,
+        startFloorLabel: startNode.floorTag,
+        endFloorLabel: startNode.floorTag,
       },
       {
         id: "b-walk",
         kind: "move",
         durationSec: blueWalkSec,
-        title: `Follow direct corridor route from ${startNode.floorTag}`,
-        detail: "Shortest verified indoor path with live turn prompts.",
+        title: `Follow direct Blue Line from ${startNode.floorTag}`,
+        detail: "Direct optimal path with continuous step countdown.",
+        pathStartFrac: 0,
+        pathEndFrac: levelSpan > 0 ? blueStairEntryFrac : blueBypassEndFrac,
+        startFloorLabel: startNode.floorTag,
+        endFloorLabel: startNode.floorTag,
       },
     ];
     if (levelSpan > 0) {
@@ -1572,6 +2011,10 @@ export function buildEvacuationTimeline(params: {
         durationSec: stairBlueSec,
         title: `${startLv > targetLv ? "Descend" : "Ascend"} ${levelSpan} ${levelSpan === 1 ? unitSingular : levelUnit}`,
         detail: `Direct vertical transition from ${startNode.floorTag} to ${targetNode.floorTag}.`,
+        pathStartFrac: blueStairEntryFrac,
+        pathEndFrac: blueStairExitFrac,
+        startFloorLabel: startNode.floorTag,
+        endFloorLabel: targetNode.floorTag,
       });
     }
     blueRaw.push({
@@ -1579,7 +2022,11 @@ export function buildEvacuationTimeline(params: {
       kind: "muster",
       durationSec: 12,
       title: `Arrive at ${targetLabel}`,
-      detail: fn === "pass" ? "Present offline Pierce Pass badge." : fn === "meetup" ? "Synced live Meet Up arrival." : "Verified arrival.",
+      detail: fn === "pass" ? "Verified offline Pierce Pass check-in." : fn === "meetup" ? "Instant Constellation arrival sync." : "Destination reached.",
+      pathStartFrac: levelSpan > 0 ? blueStairExitFrac : blueBypassEndFrac,
+      pathEndFrac: 1,
+      startFloorLabel: targetNode.floorTag,
+      endFloorLabel: targetNode.floorTag,
     });
 
     const redPacked = packEvents(redRaw);
@@ -1659,6 +2106,10 @@ export function buildEvacuationTimeline(params: {
       durationSec: redAlarmSec,
       title: "Baseline alarm & initial reaction",
       detail: `Standard horns/strobes and generic PA sound without showing that ${hazard.label} is blocked.`,
+      pathStartFrac: 0,
+      pathEndFrac: 0,
+      startFloorLabel: startNode.floorTag,
+      endFloorLabel: startNode.floorTag,
     },
     {
       id: "r-approach",
@@ -1668,6 +2119,10 @@ export function buildEvacuationTimeline(params: {
       detail: avoidedElevator
         ? "Evacuees briefly check elevator lobby before discovering lifts are recalled, then move to nearest stair."
         : `Head toward nearest familiar ${levelSpan > 0 ? stairsNoun : "exit corridor"} under normal signage.`,
+      pathStartFrac: 0,
+      pathEndFrac: redStairEntryFrac,
+      startFloorLabel: startNode.floorTag,
+      endFloorLabel: startNode.floorTag,
     },
   ];
 
@@ -1678,6 +2133,10 @@ export function buildEvacuationTimeline(params: {
       durationSec: redDescendSec,
       title: `${goingDown ? "Descend" : "Ascend"} ${flightsToHazard} ${flightsToHazard === 1 ? unitSingular : levelUnit}`,
       detail: `Move from ${startNode.floorTag} toward ${hazard.floorTag} inside the primary ${stairsNoun} alongside converging evacuees.`,
+      pathStartFrac: redStairEntryFrac,
+      pathEndFrac: redBlockageFrac,
+      startFloorLabel: startNode.floorTag,
+      endFloorLabel: hazardPointFloorTag,
     });
   } else {
     redRaw.push({
@@ -1686,6 +2145,10 @@ export function buildEvacuationTimeline(params: {
       durationSec: Math.max(24, Math.round((baselineCostFt * 0.32) / 3.2)),
       title: `Traverse primary corridor toward ${hazard.floorTag}`,
       detail: "Follow standard exit signs straight into the affected corridor segment.",
+      pathStartFrac: redStairEntryFrac,
+      pathEndFrac: redBlockageFrac,
+      startFloorLabel: startNode.floorTag,
+      endFloorLabel: hazardPointFloorTag,
     });
   }
 
@@ -1696,6 +2159,10 @@ export function buildEvacuationTimeline(params: {
       durationSec: redBlockageSec,
       title: `Find ${emMeta.shortLabel} blockage at ${hazard.label}`,
       detail: `Primary path at ${hazard.floorTag} is obstructed; front of the evacuee column halts.`,
+      pathStartFrac: redBlockageFrac,
+      pathEndFrac: redBlockageFrac,
+      startFloorLabel: hazardPointFloorTag,
+      endFloorLabel: hazardPointFloorTag,
     },
     {
       id: "r-bottleneck",
@@ -1706,6 +2173,10 @@ export function buildEvacuationTimeline(params: {
         levelSpan > 0
           ? `Flood of evacuees descending from upper ${levelUnit} backs up behind the blocked ${hazard.floorTag} landing, creating a dense compression stall.`
           : `Surge of evacuees from adjacent wings floods into the blocked ${hazard.label} corridor, stalling both forward flow and turn-around space.`,
+      pathStartFrac: redBlockageFrac,
+      pathEndFrac: redBlockageFrac,
+      startFloorLabel: hazardPointFloorTag,
+      endFloorLabel: hazardPointFloorTag,
     },
     {
       id: "r-wander",
@@ -1716,6 +2187,10 @@ export function buildEvacuationTimeline(params: {
         levelSpan > 0
           ? `Climb back up to a cross-corridor and search unfamiliar wings for an unblocked secondary ${stairsNoun}.`
           : "Reverse out of the congested hallway and search alternate wings/doors for an open exit.",
+      pathStartFrac: redBlockageFrac,
+      pathEndFrac: redWanderEndFrac,
+      startFloorLabel: hazardPointFloorTag,
+      endFloorLabel: hazardPointFloorTag,
     },
     {
       id: "r-exit",
@@ -1726,6 +2201,10 @@ export function buildEvacuationTimeline(params: {
         flightsAfterHazard > 0
           ? `Descend remaining ${flightsAfterHazard} ${flightsAfterHazard === 1 ? unitSingular : levelUnit} via alternate core and clear to ${targetLabel}.`
           : `Clear secondary exit doors and reach ${targetLabel}.`,
+      pathStartFrac: redWanderEndFrac,
+      pathEndFrac: 1,
+      startFloorLabel: hazardPointFloorTag,
+      endFloorLabel: targetNode.floorTag,
     },
   );
 
@@ -1743,6 +2222,10 @@ export function buildEvacuationTimeline(params: {
       durationSec: blueAlertSec,
       title: "Instant offline hazard alert & Blue Line reroute",
       detail: `Phone flags ${emMeta.shortLabel} at ${hazard.label} before departure and computes an unblocked offline route.`,
+      pathStartFrac: 0,
+      pathEndFrac: 0,
+      startFloorLabel: startNode.floorTag,
+      endFloorLabel: startNode.floorTag,
     },
     {
       id: "b-enter",
@@ -1750,6 +2233,10 @@ export function buildEvacuationTimeline(params: {
       durationSec: blueEnterSec,
       title: levelSpan > 0 ? `Enter clear load-balanced ${stairsNoun} at ${startNode.floorTag}` : `Take clear alternate corridor from ${startNode.floorTag}`,
       detail: "Crowds are balanced away from the blocked core so no stairwell flood forms.",
+      pathStartFrac: 0,
+      pathEndFrac: blueStairEntryFrac,
+      startFloorLabel: startNode.floorTag,
+      endFloorLabel: startNode.floorTag,
     },
   ];
 
@@ -1760,6 +2247,10 @@ export function buildEvacuationTimeline(params: {
       durationSec: blueStairSec,
       title: `${goingDown ? "Descend" : "Ascend"} ${levelSpan} ${levelSpan === 1 ? unitSingular : levelUnit} smoothly`,
       detail: `Steady vertical movement from ${startNode.floorTag} to ${targetNode.floorTag} with zero blockage or stall.`,
+      pathStartFrac: blueStairEntryFrac,
+      pathEndFrac: blueStairExitFrac,
+      startFloorLabel: startNode.floorTag,
+      endFloorLabel: targetNode.floorTag,
     });
   }
 
@@ -1770,6 +2261,10 @@ export function buildEvacuationTimeline(params: {
       durationSec: blueBypassSec,
       title: `Bypass ${hazard.floorTag} hazard zone via clear wing`,
       detail: `Turn-by-turn Blue Line keeps full stand-off clearance around ${hazard.label}.`,
+      pathStartFrac: levelSpan > 0 ? blueStairExitFrac : blueStairEntryFrac,
+      pathEndFrac: blueBypassEndFrac,
+      startFloorLabel: targetNode.floorTag,
+      endFloorLabel: targetNode.floorTag,
     },
     {
       id: "b-arrive",
@@ -1782,6 +2277,10 @@ export function buildEvacuationTimeline(params: {
           : fn === "meetup"
             ? "Both phones synced at safe rendezvous point."
             : "Verified arrival at exterior muster — no bottleneck, no wandering.",
+      pathStartFrac: blueBypassEndFrac,
+      pathEndFrac: 1,
+      startFloorLabel: targetNode.floorTag,
+      endFloorLabel: targetNode.floorTag,
     },
   );
 
@@ -1907,6 +2406,8 @@ export function solveScenario(
     safeCostFt: safeRes.cost,
     rerouted,
     avoidedElevator,
+    baselineNodeIds: baselineRes.path,
+    safeNodeIds: safeRes.path,
   });
 
   const individualWithSec = timeline.withPierceSec;

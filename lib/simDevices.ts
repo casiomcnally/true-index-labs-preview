@@ -1,4 +1,13 @@
-import type { EnvironmentConfig, GraphNode, SolvedRoute } from "@/lib/buildingGraph";
+import {
+  getLevelY,
+  sampleRouteAtTime,
+  type EnvironmentConfig,
+  type GraphNode,
+  type HazardPlacement,
+  type RouteSample,
+  type SolvedRoute,
+  type TimelineEvent,
+} from "@/lib/buildingGraph";
 
 export type DeviceSnapshot = {
   stepIndex: number;
@@ -9,127 +18,86 @@ export type DeviceSnapshot = {
   instruction: string;
   remainingFt: number;
   remainingSec: number;
+  eventRemainingSec: number;
   stepRemainingFt: number;
+  tracedPolylineFrac: number;
+  activeEvent: TimelineEvent;
   safe: boolean;
 };
 
-function nodeDistance(a: GraphNode, b: GraphNode) {
-  return Math.hypot(a.x - b.x, a.z - b.z, (a.level - b.level) * 0.5);
+function nodesToPolyline3D(nodeIds: string[], env: EnvironmentConfig): [number, number, number][] {
+  const map = new Map(env.nodes.map((n) => [n.id, n]));
+  const tot = Math.max(1, env.nodes.reduce((m, n) => Math.max(m, n.level + 1), 1));
+  const pts: [number, number, number][] = [];
+  for (const id of nodeIds) {
+    const n = map.get(id);
+    if (n) pts.push([n.x, getLevelY(env.id, n.level, 0, tot), n.z]);
+  }
+  return pts.length > 0 ? pts : [[0, 0, 0]];
 }
 
-export function deviceSnapshot(route: SolvedRoute, env: EnvironmentConfig, t: number): DeviceSnapshot {
-  const tl = route.timeline;
-  const progress = Math.max(0, Math.min(1, t / Math.max(1, tl.withPierceSec)));
-  const safe = t >= tl.withPierceSec;
-  const map = new Map(env.nodes.map((n) => [n.id, n]));
-  const nodes = route.safeNodeIds.map((id) => map.get(id)).filter((n): n is GraphNode => !!n);
+function nodeDistance(a: GraphNode, b: GraphNode, env: EnvironmentConfig) {
+  const tot = Math.max(1, env.nodes.reduce((m, n) => Math.max(m, n.level + 1), 1));
+  const ay = getLevelY(env.id, a.level, 0, tot);
+  const by = getLevelY(env.id, b.level, 0, tot);
+  return Math.hypot(a.x - b.x, by - ay, a.z - b.z);
+}
 
-  let stepIndex = 0;
-  let stepFraction = 0;
-  let location = route.targetLabel;
-  let floor = "";
-
-  if (nodes.length) {
-    location = nodes[0].label;
-    floor = nodes[0].floorTag;
-  }
-
-  if (route.steps.length) {
-    // Measure each turn-by-turn step along the solved safe route.
-    const lengths = route.steps.map((step) => {
-      const a = route.safeNodeIds.indexOf(step.fromId);
-      const b = route.safeNodeIds.indexOf(step.toId);
-      let len = 0;
-      if (a >= 0 && b > a) {
-        for (let i = a; i < b; i++) {
-          const p = map.get(route.safeNodeIds[i]);
-          const q = map.get(route.safeNodeIds[i + 1]);
-          if (p && q) len += nodeDistance(p, q);
-        }
-      }
-      return Math.max(0.001, len || step.distanceFt);
-    });
-    const total = lengths.reduce((a, b) => a + b, 0);
-    let d = progress * total;
-    stepIndex = route.steps.length - 1;
-    for (let i = 0; i < lengths.length; i++) {
-      if (d < lengths[i] || i === lengths.length - 1) {
-        stepIndex = i;
-        stepFraction = Math.max(0, Math.min(1, d / lengths[i]));
-        break;
-      }
-      d -= lengths[i];
-    }
-
-    const step = route.steps[stepIndex];
-    const a = route.safeNodeIds.indexOf(step.fromId);
-    const b = route.safeNodeIds.indexOf(step.toId);
-    let current = map.get(step.fromId);
-    if (a >= 0 && b > a) {
-      let remaining = stepFraction * lengths[stepIndex];
-      for (let i = a; i < b; i++) {
-        const p = map.get(route.safeNodeIds[i]);
-        const q = map.get(route.safeNodeIds[i + 1]);
-        if (!p || !q) continue;
-        const len = nodeDistance(p, q);
-        current = p;
-        if (remaining <= len || i === b - 1) {
-          const f = len > 0 ? Math.max(0, Math.min(1, remaining / len)) : 0;
-          if (p.level !== q.level) {
-            const level = Math.round(p.level + (q.level - p.level) * f);
-            const same = env.nodes.find((n) => n.level === level && n.zone === p.zone);
-            floor = f >= 0.999 ? q.floorTag : f <= 0.001 ? p.floorTag :
-              level === p.level ? p.floorTag : level === q.level ? q.floorTag :
-              same?.floorTag ?? (env.id === "ship" ? `Deck ${level + 1}` : `L${level + 1}`);
-            location = f < 0.5 ? p.label : q.label;
-          } else {
-            floor = p.floorTag;
-            location = f < 0.5 ? p.label : q.label;
-          }
-          break;
-        }
-        remaining -= len;
-      }
-    } else if (current) {
-      location = current.label;
-      floor = current.floorTag;
-    }
-  }
-
-  const ev = tl.blueEvents.find((e) => t >= e.startSec && t < e.endSec) ?? tl.blueEvents[tl.blueEvents.length - 1];
-  let status = "Following Blue Line";
-  if (safe) {
-    const target = map.get(route.targetNodeId);
-    location = target?.label ?? route.targetLabel;
-    floor = target?.floorTag ?? floor;
-    status = route.fn === "guidance" ? "✓ Safe at Muster" : "✓ Arrived at Destination";
-  } else if (ev?.id === "b-alert") {
-    status = tl.redEvents.some((e) => e.kind === "blockage") ? "Rerouted Around Hazard" : "Offline Blue Line Guidance";
-  } else if (ev?.kind === "stairs") {
-    status = ev.title.startsWith("Ascend") ? "Ascending Clear Stairwell" : "Descending Clear Stairwell";
-  } else if (ev?.id === "b-enter") {
-    status = ev.title.includes("corridor") ? "Taking Clear Alternate Corridor" : "Entering Clear Stairwell";
-  } else if (ev?.id === "b-bypass") {
-    status = "Bypassing Hazard Zone";
-  } else if (ev?.kind === "muster") {
-    status = "Approaching Safe Muster";
-  }
-
-  const step = route.steps[stepIndex];
+function sampleToSnapshot(sample: RouteSample): DeviceSnapshot {
   return {
-    stepIndex,
-    stepFraction,
-    location,
-    floor,
-    status,
-    instruction: safe ? `You have arrived at ${route.targetLabel}.` : step?.instruction ?? `Proceed to ${route.targetLabel}.`,
-    remainingFt: safe ? 0 : Math.max(0, Math.round(route.totalDistFt * (1 - progress))),
-    remainingSec: safe ? 0 : Math.max(0, Math.ceil(tl.withPierceSec - t)),
-    stepRemainingFt: safe || !step ? 0 : Math.max(0, Math.round(step.distanceFt * (1 - stepFraction))),
-    safe,
+    stepIndex: sample.activeStepIndex,
+    stepFraction: sample.stepFraction,
+    location: sample.currentLocationLabel,
+    floor: sample.currentFloorLabel,
+    status: sample.statusBadge,
+    instruction: sample.instruction,
+    remainingFt: sample.remainingFt,
+    remainingSec: sample.remainingSec,
+    eventRemainingSec: sample.eventRemainingSec,
+    stepRemainingFt: sample.stepRemainingFt,
+    tracedPolylineFrac: sample.tracedPolylineFrac,
+    activeEvent: sample.activeEvent,
+    safe: sample.safe,
   };
 }
 
+export function deviceSnapshot(route: SolvedRoute, env: EnvironmentConfig, t: number): DeviceSnapshot {
+  const poly = nodesToPolyline3D(route.safeNodeIds, env);
+  const sample = sampleRouteAtTime(route.timeline.blueEvents, poly, t, {
+    track: "blue",
+    totalDistFt: route.totalDistFt,
+    steps: route.steps,
+    nodeIds: route.safeNodeIds,
+    env,
+    targetLabel: route.targetLabel,
+    fn: route.fn,
+  });
+  return sampleToSnapshot(sample);
+}
+
+export function redDeviceSnapshot(
+  route: SolvedRoute,
+  env: EnvironmentConfig,
+  t: number,
+  hazard?: HazardPlacement,
+): DeviceSnapshot {
+  const poly = nodesToPolyline3D(route.baselineNodeIds, env);
+  const sample = sampleRouteAtTime(route.timeline.redEvents, poly, t, {
+    track: "red",
+    totalDistFt: route.totalDistFt,
+    nodeIds: route.baselineNodeIds,
+    env,
+    targetLabel: route.targetLabel,
+    fn: route.fn,
+    hazardLabel: hazard?.label ?? route.timeline.hazardLabel,
+  });
+  return sampleToSnapshot(sample);
+}
+
+/**
+ * Invert the Blue timeline's pathStartFrac..pathEndFrac mapping so clicking a step
+ * seeks simTimeSec to the exact second where the Blue walker reaches that step.
+ */
 export function deviceStepTime(route: SolvedRoute, env: EnvironmentConfig, index: number): number {
   const map = new Map(env.nodes.map((n) => [n.id, n]));
   const lengths = route.steps.map((step) => {
@@ -140,12 +108,25 @@ export function deviceStepTime(route: SolvedRoute, env: EnvironmentConfig, index
       for (let i = a; i < b; i++) {
         const p = map.get(route.safeNodeIds[i]);
         const q = map.get(route.safeNodeIds[i + 1]);
-        if (p && q) len += nodeDistance(p, q);
+        if (p && q) len += nodeDistance(p, q, env);
       }
     }
     return Math.max(0.001, len || step.distanceFt);
   });
   const total = lengths.reduce((a, b) => a + b, 0);
   const before = lengths.slice(0, index).reduce((a, b) => a + b, 0);
-  return total > 0 ? (before / total) * route.timeline.withPierceSec + (index > 0 ? 0.001 : 0) : 0;
+  const targetFrac = total > 0 ? Math.max(0, Math.min(1, before / total)) : 0;
+
+  if (index <= 0) return 0;
+
+  const blueEvents = route.timeline.blueEvents;
+  for (const ev of blueEvents) {
+    const span = ev.pathEndFrac - ev.pathStartFrac;
+    if (span <= 1e-6) continue;
+    if (targetFrac >= ev.pathStartFrac - 1e-6 && targetFrac <= ev.pathEndFrac + 1e-6) {
+      const u = Math.max(0, Math.min(1, (targetFrac - ev.pathStartFrac) / span));
+      return ev.startSec + u * ev.durationSec + 0.05;
+    }
+  }
+  return targetFrac * route.timeline.withPierceSec;
 }

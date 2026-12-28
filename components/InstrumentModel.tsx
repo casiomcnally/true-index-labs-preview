@@ -4,12 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { VirtualPhone } from "@/components/VirtualPhone";
 import { ResponderDevice } from "@/components/ResponderDevice";
-import { deviceSnapshot, deviceStepTime } from "@/lib/simDevices";
+import { deviceSnapshot, deviceStepTime, redDeviceSnapshot } from "@/lib/simDevices";
 import {
   StackedEvacuationTimeline,
   SimPlaybackControls,
-  conciseTimelineLabel,
-  timelineEventAt,
 } from "@/components/StackedEvacuationTimeline";
 import {
   buildCustomHazard,
@@ -23,6 +21,8 @@ import {
   getLevelY,
   getNormalAlarms,
   getShipScale,
+  remapEventsTo3DBreakpoints,
+  sampleRouteAtTime,
   solveScenario,
   type ArenaScale,
   type CustomHazardPoint,
@@ -368,7 +368,9 @@ export function InstrumentModel({
   }, []);
 
   const maxSimSec = Math.max(1, route.timeline.withoutPierceSec, route.timeline.withPierceSec);
-  const walkProgress = Math.max(0, Math.min(1, simTimeSec / Math.max(1, route.timeline.withPierceSec)));
+  const blueSnap = useMemo(() => deviceSnapshot(route, env, simTimeSec), [route, env, simTimeSec]);
+  const redSnap = useMemo(() => redDeviceSnapshot(route, env, simTimeSec, activeHazard), [route, env, simTimeSec, activeHazard]);
+  const walkProgress = blueSnap.tracedPolylineFrac;
 
   const seekSim = (sec: number) => {
     const next = Math.max(0, Math.min(maxSimSec, sec));
@@ -1527,10 +1529,37 @@ export function InstrumentModel({
         trace.mesh.geometry.setDrawRange(0, segments * 8 * 6);
       };
 
-      const redPhases = emergency ? [approach, wander, exit] : [baseRedPoly];
-      redPhases.forEach((p) => makeTrace(p, 0xdc2626, true));
+      // Build ONE continuous 3D Red polyline (approach -> wander -> exit) so
+      // sampleRouteAtTime drives both the traced 3D line and walker in exact 1-to-1 lockstep.
+      const concatPolyPoints = (polys: SimPoly[]): THREE.Vector3[] => {
+        const pts: THREE.Vector3[] = [];
+        for (const poly of polys) {
+          for (const p of poly.points) {
+            if (!pts.length || pts[pts.length - 1].distanceTo(p) > 0.0005) {
+              pts.push(p.clone());
+            }
+          }
+        }
+        return pts.length ? pts : [V(0, 0.2, 0)];
+      };
+
+      const redFullPoly = emergency ? makeSimPoly(concatPolyPoints([approach, wander, exit])) : baseRedPoly;
+      const redFullPts3D: [number, number, number][] = redFullPoly.points.map((p) => [p.x, p.y, p.z]);
+      const bluePts3D: [number, number, number][] = bluePoly.points.map((p) => [p.x, p.y, p.z]);
+
+      const redTotalLen = Math.max(0.001, approach.length + wander.length + exit.length);
+      const fBlock3D = emergency ? approach.length / redTotalLen : 0.46;
+      const fWanderEnd3D = emergency ? (approach.length + wander.length) / redTotalLen : 0.72;
+      const red3DEvents = emergency
+        ? remapEventsTo3DBreakpoints(timeline.redEvents, {
+            blockageFrac: fBlock3D,
+            wanderEndFrac: fWanderEnd3D,
+          })
+        : timeline.redEvents;
+
+      makeTrace(redFullPoly, 0xdc2626, true);
       makeTrace(bluePoly, 0x1d4ed8, true);
-      const redTraces = redPhases.map((p) => makeTrace(p, 0xef233c));
+      const redFullTrace = makeTrace(redFullPoly, 0xef233c);
       const blueTrace = makeTrace(bluePoly, 0x1d4ed8);
 
       // Destination markers.
@@ -1595,52 +1624,27 @@ export function InstrumentModel({
       crowdLabel.position.y = 1.0 * S;
       crowd.visible = false;
 
-      const redEvents = timeline.redEvents;
-      const blockEvent = redEvents.find((e) => e.kind === "blockage");
-      const wanderEvent = redEvents.find((e) => e.kind === "wander");
-      const exitEvent = redEvents.find((e) => e.id === "r-exit");
-      const alarmEvent = redEvents.find((e) => e.id === "r-alarm");
-
       type Sample = { pos: THREE.Vector3; poly: SimPoly; f: number };
-      const sampleRed = (t: number): Sample => {
-        if (!emergency || !blockEvent || !wanderEvent || !exitEvent) {
-          const f = Math.max(0, Math.min(1, t / Math.max(1, timeline.withoutPierceSec)));
-          return { pos: simPoint(baseRedPoly, f), poly: baseRedPoly, f };
-        }
-        const alarmEnd = alarmEvent?.endSec ?? 0;
-        if (t < blockEvent.startSec) {
-          const f = Math.max(0, Math.min(1, (t - alarmEnd) / Math.max(1, blockEvent.startSec - alarmEnd)));
-          return { pos: simPoint(approach, f), poly: approach, f };
-        }
-        if (t < wanderEvent.startSec) {
-          return { pos: simPoint(approach, 1), poly: approach, f: 1 };
-        }
-        if (t < wanderEvent.endSec) {
-          const f = (t - wanderEvent.startSec) / Math.max(1, wanderEvent.durationSec);
-          return { pos: simPoint(wander, f), poly: wander, f };
-        }
-        const f = Math.max(0, Math.min(1, (t - exitEvent.startSec) / Math.max(1, exitEvent.durationSec)));
-        return { pos: simPoint(exit, f), poly: exit, f };
-      };
-      const sampleBlue = (t: number): Sample => {
-        const f = Math.max(0, Math.min(1, t / Math.max(1, timeline.withPierceSec)));
-        return { pos: simPoint(bluePoly, f), poly: bluePoly, f };
-      };
 
       const updateWalker = (
         walker: ReturnType<typeof makeWalker>,
         sample: Sample,
         t: number,
         now: number,
+        jitter = 0,
       ) => {
         walker.group.position.copy(sample.pos);
+        if (jitter > 0 && !reduced) {
+          walker.group.position.x += Math.sin(now * 0.009) * jitter;
+          walker.group.position.z += Math.cos(now * 0.011) * jitter;
+        }
         walker.group.position.y += 0.10 * S;
         const pulse = reduced ? 0.5 : (Math.sin(now * 0.006) + 1) / 2;
         walker.halo.scale.setScalar(1 + pulse * 0.22);
         walker.trail.forEach((dot, i) => {
           const distance = (i + 1) * 0.17 * S;
           const f = sample.f - distance / Math.max(0.001, sample.poly.length);
-          dot.visible = t > 0 && f >= 0 && sample.poly.length > 0.001;
+          dot.visible = t > 0 && sample.f > 0.001 && f >= 0 && sample.poly.length > 0.001;
           if (dot.visible) {
             dot.position.copy(simPoint(sample.poly, f));
             dot.position.y += 0.08 * S;
@@ -1683,21 +1687,40 @@ export function InstrumentModel({
           }
         }
 
-        const r = sampleRed(t);
-        const b = sampleBlue(t);
-        if (emergency && blockEvent && wanderEvent && exitEvent) {
-          setTrace(redTraces[0], t < blockEvent.startSec ? r.f : 1);
-          setTrace(redTraces[1], t < wanderEvent.startSec ? 0 : t < wanderEvent.endSec ? r.f : 1);
-          setTrace(redTraces[2], t < exitEvent.startSec ? 0 : r.f);
-        } else {
-          setTrace(redTraces[0], r.f);
-        }
+        const rSample = sampleRouteAtTime(red3DEvents, redFullPts3D, t, { track: "red" });
+        const bSample = sampleRouteAtTime(timeline.blueEvents, bluePts3D, t, { track: "blue" });
+
+        const r: Sample = {
+          pos: new THREE.Vector3(rSample.position3D[0], rSample.position3D[1], rSample.position3D[2]),
+          poly: redFullPoly,
+          f: rSample.tracedPolylineFrac,
+        };
+        const b: Sample = {
+          pos: new THREE.Vector3(bSample.position3D[0], bSample.position3D[1], bSample.position3D[2]),
+          poly: bluePoly,
+          f: bSample.tracedPolylineFrac,
+        };
+
+        setTrace(redFullTrace, r.f);
         setTrace(blueTrace, b.f);
 
-        updateWalker(redWalker, r, t, now);
-        updateWalker(blueWalker, b, t, now);
+        const stalled =
+          emergency &&
+          !rSample.safe &&
+          (rSample.activeEvent.kind === "blockage" || rSample.activeEvent.kind === "bottleneck");
+        const inBottleneck = emergency && !rSample.safe && rSample.activeEvent.kind === "bottleneck";
 
-        const safe = t >= timeline.withPierceSec;
+        updateWalker(redWalker, r, t, now, inBottleneck ? 0.03 * S : 0);
+        updateWalker(blueWalker, b, t, now, 0);
+
+        if (panelRef.current) {
+          panelRef.current.dataset.redPos = rSample.position3D.map((v) => v.toFixed(3)).join(",");
+          panelRef.current.dataset.bluePos = bSample.position3D.map((v) => v.toFixed(3)).join(",");
+          panelRef.current.dataset.redFrac = rSample.tracedPolylineFrac.toFixed(4);
+          panelRef.current.dataset.blueFrac = bSample.tracedPolylineFrac.toFixed(4);
+        }
+
+        const safe = bSample.safe;
         blueWalker.coreMat.color.setHex(safe ? 0x059669 : 0x1d4ed8);
         blueWalker.haloMat.color.setHex(safe ? 0x10b981 : 0x3b82f6);
         blueWalker.label.visible = !safe;
@@ -1708,8 +1731,6 @@ export function InstrumentModel({
         });
         musterRing.scale.setScalar(safe && !reduced ? 1 + 0.18 * Math.sin(now * 0.006) : 1);
 
-        const current = timelineEventAt(redEvents, t);
-        const stalled = emergency && !!current && (current.kind === "blockage" || current.kind === "bottleneck") && t < timeline.withoutPierceSec;
         crowd.visible = stalled;
         if (stalled) {
           const pulse = reduced ? 0 : Math.sin(now * 0.007);
@@ -2458,8 +2479,8 @@ export function InstrumentModel({
               onRestart={restartSim}
             />
             <div className="dt-scene-status" aria-live="off">
-              <span className="dt-red-text">● Without Pierce: {simTimeSec >= route.timeline.withoutPierceSec ? "Arrived" : conciseTimelineLabel(timelineEventAt(route.timeline.redEvents, simTimeSec)!)}</span>
-              <span className={simTimeSec >= route.timeline.withPierceSec ? "dt-green-text" : "dt-blue-text"}>● With Pierce: {simTimeSec >= route.timeline.withPierceSec ? "Safe at muster" : conciseTimelineLabel(timelineEventAt(route.timeline.blueEvents, simTimeSec)!)}</span>
+              <span className="dt-red-text">● Without Pierce: {redSnap.floor} · {redSnap.status}</span>
+              <span className={blueSnap.safe ? "dt-green-text" : "dt-blue-text"}>● With Pierce: {blueSnap.floor} · {blueSnap.status}</span>
             </div>
             <button className="btn" type="button" onClick={handleNextStep}>
               Next Step
@@ -2527,14 +2548,14 @@ export function InstrumentModel({
               <div className="sim-devices-grid">
                 <VirtualPhone
                   route={route}
-                  activeStepIndex={deviceSnapshot(route, env, simTimeSec).stepIndex}
+                  activeStepIndex={blueSnap.stepIndex}
                   onSelectStep={handleSelectStep}
                   emergencyType={emergencyType}
                   hazard={activeHazard}
                   walkProgress={walkProgress}
                   simTimeSec={simTimeSec}
                   playing={playing}
-                  snapshot={deviceSnapshot(route, env, simTimeSec)}
+                  snapshot={blueSnap}
                 />
                 <ResponderDevice
                   route={route}
