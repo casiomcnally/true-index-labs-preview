@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import type { EmergencyType, HazardPlacement, RouteStep, SolvedRoute, StepIcon } from "@/lib/buildingGraph";
+import { formatMinSec } from "@/lib/buildingGraph";
+import type { DeviceSnapshot } from "@/lib/simDevices";
 import { EMERGENCY_TYPES } from "@/lib/buildingGraph";
 
 type Props = {
@@ -11,6 +13,9 @@ type Props = {
   emergencyType: EmergencyType;
   hazard: HazardPlacement;
   walkProgress: number;
+  simTimeSec?: number;
+  playing?: boolean;
+  snapshot?: DeviceSnapshot;
 };
 
 function ManeuverArrow({ icon }: { icon: StepIcon }) {
@@ -98,6 +103,9 @@ export function VirtualPhone({
   emergencyType,
   hazard,
   walkProgress,
+  simTimeSec,
+  playing,
+  snapshot,
 }: Props) {
   const [passVerified, setPassVerified] = useState(false);
 
@@ -107,8 +115,8 @@ export function VirtualPhone({
 
   const emInfo = EMERGENCY_TYPES.find((e) => e.id === emergencyType) || EMERGENCY_TYPES[0];
   const step: RouteStep | undefined = route.steps[activeStepIndex] || route.steps[0];
-  const remainingDist = Math.max(0, Math.round(route.totalDistFt * (1 - walkProgress)));
-  const remainingSec = Math.max(0, Math.round(route.estWalkSec * (1 - walkProgress)));
+  const remainingDist = snapshot ? snapshot.remainingFt : Math.max(0, Math.round(route.totalDistFt * (1 - walkProgress)));
+  const remainingSec = snapshot ? snapshot.remainingSec : Math.max(0, Math.round(route.estWalkSec * (1 - walkProgress)));
 
   const bannerClass =
     emInfo.severity === "critical"
@@ -129,7 +137,7 @@ export function VirtualPhone({
         : `${emInfo.shortLabel.toUpperCase()} ACTIVE · ${hazard.label.toUpperCase()}`;
 
   return (
-    <div className="vphone-shell" aria-label="Virtual smartphone showing Pierce live phone guidance">
+    <div className="vphone-shell" aria-label="Virtual smartphone showing Pierce live phone guidance" data-sim-time={simTimeSec?.toFixed(2)}>
       <div className="vphone-bezel">
         <div className="vphone-statusbar">
           <span className="mono">9:41</span>
@@ -143,6 +151,22 @@ export function VirtualPhone({
         </div>
 
         <div className="vphone-screen">
+          {simTimeSec !== undefined && snapshot ? (
+            <div className={"vphone-live" + (snapshot.safe ? " is-safe" : "")}>
+              <div className="vphone-live-top">
+                <strong>Your Phone</strong>
+                <span className={"device-time mono " + (playing ? "is-playing" : "is-paused")}>
+                  T+{formatMinSec(simTimeSec)} · {playing ? "PLAYING" : "PAUSED"}
+                </span>
+              </div>
+              <div className="vphone-live-status">{snapshot.status}</div>
+              <div className="vphone-live-location">
+                <span>Current location</span>
+                <strong>{snapshot.floor} · {snapshot.location}</strong>
+              </div>
+            </div>
+          ) : null}
+
           <div className={bannerClass}>
             <div className="vphone-alert-title">{bannerTitle}</div>
             {route.avoidedElevator ? (
@@ -204,8 +228,8 @@ export function VirtualPhone({
                     Step {activeStepIndex + 1}/{route.steps.length}
                   </span>
                 </div>
-                <div className="vphone-maneuver-text">{step.instruction}</div>
-                <div className="vphone-maneuver-dist mono">{step.distanceFt} ft to next waypoint</div>
+                <div className="vphone-maneuver-text">{snapshot ? snapshot.instruction : step.instruction}</div>
+                <div className="vphone-maneuver-dist mono">{snapshot ? snapshot.stepRemainingFt : step.distanceFt} ft to next waypoint</div>
               </div>
             </div>
           ) : (
@@ -237,15 +261,15 @@ export function VirtualPhone({
               <div className="vphone-sum-val mono">{remainingDist} ft</div>
             </div>
             <div>
-              <div className="vphone-sum-label">{walkProgress > 0.01 ? "Est. Left" : "Est. Walk"}</div>
+              <div className="vphone-sum-label">{snapshot ? "ETA Remaining" : walkProgress > 0.01 ? "Est. Left" : "Est. Walk"}</div>
               <div className="vphone-sum-val mono">
-                {formatWalkTime(walkProgress > 0.01 ? remainingSec : route.timeline.withPierceSec)}
+                {snapshot ? formatMinSec(remainingSec) : formatWalkTime(walkProgress > 0.01 ? remainingSec : route.timeline.withPierceSec)}
               </div>
             </div>
             <div>
               <div className="vphone-sum-label">Status</div>
               <div className="vphone-sum-badge">
-                {route.rerouted ? "Hazard Avoided" : "Clear Path"}
+                {snapshot?.safe ? "✓ Safe" : route.rerouted ? "Hazard Avoided" : "Clear Path"}
               </div>
             </div>
           </div>
@@ -267,8 +291,8 @@ export function VirtualPhone({
           <div className="vphone-steps-head">Upcoming Steps</div>
           <ol className="vphone-steps">
             {route.steps.map((s, idx) => {
-              const isDone = idx < activeStepIndex;
-              const isActive = idx === activeStepIndex;
+              const isDone = !!snapshot?.safe || idx < activeStepIndex;
+              const isActive = !snapshot?.safe && idx === activeStepIndex;
               return (
                 <li key={`${s.fromId}-${s.toId}-${idx}`}>
                   <button

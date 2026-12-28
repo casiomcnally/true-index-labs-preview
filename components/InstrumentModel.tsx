@@ -3,6 +3,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { VirtualPhone } from "@/components/VirtualPhone";
+import { ResponderDevice } from "@/components/ResponderDevice";
+import { deviceSnapshot, deviceStepTime } from "@/lib/simDevices";
+import {
+  StackedEvacuationTimeline,
+  SimPlaybackControls,
+  conciseTimelineLabel,
+  timelineEventAt,
+} from "@/components/StackedEvacuationTimeline";
 import {
   buildCustomHazard,
   buildEnvironmentConfig,
@@ -24,7 +32,8 @@ import {
   type FacilityConfig,
   type GarageDockSide,
   type PierceFunction,
-  type TimelineEventKind,
+  type SolvedRoute,
+  type EnvironmentConfig,
 } from "@/lib/buildingGraph";
 
 type CanvasTool = "orbit" | "inject" | "drag-garage";
@@ -118,16 +127,90 @@ function disposeGroup(group: THREE.Group) {
   }
 }
 
-function segmentColor(track: "red" | "blue", kind: TimelineEventKind): string {
-  if (track === "blue") {
-    if (kind === "muster") return "#059669";
-    if (kind === "alert") return "#3b82f6";
-    return "#1d4ed8";
+
+type SimPoly = { points: THREE.Vector3[]; cumulative: number[]; length: number };
+
+function makeSimPoly(input: THREE.Vector3[]): SimPoly {
+  const points: THREE.Vector3[] = [];
+  for (const point of input) {
+    if (!points.length || points[points.length - 1].distanceToSquared(point) > 1e-8) points.push(point.clone());
   }
-  if (kind === "blockage" || kind === "bottleneck") return "#dc2626";
-  if (kind === "wander") return "#d97706";
-  if (kind === "muster") return "#475569";
-  return "#64748b";
+  if (!points.length) points.push(new THREE.Vector3());
+  const cumulative = [0];
+  for (let i = 1; i < points.length; i++) cumulative.push(cumulative[i - 1] + points[i].distanceTo(points[i - 1]));
+  return { points, cumulative, length: cumulative[cumulative.length - 1] };
+}
+
+function simPoint(poly: SimPoly, fraction: number): THREE.Vector3 {
+  if (poly.points.length === 1 || poly.length <= 0) return poly.points[0].clone();
+  const d = Math.max(0, Math.min(1, fraction)) * poly.length;
+  let i = 1;
+  while (i < poly.cumulative.length - 1 && poly.cumulative[i] < d) i++;
+  const a = poly.cumulative[i - 1];
+  const b = poly.cumulative[i];
+  return poly.points[i - 1].clone().lerp(poly.points[i], b > a ? (d - a) / (b - a) : 0);
+}
+
+function simSlice(poly: SimPoly, from: number, to: number): THREE.Vector3[] {
+  const a = Math.max(0, Math.min(1, from));
+  const b = Math.max(0, Math.min(1, to));
+  const out = [simPoint(poly, a)];
+  if (a <= b) {
+    for (let i = 1; i < poly.points.length; i++) {
+      const f = poly.length ? poly.cumulative[i] / poly.length : 0;
+      if (f > a && f < b) out.push(poly.points[i].clone());
+    }
+  } else {
+    for (let i = poly.points.length - 2; i >= 0; i--) {
+      const f = poly.length ? poly.cumulative[i] / poly.length : 0;
+      if (f < a && f > b) out.push(poly.points[i].clone());
+    }
+  }
+  out.push(simPoint(poly, b));
+  return out;
+}
+
+function simClosest(poly: SimPoly, point: THREE.Vector3) {
+  let best = { point: poly.points[0].clone(), fraction: 0, distance: poly.points[0].distanceTo(point) };
+  for (let i = 1; i < poly.points.length; i++) {
+    const a = poly.points[i - 1];
+    const b = poly.points[i];
+    const ab = b.clone().sub(a);
+    const len2 = ab.lengthSq();
+    const u = len2 > 0 ? Math.max(0, Math.min(1, point.clone().sub(a).dot(ab) / len2)) : 0;
+    const q = a.clone().addScaledVector(ab, u);
+    const distance = q.distanceTo(point);
+    if (distance < best.distance) {
+      best = {
+        point: q,
+        fraction: poly.length ? (poly.cumulative[i - 1] + Math.sqrt(len2) * u) / poly.length : 0,
+        distance,
+      };
+    }
+  }
+  return best;
+}
+
+class SimCurve extends THREE.Curve<THREE.Vector3> {
+  constructor(private poly: SimPoly) {
+    super();
+  }
+  getPoint(t: number, optionalTarget = new THREE.Vector3()) {
+    return optionalTarget.copy(simPoint(this.poly, t));
+  }
+}
+
+function venueCameraFactor(envId: EnvironmentId, totL: number, explode: number) {
+  const topHeight = getLevelY(envId, Math.max(0, totL - 1), explode, totL);
+  return envId === "building"
+    ? Math.max(1.38, 1.1 + topHeight * 0.16)
+    : envId === "ship"
+      ? Math.max(1.35, 1.05 + totL * 0.045)
+      : envId === "hospital"
+        ? Math.max(1.22, 1.0 + topHeight * 0.12)
+        : envId === "arena"
+          ? 1.25
+          : 1.1;
 }
 
 export type InstrumentModelProps = {
@@ -162,7 +245,11 @@ export function InstrumentModel({
   const [explodeUi, setExplodeUi] = useState(0.2);
   const [playing, setPlaying] = useState(true);
   const [activeStep, setActiveStep] = useState(0);
-  const [walkProgress, setWalkProgress] = useState(0);
+  const [simTimeSec, setSimTimeSec] = useState(0);
+  const simClock = useRef(0);
+  const simEndHold = useRef(0);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [panelVisible, setPanelVisible] = useState(false);
 
   const fnDestinations = useMemo(
     () => env.destinations.filter((d) => d.mode === fn),
@@ -189,6 +276,12 @@ export function InstrumentModel({
     }
   }, [env, fn, startId, destId, hazardId, envId, canvasTool]);
 
+  const resetSim = () => {
+    simClock.current = 0;
+    simEndHold.current = 0;
+    setSimTimeSec(0);
+  };
+
   const handleEnvChange = (nextEnv: EnvironmentId) => {
     const cfg = buildEnvironmentConfig(nextEnv, facilityConfig);
     setEnvId(nextEnv);
@@ -204,7 +297,7 @@ export function InstrumentModel({
     );
     if (nextEnv !== "building" && canvasTool === "drag-garage") setCanvasTool("orbit");
     setActiveStep(0);
-    setWalkProgress(0);
+    resetSim();
   };
 
   const handleFnChange = (nextFn: PierceFunction) => {
@@ -217,12 +310,12 @@ export function InstrumentModel({
           : env.defaultPassDest,
     );
     setActiveStep(0);
-    setWalkProgress(0);
+    resetSim();
   };
 
   const handleRunScenario = () => {
     setActiveStep(0);
-    setWalkProgress(0);
+    resetSim();
     setPlaying(true);
   };
 
@@ -255,7 +348,7 @@ export function InstrumentModel({
 
   useEffect(() => {
     setActiveStep(0);
-    setWalkProgress(0);
+    resetSim();
   }, [envId, fn, startId, destId, emergencyType, hazardId, customHazard, facilityConfig]);
 
   useEffect(() => {
@@ -274,20 +367,75 @@ export function InstrumentModel({
     return () => obs.disconnect();
   }, []);
 
+  const maxSimSec = Math.max(1, route.timeline.withoutPierceSec, route.timeline.withPierceSec);
+  const walkProgress = Math.max(0, Math.min(1, simTimeSec / Math.max(1, route.timeline.withPierceSec)));
+
+  const seekSim = (sec: number) => {
+    const next = Math.max(0, Math.min(maxSimSec, sec));
+    simClock.current = next;
+    simEndHold.current = 0;
+    setSimTimeSec(next);
+    setPlaying(false);
+  };
+
+  const restartSim = () => {
+    resetSim();
+    setActiveStep(0);
+    setPlaying(true);
+  };
+
+  const toggleSim = () => {
+    if (!playing && simClock.current >= maxSimSec) {
+      restartSim();
+      return;
+    }
+    setPlaying((prev) => !prev);
+  };
+
   useEffect(() => {
-    if (!playing || !isNearViewport || route.steps.length === 0) return;
-    const reduced = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced) return;
-    const timer = window.setInterval(() => {
-      setWalkProgress((prev) => (prev + 0.014 >= 1 ? 0 : prev + 0.014));
-    }, 90);
-    return () => window.clearInterval(timer);
-  }, [playing, isNearViewport, route.steps.length]);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) setPlaying(false);
+    const el = panelRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setPanelVisible(true);
+      return;
+    }
+    const obs = new IntersectionObserver(([entry]) => setPanelVisible(entry.isIntersecting));
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!playing || !(panelVisible || isNearViewport) || route.steps.length === 0) return;
+    let raf = 0;
+    let last = performance.now();
+    let lastPublished = 0;
+    const tickClock = (now: number) => {
+      raf = requestAnimationFrame(tickClock);
+      const dt = Math.min(100, Math.max(0, now - last));
+      last = now;
+      if (document.hidden) return;
+      if (simClock.current >= maxSimSec) {
+        simEndHold.current += dt;
+        if (simEndHold.current >= 1500) {
+          simClock.current = 0;
+          simEndHold.current = 0;
+        }
+      } else {
+        simClock.current = Math.min(maxSimSec, simClock.current + (dt / 18000) * maxSimSec);
+      }
+      if (now - lastPublished >= 32 || simClock.current === maxSimSec) {
+        lastPublished = now;
+        setSimTimeSec(simClock.current);
+      }
+    };
+    raf = requestAnimationFrame(tickClock);
+    return () => cancelAnimationFrame(raf);
+  }, [playing, panelVisible, isNearViewport, route.steps.length, maxSimSec]);
 
   useEffect(() => {
     if (route.steps.length === 0) return;
-    setActiveStep(Math.min(route.steps.length - 1, Math.floor(walkProgress * route.steps.length)));
-  }, [walkProgress, route.steps.length]);
+    setActiveStep(deviceSnapshot(route, env, simTimeSec).stepIndex);
+  }, [simTimeSec, route, env]);
 
   const stateRef = useRef({
     envId,
@@ -298,7 +446,7 @@ export function InstrumentModel({
     emergencyType,
     activeHazard,
     explode: explodeUi,
-    walkProgress,
+    simClock,
     totalLevels,
   });
   stateRef.current = {
@@ -310,7 +458,7 @@ export function InstrumentModel({
     emergencyType,
     activeHazard,
     explode: explodeUi,
-    walkProgress,
+    simClock,
     totalLevels,
   };
 
@@ -320,7 +468,7 @@ export function InstrumentModel({
       setHazardId("__custom__");
       setEmergencyType((prev) => (prev === "none" ? "fire" : prev));
       setActiveStep(0);
-      setWalkProgress(0);
+      resetSim();
       setPlaying(true);
     },
     onDockGarage: (side: GarageDockSide) => {
@@ -340,7 +488,7 @@ export function InstrumentModel({
     scene.background = new THREE.Color(0xf0f1f3);
 
     const width = el.clientWidth || 680;
-    const height = 470;
+    let height = window.innerWidth >= 1060 ? 600 : 470;
     const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 220);
     camera.position.set(6.5, 4.8, 7.0);
 
@@ -1001,14 +1149,20 @@ export function InstrumentModel({
     };
 
     let lastOverlaySig = "";
-    let bluePts: THREE.Vector3[] = [];
-    let hazardBoxMesh: THREE.Mesh | null = null;
-    let smokePuffs: { mesh: THREE.Mesh; baseY: number; phase: number; ox: number; oz: number }[] = [];
-    let flameCore: THREE.Mesh | null = null;
-    let strobeMesh: THREE.Mesh | null = null;
-    let pulseRings: THREE.Mesh[] = [];
-    let crowdRing: THREE.Mesh | null = null;
-    let crowdQueueDots: THREE.InstancedMesh | null = null;
+    let lastOverlayRoute: SolvedRoute | null = null;
+    let lastOverlayEnv: EnvironmentConfig | null = null;
+
+    type SimTrace = {
+      poly: SimPoly;
+      mesh: THREE.Mesh | null;
+      tubular: number;
+    };
+    type SimScene = {
+      update: (t: number, now: number) => void;
+      cleanup: () => void;
+      layoutLabels: () => void;
+    };
+    let simScene: SimScene | null = null;
 
     const rebuildOverlays = () => {
       const {
@@ -1020,18 +1174,15 @@ export function InstrumentModel({
         explode,
         totalLevels: totL,
       } = stateRef.current;
-      const sig = `${curEnvId}|${curRoute.baselineNodeIds.join(",")}| ${curRoute.safeNodeIds.join(",")}| ${curEm}|${curHz.id}|${curHz.x.toFixed(2)}|${curHz.z.toFixed(2)}|${curHz.level}|${explode.toFixed(2)}|${totL}`;
-      if (sig === lastOverlaySig) return;
+      const sig = `${curEnvId}|${curEm}|${curHz.id}|${curHz.x.toFixed(2)}|${curHz.z.toFixed(2)}|${curHz.level}|${explode.toFixed(2)}|${totL}`;
+      if (sig === lastOverlaySig && lastOverlayRoute === curRoute && lastOverlayEnv === curEnv) return;
       lastOverlaySig = sig;
+      lastOverlayRoute = curRoute;
+      lastOverlayEnv = curEnv;
 
+      simScene?.cleanup();
+      simScene = null;
       disposeGroup(overlayGroup);
-      hazardBoxMesh = null;
-      smokePuffs = [];
-      flameCore = null;
-      strobeMesh = null;
-      pulseRings = [];
-      crowdRing = null;
-      crowdQueueDots = null;
 
       const nMap = Object.fromEntries(curEnv.nodes.map((n) => [n.id, n]));
       const toVec = (id: string, yOffset: number) => {
@@ -1040,158 +1191,601 @@ export function InstrumentModel({
         return new THREE.Vector3(n.x, getLevelY(curEnvId, n.level, explode, totL) + yOffset, n.z);
       };
 
-      if (curRoute.baselineNodeIds.length >= 2) {
-        const redPts = curRoute.baselineNodeIds.map((id) => toVec(id, 0.2));
-        const offsetRed = redPts.map((p) => new THREE.Vector3(p.x + 0.06, p.y, p.z + 0.06));
-        const redCurve = new THREE.CatmullRomCurve3(offsetRed, false, "catmullrom", 0.08);
-        const redTube = new THREE.Mesh(
-          new THREE.TubeGeometry(redCurve, Math.max(24, offsetRed.length * 10), 0.032, 8, false),
-          redRouteMat,
-        );
-        overlayGroup.add(redTube);
+      const S = Math.max(0.95, venueCameraFactor(curEnvId, totL, explode) * 0.82);
+      const emergency = curEm !== "none";
+      const timeline = curRoute.timeline;
+      const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+      const hz = V(curHz.x, getLevelY(curEnvId, curHz.level, explode, totL) + 0.12, curHz.z);
+      const ownedTextures: THREE.Texture[] = [];
 
-        // 3D Crowd-Flood Bottleneck Cluster along the Red Line right before the blockage
-        if (curEm !== "none" && offsetRed.length >= 2) {
-          const hzVec = new THREE.Vector3(
-            curHz.x,
-            getLevelY(curEnvId, curHz.level, explode, totL) + 0.14,
-            curHz.z,
-          );
-          let nearestIdx = 0;
-          let nearestDist = Infinity;
-          offsetRed.forEach((pt, i) => {
-            const d = pt.distanceTo(hzVec);
-            if (d < nearestDist) {
-              nearestDist = d;
-              nearestIdx = i;
-            }
-          });
-          const anchorPt = offsetRed[nearestIdx];
-          const prevPt = offsetRed[Math.max(0, nearestIdx - 1)];
-          const dirBack = new THREE.Vector3().subVectors(prevPt, anchorPt);
-          if (dirBack.lengthSq() < 0.001) dirBack.set(0.35, 0, 0.35);
-          dirBack.normalize();
+      const basic = (color: number, opacity = 1) =>
+        new THREE.MeshBasicMaterial({
+          color,
+          transparent: true,
+          opacity,
+          depthTest: false,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          toneMapped: false,
+        });
 
-          const queueOrigin = anchorPt.clone().addScaledVector(dirBack, 0.28);
-          const ringGeo = new THREE.RingGeometry(0.18, 0.34, 24);
-          const ringMat = new THREE.MeshBasicMaterial({
-            color: 0xd97706,
-            transparent: true,
-            opacity: 0.72,
-            side: THREE.DoubleSide,
-          });
-          crowdRing = new THREE.Mesh(ringGeo, ringMat);
-          crowdRing.rotation.x = -Math.PI / 2;
-          crowdRing.position.set(queueOrigin.x, queueOrigin.y + 0.02, queueOrigin.z);
-          overlayGroup.add(crowdRing);
+      const addMesh = (
+        parent: THREE.Object3D,
+        geometry: THREE.BufferGeometry,
+        material: THREE.Material,
+        x = 0, y = 0, z = 0,
+        order = 20,
+      ) => {
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.position.set(x, y, z);
+        mesh.renderOrder = order;
+        mesh.frustumCulled = false;
+        parent.add(mesh);
+        return mesh;
+      };
 
-          const dotCount = 16;
-          const dotGeo = new THREE.SphereGeometry(0.044, 8, 8);
-          const dotMat = new THREE.MeshStandardMaterial({
-            color: 0xd97706,
-            roughness: 0.45,
-          });
-          const dots = new THREE.InstancedMesh(dotGeo, dotMat, dotCount);
-          const dMat = new THREE.Matrix4();
-          const sideVec = new THREE.Vector3(-dirBack.z, 0, dirBack.x).normalize();
-          for (let i = 0; i < dotCount; i++) {
-            const row = Math.floor(i / 4);
-            const col = (i % 4) - 1.5;
-            const px = queueOrigin.x + dirBack.x * (row * 0.13) + sideVec.x * (col * 0.095);
-            const py = queueOrigin.y + 0.06 + (row * 0.015);
-            const pz = queueOrigin.z + dirBack.z * (row * 0.13) + sideVec.z * (col * 0.095);
-            dMat.makeTranslation(px, py, pz);
-            dots.setMatrixAt(i, dMat);
-          }
-          dots.instanceMatrix.needsUpdate = true;
-          overlayGroup.add(dots);
-          crowdQueueDots = dots;
+      const labels: THREE.Sprite[] = [];
+      const makeLabel = (text: string, bg: string, parent: THREE.Object3D, width = 1.65) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 512;
+        canvas.height = 112;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.fillStyle = bg;
+          ctx.beginPath();
+          ctx.roundRect(4, 4, 504, 104, 18);
+          ctx.fill();
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 5;
+          ctx.stroke();
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "700 43px Geist, Arial, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(text, 256, 58, 480);
         }
-      }
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        ownedTextures.push(texture);
+        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: texture,
+          transparent: true,
+          depthTest: false,
+          depthWrite: false,
+          toneMapped: false,
+        }));
+        sprite.scale.set(width * S, width * S * 112 / 512, 1);
+        sprite.renderOrder = 40;
+        sprite.frustumCulled = false;
+        sprite.userData.labelWidth = width;
+        labels.push(sprite);
+        parent.add(sprite);
+        return sprite;
+      };
 
-      if (curRoute.safeNodeIds.length >= 2) {
-        bluePts = curRoute.safeNodeIds.map((id) => toVec(id, 0.14));
-        const blueCurve = new THREE.CatmullRomCurve3(bluePts, false, "catmullrom", 0.08);
-        const blueTube = new THREE.Mesh(
-          new THREE.TubeGeometry(blueCurve, Math.max(28, bluePts.length * 12), 0.048, 10, false),
-          blueRouteMat,
-        );
-        overlayGroup.add(blueTube);
-      } else {
-        bluePts = [toVec(curRoute.targetNodeId, 0.14)];
-      }
+      // Emergency depictions are rendered above the floor slabs so the incident
+      // remains visible from the default camera, including inside tall towers.
+      const hazardFx = new THREE.Group();
+      hazardFx.position.copy(hz);
+      hazardFx.scale.setScalar(S * 0.88);
+      overlayGroup.add(hazardFx);
+      hazardFx.visible = emergency;
 
-      if (curEm !== "none") {
-        const [sx, sy, sz] = curHz.size;
-        const hzY = getLevelY(curEnvId, curHz.level, explode, totL) + 0.06;
-        const hzMesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), hazardMat);
-        hzMesh.position.set(curHz.x, hzY + sy / 2, curHz.z);
-        addEdges(hzMesh, curEm === "structural" ? 0xd97706 : curEm === "medical" ? 0x1d4ed8 : 0xdc2626, 0.9);
-        overlayGroup.add(hzMesh);
-        hazardBoxMesh = hzMesh;
+      const flames: { mesh: THREE.Mesh; phase: number; height: number }[] = [];
+      const smoke: { mesh: THREE.Mesh; phase: number; index: number }[] = [];
+      const rings: THREE.Mesh[] = [];
+      let beacon: THREE.Mesh | null = null;
+      let medicalCross: THREE.Group | null = null;
+
+      const flatRing = (parent: THREE.Object3D, inner: number, outer: number, color: number, opacity: number, y = 0.03) => {
+        const ring = addMesh(parent, new THREE.RingGeometry(inner, outer, 48), basic(color, opacity), 0, y, 0, 19);
+        ring.rotation.x = -Math.PI / 2;
+        return ring;
+      };
+
+      if (emergency) {
+        const baseColor = curEm === "structural" ? 0xd97706 : curEm === "medical" ? 0x059669 : 0xdc2626;
+        flatRing(hazardFx, 0, 0.72, baseColor, 0.23, 0.01);
+        flatRing(hazardFx, 0.66, 0.76, baseColor, 0.95, 0.025);
 
         if (curEm === "fire") {
-          const flameMat = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.92 });
-          flameCore = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.62, 7), flameMat);
-          flameCore.position.set(curHz.x, hzY + 0.31, curHz.z);
-          overlayGroup.add(flameCore);
+          const tongues = [
+            [0, 0, 0.43, 1.35],
+            [-0.32, 0.08, 0.29, 0.91],
+            [0.31, -0.04, 0.30, 1.02],
+            [0.08, 0.30, 0.25, 0.76],
+            [-0.08, -0.29, 0.26, 0.88],
+          ];
+          tongues.forEach(([x, z, r, h], i) => {
+            const layers = [
+              { color: 0xef4444, r: 1, h: 1, z: 0 },
+              { color: 0xf97316, r: 0.72, h: 0.76, z: 0.025 },
+              { color: 0xfde047, r: 0.40, h: 0.48, z: 0.05 },
+            ];
+            layers.forEach((layer, li) => {
+              const geo = new THREE.ConeGeometry(r * layer.r, h * layer.h, 12, 3);
+              geo.translate(0, (h * layer.h) / 2, 0);
+              const flame = addMesh(hazardFx, geo, basic(layer.color, 0.96), x, 0.02, z + layer.z, 21 + li);
+              flames.push({ mesh: flame, phase: i * 1.7 + li * 0.4, height: h });
+            });
+          });
 
-          const smokeMat = new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.95, transparent: true, opacity: 0.44, depthWrite: false });
-          for (let i = 0; i < 5; i++) {
-            const puff = new THREE.Mesh(new THREE.SphereGeometry(0.18 + i * 0.035, 10, 10), smokeMat);
-            const ox = Math.cos(i * 1.4) * 0.14;
-            const oz = Math.sin(i * 1.4) * 0.14;
-            puff.position.set(curHz.x + ox, hzY + 0.38 + i * 0.24, curHz.z + oz);
-            overlayGroup.add(puff);
-            smokePuffs.push({ mesh: puff, baseY: hzY + 0.3, phase: i * 0.2, ox, oz });
-          }
-
-          strobeMesh = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 10), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-          strobeMesh.position.set(curHz.x, hzY + sy + 0.26, curHz.z);
-          overlayGroup.add(strobeMesh);
-        } else if (curEm === "threat") {
-          for (let r = 0; r < 2; r++) {
-            const ring = new THREE.Mesh(
-              new THREE.RingGeometry(0.32, 0.44, 32),
-              new THREE.MeshBasicMaterial({ color: r === 0 ? 0xdc2626 : 0xf59e0b, transparent: true, opacity: 0.78, side: THREE.DoubleSide }),
+          for (let i = 0; i < 11; i++) {
+            const puff = addMesh(
+              hazardFx,
+              new THREE.IcosahedronGeometry(0.27, 2),
+              basic(i % 3 === 0 ? 0x374151 : i % 3 === 1 ? 0x4b5563 : 0x6b7280, 0.72),
+              0, 1, 0, 20,
             );
-            ring.rotation.x = -Math.PI / 2;
-            ring.position.set(curHz.x, hzY + 0.08 + r * 0.03, curHz.z);
-            overlayGroup.add(ring);
-            pulseRings.push(ring);
+            smoke.push({ mesh: puff, phase: i / 11, index: i });
           }
-          strobeMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
-          strobeMesh.position.set(curHz.x, hzY + sy + 0.24, curHz.z);
-          overlayGroup.add(strobeMesh);
+
+          addMesh(hazardFx, new THREE.CylinderGeometry(0.035, 0.035, 0.7, 8), basic(0x991b1b), 0.72, 0.35, 0.15, 24);
+          beacon = addMesh(hazardFx, new THREE.SphereGeometry(0.12, 16, 16), basic(0xff1f1f), 0.72, 0.76, 0.15, 26);
+          rings.push(flatRing(hazardFx, 0.78, 0.88, 0xef4444, 0.8));
+        } else if (curEm === "threat") {
+          for (let i = 0; i < 3; i++) {
+            rings.push(flatRing(hazardFx, 0.88, 1.0, i % 2 === 0 ? 0xdc2626 : 0xf59e0b, 0.9, 0.04 + i * 0.015));
+          }
+          addMesh(hazardFx, new THREE.CylinderGeometry(0.06, 0.12, 1.15, 10), basic(0x991b1b, 0.9), 0, 0.57, 0, 22);
+          beacon = addMesh(hazardFx, new THREE.OctahedronGeometry(0.36, 0), basic(0xdc2626), 0, 1.3, 0, 25);
+          for (let i = 0; i < 8; i++) {
+            const a = (i / 8) * Math.PI * 2;
+            addMesh(hazardFx, new THREE.CylinderGeometry(0.055, 0.075, 0.38, 8), basic(0xdc2626), Math.cos(a) * 0.72, 0.19, Math.sin(a) * 0.72, 23);
+          }
         } else if (curEm === "structural") {
-          const debrisMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 });
-          const barrierMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45 });
-          for (const [dx, dz, rot] of [[-0.18, -0.1, 0.4], [0.16, 0.12, -0.5], [0, 0.04, 0.9]]) {
-            const blk = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 0.2), debrisMat);
-            blk.position.set(curHz.x + dx, hzY + 0.1, curHz.z + dz);
-            blk.rotation.set(rot * 0.4, rot, rot * 0.3);
-            overlayGroup.add(blk);
+          for (let i = 0; i < 9; i++) {
+            const a = i * 2.399;
+            const r = 0.12 + (i % 4) * 0.13;
+            const debris = addMesh(
+              hazardFx,
+              new THREE.DodecahedronGeometry(0.18 + (i % 3) * 0.07, 0),
+              basic(i % 2 ? 0x57534e : 0x78716c, 0.97),
+              Math.cos(a) * r, 0.15 + (i % 3) * 0.08, Math.sin(a) * r, 22,
+            );
+            debris.rotation.set(i * 0.7, i * 1.1, i * 0.3);
           }
-          const bar = new THREE.Mesh(new THREE.BoxGeometry(sx * 0.95, 0.14, 0.08), barrierMat);
-          bar.position.set(curHz.x, hzY + 0.26, curHz.z);
-          overlayGroup.add(bar);
+          for (const x of [-0.65, 0.65]) {
+            addMesh(hazardFx, new THREE.BoxGeometry(0.1, 0.95, 0.12), basic(0x292524), x, 0.47, 0.35, 23);
+          }
+          for (let row = 0; row < 2; row++) {
+            for (let i = 0; i < 6; i++) {
+              addMesh(
+                hazardFx,
+                new THREE.BoxGeometry(0.25, 0.23, 0.14),
+                basic(i % 2 ? 0x1f2937 : 0xf59e0b),
+                -0.625 + i * 0.25, 0.48 + row * 0.32, 0.36, 24,
+              );
+            }
+          }
+          beacon = addMesh(hazardFx, new THREE.SphereGeometry(0.15, 14, 14), basic(0xf59e0b), 0.65, 1.08, 0.35, 26);
         } else if (curEm === "medical") {
-          const crossMat = new THREE.MeshBasicMaterial({ color: 0xdc2626 });
-          const cH = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.12), crossMat);
-          cH.position.set(curHz.x, hzY + 0.32, curHz.z);
-          const cV = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.42, 0.12), crossMat);
-          cV.position.set(curHz.x, hzY + 0.32, curHz.z);
-          overlayGroup.add(cH, cV);
-          const ring = new THREE.Mesh(
-            new THREE.RingGeometry(0.36, 0.46, 32),
-            new THREE.MeshBasicMaterial({ color: 0x1d4ed8, transparent: true, opacity: 0.72, side: THREE.DoubleSide }),
+          medicalCross = new THREE.Group();
+          medicalCross.position.y = 0.85;
+          hazardFx.add(medicalCross);
+          addMesh(medicalCross, new THREE.CylinderGeometry(0.53, 0.53, 0.08, 32).rotateX(Math.PI / 2), basic(0xffffff), 0, 0, -0.03, 24);
+          addMesh(medicalCross, new THREE.BoxGeometry(0.76, 0.25, 0.16), basic(0xdc2626), 0, 0, 0.03, 25);
+          addMesh(medicalCross, new THREE.BoxGeometry(0.25, 0.76, 0.16), basic(0xdc2626), 0, 0, 0.03, 25);
+          addMesh(hazardFx, new THREE.CylinderGeometry(0.05, 0.12, 0.5, 10), basic(0x059669), 0, 0.25, 0, 22);
+          rings.push(flatRing(hazardFx, 0.78, 0.9, 0x10b981, 0.9));
+          rings.push(flatRing(hazardFx, 0.78, 0.9, 0x2563eb, 0.8));
+        }
+
+        const names: Record<string, string> = {
+          fire: "FIRE / SMOKE",
+          threat: "ACTIVE THREAT",
+          structural: "STRUCTURAL BLOCKAGE",
+          medical: "MEDICAL EMERGENCY",
+        };
+        const label = makeLabel(names[curEm] ?? "EMERGENCY", curEm === "structural" ? "#B45309" : curEm === "medical" ? "#047857" : "#B91C1C", hazardFx, 1.85);
+        // Parent is already scaled, so convert label to local units.
+        label.scale.divideScalar(S);
+        label.position.set(0, curEm === "fire" ? 2.75 : 1.85, 0);
+      }
+
+      // Build the visual journeys from the existing solved routes.
+      const redBase = curRoute.baselineNodeIds.map((id) => toVec(id, 0.22));
+      const blueBase = curRoute.safeNodeIds.map((id) => toVec(id, 0.22));
+      if (!redBase.length) redBase.push(toVec(curRoute.targetNodeId, 0.22));
+      if (!blueBase.length) blueBase.push(toVec(curRoute.targetNodeId, 0.22));
+
+      const redOffset = V(0.055 * S, 0.015, 0.055 * S);
+      const blueOffset = V(-0.055 * S, 0.035, -0.055 * S);
+      const redPts = redBase.map((p) => p.clone().add(redOffset));
+      let bluePts = blueBase.map((p) => p.clone().add(blueOffset));
+      const hazardRoute = hz.clone().add(V(0, 0.12, 0));
+
+      const horizontalUnit = (v: THREE.Vector3, fallback = V(1, 0, 0)) => {
+        const out = V(v.x, 0, v.z);
+        return out.lengthSq() > 0.0001 ? out.normalize() : fallback.clone();
+      };
+
+      const baseRedPoly = makeSimPoly(redPts);
+      let approach = baseRedPoly;
+      let wander = makeSimPoly([redPts[redPts.length - 1]]);
+      let exit = makeSimPoly([redPts[redPts.length - 1]]);
+      let blockPoint = hazardRoute.clone();
+
+      if (emergency) {
+        const near = simClosest(baseRedPoly, hazardRoute);
+        const prefix = simSlice(baseRedPoly, 0, near.fraction);
+        const before = prefix[prefix.length - 1];
+        let away = horizontalUnit(before.clone().sub(hazardRoute), horizontalUnit(redPts[0].clone().sub(hazardRoute), V(0.7, 0, 0.7)));
+
+        // If the baseline never approaches the incident, bring the red walker
+        // to the actual emergency before it discovers the blockage.
+        blockPoint = hazardRoute.clone().addScaledVector(away, 0.48 * S);
+        const approachPts = [...prefix, blockPoint.clone()];
+        approach = makeSimPoly(approachPts);
+
+        const backFraction = approach.length > 0 ? Math.max(0.25, 1 - (1.25 * S) / approach.length) : 0;
+        const back = simSlice(approach, 1, Math.min(0.8, backFraction));
+        const backPoint = back[back.length - 1].clone();
+        away = horizontalUnit(backPoint.clone().sub(hazardRoute), away);
+        const perp = V(-away.z, 0, away.x);
+        const w1 = backPoint.clone().addScaledVector(perp, 0.65 * S).addScaledVector(away, 0.18 * S);
+        const w2 = backPoint.clone().addScaledVector(perp, -0.30 * S).addScaledVector(away, 0.48 * S);
+        const w3 = backPoint.clone().addScaledVector(perp, 0.85 * S).addScaledVector(away, 0.55 * S);
+        wander = makeSimPoly([...back, w1, w2, w3]);
+
+        // Make the blue route visibly diverge away from the incident.
+        const bluePoly0 = makeSimPoly(bluePts);
+        const redStartDir = horizontalUnit(simPoint(approach, Math.min(1, 0.8 * S / Math.max(0.001, approach.length))).sub(redPts[0]));
+        const blueStartDir = horizontalUnit(simPoint(bluePoly0, Math.min(1, 0.8 * S / Math.max(0.001, bluePoly0.length))).sub(bluePts[0]));
+        const startsTogether = redStartDir.dot(blueStartDir) > 0.75;
+
+        const detourBlue: THREE.Vector3[] = [bluePts[0].clone()];
+        for (let i = 1; i < bluePts.length; i++) {
+          const a = bluePts[i - 1];
+          const b = bluePts[i];
+          const seg = makeSimPoly([a, b]);
+          const c = simClosest(seg, hazardRoute);
+          if (c.point.distanceTo(hazardRoute) < 0.65 * S) {
+            const dir = horizontalUnit(b.clone().sub(a), V(1, 0, 0));
+            let side = V(-dir.z, 0, dir.x);
+            const startAway = bluePts[0].clone().sub(hazardRoute);
+            if (side.dot(startAway) < 0) side.negate();
+            const p1 = hazardRoute.clone().addScaledVector(side, 1.05 * S).addScaledVector(dir, -0.55 * S);
+            const p2 = hazardRoute.clone().addScaledVector(side, 1.05 * S).addScaledVector(dir, 0.55 * S);
+            p1.y = c.point.y;
+            p2.y = c.point.y;
+            detourBlue.push(p1, p2);
+          }
+          detourBlue.push(b.clone());
+        }
+        bluePts = detourBlue;
+
+        if (startsTogether && bluePts.length > 1) {
+          const start = bluePts[0];
+          let awayStart = horizontalUnit(start.clone().sub(hazardRoute), V(0, 0, 1));
+          let side = V(-redStartDir.z, 0, redStartDir.x);
+          if (side.dot(awayStart) < 0) side.negate();
+          awayStart = side.multiplyScalar(0.85).addScaledVector(awayStart, 0.35).normalize();
+          const first = start.clone().addScaledVector(awayStart, 0.95 * S);
+          const bp = makeSimPoly(bluePts);
+          const joinFraction = Math.min(0.65, (2.1 * S) / Math.max(0.001, bp.length));
+          const second = simPoint(bp, joinFraction).addScaledVector(awayStart, 0.65 * S);
+          bluePts = [start.clone(), first, second, ...simSlice(bp, joinFraction, 1)];
+        }
+
+        const redDest = redPts[redPts.length - 1];
+        const blueDest = bluePts[bluePts.length - 1];
+        const wanderEnd = wander.points[wander.points.length - 1];
+        const sameDest = redDest.distanceTo(blueDest) < 0.4 * S;
+
+        if (sameDest) {
+          const bp = makeSimPoly(bluePts);
+          // Join the latter part of the clear route, avoiding a return through the hazard.
+          let bestF = 0.7;
+          let bestScore = Infinity;
+          for (let i = 0; i <= 20; i++) {
+            const f = 0.45 + (i / 20) * 0.5;
+            const p = simPoint(bp, f);
+            const connection = makeSimPoly([wanderEnd, p]);
+            const clearance = simClosest(connection, hazardRoute).point.distanceTo(hazardRoute);
+            const score = wanderEnd.distanceTo(p) + (clearance < 0.65 * S ? 20 : 0);
+            if (score < bestScore) {
+              bestScore = score;
+              bestF = f;
+            }
+          }
+          exit = makeSimPoly([wanderEnd.clone(), ...simSlice(bp, bestF, 1).map((p) => p.add(V(0.12 * S, 0, 0.12 * S)))]);
+        } else {
+          const tailStart = Math.min(1, Math.max(near.fraction, 0.5));
+          const tail = simSlice(baseRedPoly, tailStart, 1).filter((p) => p.distanceTo(hazardRoute) > 0.7 * S);
+          const sidePoint = wanderEnd.clone().addScaledVector(
+            horizontalUnit(wanderEnd.clone().sub(hazardRoute)),
+            0.45 * S,
           );
-          ring.rotation.x = -Math.PI / 2;
-          ring.position.set(curHz.x, hzY + 0.08, curHz.z);
-          overlayGroup.add(ring);
-          pulseRings.push(ring);
+          exit = makeSimPoly([wanderEnd.clone(), sidePoint, ...tail, redDest.clone()]);
         }
       }
+
+      const bluePoly = makeSimPoly(bluePts);
+
+      const makeTrace = (poly: SimPoly, color: number, ghost = false): SimTrace => {
+        if (poly.length < 0.001) return { poly, mesh: null, tubular: 0 };
+        const tubular = Math.max(48, Math.min(240, Math.ceil(poly.length * 24)));
+        const radius = (ghost ? 0.018 : 0.052) * Math.max(1, S * 0.78);
+        const material = basic(color, ghost ? 0.16 : 0.96);
+        const mesh = addMesh(
+          overlayGroup,
+          new THREE.TubeGeometry(new SimCurve(poly), tubular, radius, 8, false),
+          material,
+          0, 0, 0,
+          ghost ? 10 : 16,
+        );
+        if (!ghost) mesh.geometry.setDrawRange(0, 0);
+        return { poly, mesh, tubular };
+      };
+
+      const setTrace = (trace: SimTrace, fraction: number) => {
+        if (!trace.mesh) return;
+        const f = Math.max(0, Math.min(1, fraction));
+        trace.mesh.visible = f > 0;
+        const segments = Math.ceil(f * trace.tubular);
+        trace.mesh.geometry.setDrawRange(0, segments * 8 * 6);
+      };
+
+      const redPhases = emergency ? [approach, wander, exit] : [baseRedPoly];
+      redPhases.forEach((p) => makeTrace(p, 0xdc2626, true));
+      makeTrace(bluePoly, 0x1d4ed8, true);
+      const redTraces = redPhases.map((p) => makeTrace(p, 0xef233c));
+      const blueTrace = makeTrace(bluePoly, 0x1d4ed8);
+
+      // Destination markers.
+      const muster = new THREE.Group();
+      muster.position.copy(bluePts[bluePts.length - 1]);
+      overlayGroup.add(muster);
+      const musterDisc = flatRing(muster, 0, 0.30 * S, 0x10b981, 0.35, 0.01);
+      const musterRing = flatRing(muster, 0.27 * S, 0.36 * S, 0x059669, 1, 0.02);
+      void musterDisc;
+      const musterLabel = makeLabel("MUSTER", "#047857", muster, 0.85);
+      musterLabel.position.y = -0.02;
+      musterLabel.position.z = 0.55 * S;
+
+      const makeWalker = (color: number, text: string, labelY: number) => {
+        const group = new THREE.Group();
+        overlayGroup.add(group);
+        const coreMat = basic(color, 1);
+        const haloMat = basic(color, 0.25);
+        const outline = addMesh(group, new THREE.SphereGeometry(0.205 * S, 20, 20), basic(0xffffff, 0.95), 0, 0, 0, 29);
+        const core = addMesh(group, new THREE.SphereGeometry(0.16 * S, 20, 20), coreMat, 0, 0, 0, 30);
+        const halo = addMesh(group, new THREE.SphereGeometry(0.31 * S, 20, 20), haloMat, 0, 0, 0, 28);
+        void outline;
+        const label = makeLabel(text, "#" + color.toString(16).padStart(6, "0"), group, 1.55);
+        label.position.y = labelY * S;
+        const trail: THREE.Mesh[] = [];
+        for (let i = 0; i < 4; i++) {
+          trail.push(addMesh(overlayGroup, new THREE.SphereGeometry((0.105 - i * 0.018) * S, 10, 10), basic(color, 0.65 - i * 0.12), 0, 0, 0, 27));
+        }
+        return { group, core, coreMat, halo, haloMat, label, trail };
+      };
+
+      const redWalker = makeWalker(0xdc2626, "WITHOUT PIERCE", 0.48);
+      const blueWalker = makeWalker(0x1d4ed8, "WITH PIERCE", 0.90);
+      const safeLabel = makeLabel("SAFE AT MUSTER", "#047857", blueWalker.group, 1.55);
+      safeLabel.position.y = 0.90 * S;
+      safeLabel.visible = false;
+
+      // Crowd-flood bottleneck, visible only while the red walker is stalled.
+      const crowd = new THREE.Group();
+      crowd.position.copy(blockPoint);
+      overlayGroup.add(crowd);
+      const crowdRing = flatRing(crowd, 0.48 * S, 0.59 * S, 0xd97706, 0.95, 0.02);
+      const crowdFill = flatRing(crowd, 0, 0.55 * S, 0xf59e0b, 0.25, 0.01);
+      void crowdFill;
+      const crowdBack = horizontalUnit(simPoint(approach, 0.85).sub(blockPoint), V(1, 0, 0));
+      const crowdSide = V(-crowdBack.z, 0, crowdBack.x);
+      const crowdDots: THREE.Mesh[] = [];
+      for (let i = 0; i < 18; i++) {
+        const row = Math.floor(i / 5);
+        const col = (i % 5) - 2;
+        const p = crowdBack.clone().multiplyScalar((0.12 + row * 0.19) * S)
+          .addScaledVector(crowdSide, col * 0.17 * S);
+        crowdDots.push(addMesh(
+          crowd,
+          new THREE.SphereGeometry(0.075 * S, 10, 10),
+          basic(i % 3 === 0 ? 0xdc2626 : 0xf59e0b, 0.96),
+          p.x, 0.08 * S, p.z, 26,
+        ));
+      }
+      const crowdLabel = makeLabel("CROWD BOTTLENECK", "#B45309", crowd, 1.85);
+      crowdLabel.position.set(0, -0.05, 0);
+      crowdLabel.position.y = 1.0 * S;
+      crowd.visible = false;
+
+      const redEvents = timeline.redEvents;
+      const blockEvent = redEvents.find((e) => e.kind === "blockage");
+      const wanderEvent = redEvents.find((e) => e.kind === "wander");
+      const exitEvent = redEvents.find((e) => e.id === "r-exit");
+      const alarmEvent = redEvents.find((e) => e.id === "r-alarm");
+
+      type Sample = { pos: THREE.Vector3; poly: SimPoly; f: number };
+      const sampleRed = (t: number): Sample => {
+        if (!emergency || !blockEvent || !wanderEvent || !exitEvent) {
+          const f = Math.max(0, Math.min(1, t / Math.max(1, timeline.withoutPierceSec)));
+          return { pos: simPoint(baseRedPoly, f), poly: baseRedPoly, f };
+        }
+        const alarmEnd = alarmEvent?.endSec ?? 0;
+        if (t < blockEvent.startSec) {
+          const f = Math.max(0, Math.min(1, (t - alarmEnd) / Math.max(1, blockEvent.startSec - alarmEnd)));
+          return { pos: simPoint(approach, f), poly: approach, f };
+        }
+        if (t < wanderEvent.startSec) {
+          return { pos: simPoint(approach, 1), poly: approach, f: 1 };
+        }
+        if (t < wanderEvent.endSec) {
+          const f = (t - wanderEvent.startSec) / Math.max(1, wanderEvent.durationSec);
+          return { pos: simPoint(wander, f), poly: wander, f };
+        }
+        const f = Math.max(0, Math.min(1, (t - exitEvent.startSec) / Math.max(1, exitEvent.durationSec)));
+        return { pos: simPoint(exit, f), poly: exit, f };
+      };
+      const sampleBlue = (t: number): Sample => {
+        const f = Math.max(0, Math.min(1, t / Math.max(1, timeline.withPierceSec)));
+        return { pos: simPoint(bluePoly, f), poly: bluePoly, f };
+      };
+
+      const updateWalker = (
+        walker: ReturnType<typeof makeWalker>,
+        sample: Sample,
+        t: number,
+        now: number,
+      ) => {
+        walker.group.position.copy(sample.pos);
+        walker.group.position.y += 0.10 * S;
+        const pulse = reduced ? 0.5 : (Math.sin(now * 0.006) + 1) / 2;
+        walker.halo.scale.setScalar(1 + pulse * 0.22);
+        walker.trail.forEach((dot, i) => {
+          const distance = (i + 1) * 0.17 * S;
+          const f = sample.f - distance / Math.max(0.001, sample.poly.length);
+          dot.visible = t > 0 && f >= 0 && sample.poly.length > 0.001;
+          if (dot.visible) {
+            dot.position.copy(simPoint(sample.poly, f));
+            dot.position.y += 0.08 * S;
+          }
+        });
+      };
+
+      const update = (t: number, now: number) => {
+        const anim = reduced ? 0 : now;
+        if (emergency) {
+          for (const f of flames) {
+            const flicker = Math.sin(anim * 0.013 + f.phase);
+            f.mesh.scale.set(1 + flicker * 0.09, 1 + flicker * 0.19 + Math.sin(anim * 0.021 + f.phase) * 0.07, 1 - flicker * 0.06);
+            f.mesh.rotation.z = Math.sin(anim * 0.009 + f.phase) * 0.09;
+          }
+          for (const p of smoke) {
+            const cyc = (anim * 0.00032 + p.phase) % 1;
+            const a = p.index * 2.4;
+            p.mesh.position.set(
+              Math.cos(a) * (0.12 + cyc * 0.25) + cyc * 0.30,
+              0.95 + cyc * 1.45,
+              Math.sin(a) * (0.12 + cyc * 0.22),
+            );
+            p.mesh.scale.setScalar(0.65 + cyc * 1.15);
+            (p.mesh.material as THREE.MeshBasicMaterial).opacity = 0.58 * Math.sin(Math.PI * Math.min(1, cyc * 0.9 + 0.1));
+          }
+          rings.forEach((ring, i) => {
+            const cyc = (anim * 0.00075 + i / Math.max(1, rings.length)) % 1;
+            ring.scale.setScalar(curEm === "threat" ? 0.45 + cyc * 1.25 : 0.85 + cyc * 0.65);
+            (ring.material as THREE.MeshBasicMaterial).opacity = 0.95 * (1 - cyc * 0.75);
+          });
+          if (beacon) {
+            const on = reduced || Math.floor(anim / 240) % 2 === 0;
+            (beacon.material as THREE.MeshBasicMaterial).color.setHex(on ? 0xffffff : curEm === "structural" ? 0xf59e0b : 0xef4444);
+            beacon.scale.setScalar(on ? 1.25 : 0.85);
+          }
+          if (medicalCross) {
+            medicalCross.quaternion.copy(root.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(camera.quaternion));
+            medicalCross.scale.setScalar(1 + Math.sin(anim * 0.005) * 0.12);
+          }
+        }
+
+        const r = sampleRed(t);
+        const b = sampleBlue(t);
+        if (emergency && blockEvent && wanderEvent && exitEvent) {
+          setTrace(redTraces[0], t < blockEvent.startSec ? r.f : 1);
+          setTrace(redTraces[1], t < wanderEvent.startSec ? 0 : t < wanderEvent.endSec ? r.f : 1);
+          setTrace(redTraces[2], t < exitEvent.startSec ? 0 : r.f);
+        } else {
+          setTrace(redTraces[0], r.f);
+        }
+        setTrace(blueTrace, b.f);
+
+        updateWalker(redWalker, r, t, now);
+        updateWalker(blueWalker, b, t, now);
+
+        const safe = t >= timeline.withPierceSec;
+        blueWalker.coreMat.color.setHex(safe ? 0x059669 : 0x1d4ed8);
+        blueWalker.haloMat.color.setHex(safe ? 0x10b981 : 0x3b82f6);
+        blueWalker.label.visible = !safe;
+        safeLabel.visible = safe;
+        blueWalker.trail.forEach((dot) => {
+          (dot.material as THREE.MeshBasicMaterial).color.setHex(safe ? 0x059669 : 0x1d4ed8);
+          if (safe) dot.visible = false;
+        });
+        musterRing.scale.setScalar(safe && !reduced ? 1 + 0.18 * Math.sin(now * 0.006) : 1);
+
+        const current = timelineEventAt(redEvents, t);
+        const stalled = emergency && !!current && (current.kind === "blockage" || current.kind === "bottleneck") && t < timeline.withoutPierceSec;
+        crowd.visible = stalled;
+        if (stalled) {
+          const pulse = reduced ? 0 : Math.sin(now * 0.007);
+          crowdRing.scale.setScalar(1 + pulse * 0.16);
+          crowdDots.forEach((dot, i) => {
+            dot.position.y = (0.08 + (reduced ? 0 : Math.sin(now * 0.008 + i) * 0.018)) * S;
+          });
+        }
+      };
+
+      const layoutLabels = () => {
+        root.updateMatrixWorld(true);
+        camera.updateMatrixWorld(true);
+        const cw = renderer.domElement.clientWidth || 680;
+        const ch = renderer.domElement.clientHeight || 470;
+        const occupied: { x: number; y: number; w: number; h: number }[] = [];
+        for (const sprite of labels) {
+          let visible = true;
+          let obj: THREE.Object3D | null = sprite;
+          while (obj) {
+            if (!obj.visible) { visible = false; break; }
+            obj = obj.parent;
+          }
+          if (!visible) continue;
+
+          const world = sprite.getWorldPosition(new THREE.Vector3());
+          const projected = world.clone().project(camera);
+          const depth = -world.clone().applyMatrix4(camera.matrixWorldInverse).z;
+          const unitsPerPixel = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * Math.max(0.1, depth) / ch;
+          const compact = cw < 500 ? 0.82 : 1;
+          const pw = Math.round((sprite.userData.labelWidth as number) * 76 * compact);
+          const ph = Math.round(pw * 112 / 512);
+          const parentScale = sprite.parent ? sprite.parent.getWorldScale(new THREE.Vector3()).x : 1;
+          sprite.scale.set(pw * unitsPerPixel / parentScale, ph * unitsPerPixel / parentScale, 1);
+
+          const ax = (projected.x * 0.5 + 0.5) * cw;
+          const ay = (-projected.y * 0.5 + 0.5) * ch;
+          let chosen = { x: ax, y: ay };
+          const offsets = [0, -1, 1, -2, 2, -3, 3, -4, 4];
+          let found = false;
+          for (const o of offsets) {
+            const x = Math.max(pw / 2 + 4, Math.min(cw - pw / 2 - 4, ax));
+            const y = Math.max(ph / 2 + 4, Math.min(ch - ph / 2 - 4, ay + o * (ph + 3)));
+            const hit = occupied.some((r) =>
+              Math.abs(r.x - x) < (r.w + pw) / 2 + 3 &&
+              Math.abs(r.y - y) < (r.h + ph) / 2 + 2);
+            if (!hit) {
+              chosen = { x, y };
+              found = true;
+              break;
+            }
+          }
+          if (!found) chosen = {
+            x: Math.max(pw / 2 + 4, Math.min(cw - pw / 2 - 4, ax)),
+            y: Math.max(ph / 2 + 4, Math.min(ch - ph / 2 - 4, ay)),
+          };
+          occupied.push({ ...chosen, w: pw, h: ph });
+          sprite.center.set(0.5 - (chosen.x - ax) / pw, 0.5 + (chosen.y - ay) / ph);
+        }
+      };
+
+      simScene = {
+        update,
+        layoutLabels,
+        cleanup: () => {
+          const materials = new Set<THREE.Material>();
+          overlayGroup.traverse((obj) => {
+            const m = (obj as THREE.Mesh).material;
+            if (Array.isArray(m)) m.forEach((x) => materials.add(x));
+            else if (m) materials.add(m);
+          });
+          materials.forEach((m) => m.dispose());
+          ownedTextures.forEach((t) => t.dispose());
+        },
+      };
+      userGroup.visible = false;
 
       if (curRoute.partnerNodeId && nMap[curRoute.partnerNodeId]) {
         partnerGroup.position.copy(toVec(curRoute.partnerNodeId, 0.16));
@@ -1200,6 +1794,7 @@ export function InstrumentModel({
         partnerGroup.visible = false;
       }
     };
+
 
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2();
@@ -1215,7 +1810,7 @@ export function InstrumentModel({
 
     const renderFrame = (now: number, allowSpin: boolean) => {
       if (renderer.getContext().isContextLost()) return;
-      const { envId: curEnvId, explode, walkProgress: wp, totalLevels: totL, canvasTool: tool } = stateRef.current;
+      const { envId: curEnvId, explode, totalLevels: totL, canvasTool: tool } = stateRef.current;
 
       if (allowSpin && !draggingOrbit && !draggingGarage && tool === "orbit" && !reduced) {
         rotY += 0.0012;
@@ -1224,39 +1819,7 @@ export function InstrumentModel({
       rebuildFacility();
       rebuildOverlays();
 
-      if (hazardBoxMesh && !reduced) {
-        hazardMat.opacity = 0.22 + 0.1 * Math.sin(now * 0.005);
-        if (flameCore) flameCore.scale.set(1, 0.85 + 0.28 * Math.sin(now * 0.016), 1);
-        for (const p of smokePuffs) {
-          const cyc = (now * 0.00055 + p.phase) % 1;
-          p.mesh.position.y = p.baseY + cyc * 1.15;
-          p.mesh.scale.setScalar(0.75 + cyc * 0.7);
-        }
-        if (strobeMesh) strobeMesh.visible = Math.floor(now / 260) % 2 === 0;
-        pulseRings.forEach((ring, idx) => {
-          const cyc = (now * 0.0008 + idx * 0.5) % 1;
-          ring.scale.setScalar(0.75 + cyc * 1.45);
-        });
-        if (crowdRing) {
-          const pulse = 0.92 + 0.18 * Math.sin(now * 0.0045);
-          crowdRing.scale.setScalar(pulse);
-        }
-        if (crowdQueueDots) {
-          crowdQueueDots.position.y = Math.sin(now * 0.006) * 0.018;
-        }
-      }
-
-      if (bluePts.length >= 2) {
-        const totalSegs = bluePts.length - 1;
-        const scaled = Math.min(totalSegs - 0.0001, Math.max(0, wp * totalSegs));
-        const segIdx = Math.floor(scaled);
-        const t = scaled - segIdx;
-        userGroup.position.lerpVectors(bluePts[segIdx], bluePts[segIdx + 1], t);
-        userGroup.position.y += 0.06;
-      } else if (bluePts.length === 1) {
-        userGroup.position.copy(bluePts[0]);
-        userGroup.position.y += 0.06;
-      }
+      simScene?.update(stateRef.current.simClock.current, now);
 
       root.rotation.y = rotY;
       root.rotation.x = rotX;
@@ -1264,23 +1827,16 @@ export function InstrumentModel({
       // Auto-fit camera distance smoothly for 2F..100F supertalls and 3D..20D mega-vessels!
       const topHeight = getLevelY(curEnvId, Math.max(0, totL - 1), explode, totL);
       const targetY = curEnvId === "daycare" ? 0.35 : Math.max(0.7, topHeight * 0.48);
-      const baseDist =
-        curEnvId === "building"
-          ? Math.max(1.38, 1.1 + topHeight * 0.16)
-          : curEnvId === "ship"
-            ? Math.max(1.35, 1.05 + totL * 0.045)
-            : curEnvId === "hospital"
-              ? Math.max(1.22, 1.0 + topHeight * 0.12)
-              : curEnvId === "arena"
-                ? 1.25
-                : 1.1;
+      const baseDist = venueCameraFactor(curEnvId, totL, explode);
 
+      const narrowFit = camera.aspect < 1.4 ? Math.min(1.65, Math.sqrt(1.4 / Math.max(0.3, camera.aspect)) * 1.12) : 0.9;
       camera.position.set(
-        (6.0 * baseDist) / zoom,
-        (4.1 * baseDist) / zoom,
-        (6.4 * baseDist) / zoom,
+        (6.0 * baseDist * narrowFit) / zoom,
+        (4.1 * baseDist * narrowFit) / zoom,
+        (6.4 * baseDist * narrowFit) / zoom,
       );
       camera.lookAt(0, targetY, 0);
+      simScene?.layoutLabels();
       renderer.render(scene, camera);
     };
 
@@ -1412,6 +1968,7 @@ export function InstrumentModel({
 
     const resize = () => {
       const w = el.clientWidth || 680;
+      height = window.innerWidth >= 1060 ? 600 : 470;
       camera.aspect = w / height;
       camera.updateProjectionMatrix();
       renderer.setSize(w, height);
@@ -1431,6 +1988,7 @@ export function InstrumentModel({
 
     return () => {
       cancelAnimationFrame(raf);
+      simScene?.cleanup();
       io.disconnect();
       window.removeEventListener("resize", resize);
       renderer.domElement.removeEventListener("pointerdown", onDown);
@@ -1452,7 +2010,11 @@ export function InstrumentModel({
   // Always re-render WebGL immediately when any parametric state changes
   useEffect(() => {
     api.current?.renderNow?.();
-  }, [envId, facilityConfig, route, emergencyType, activeHazard, explodeUi, walkProgress]);
+  }, [envId, facilityConfig, route, emergencyType, activeHazard, explodeUi]);
+
+  useEffect(() => {
+    if (!playing) api.current?.renderNow?.();
+  }, [simTimeSec, playing]);
 
   const normalAlarm = useMemo(
     () => getNormalAlarms(envId, emergencyType, activeHazard.label),
@@ -1462,7 +2024,7 @@ export function InstrumentModel({
   const handleSelectStep = (idx: number) => {
     setPlaying(false);
     setActiveStep(idx);
-    if (route.steps.length > 0) setWalkProgress(idx / route.steps.length);
+    if (route.steps.length > 0) seekSim(deviceStepTime(route, env, idx));
   };
 
   const handleNextStep = () => {
@@ -1471,7 +2033,7 @@ export function InstrumentModel({
   };
 
   return (
-    <div className="panel">
+    <div className="panel" ref={panelRef}>
       {/* Top Header: Dedicated Venue Build or Multi-World Sandbox + 3 Pierce Capabilities */}
       <div className="panel-pad demo-top">
         <div>
@@ -1888,9 +2450,17 @@ export function InstrumentModel({
           </div>
 
           <div className="sim-hud">
-            <button className="btn btn-primary" type="button" onClick={() => setPlaying((p) => !p)}>
-              {playing ? "Pause Walk" : "Play Walk"}
-            </button>
+            <SimPlaybackControls
+              timeline={route.timeline}
+              simTimeSec={simTimeSec}
+              playing={playing}
+              onToggle={toggleSim}
+              onRestart={restartSim}
+            />
+            <div className="dt-scene-status" aria-live="off">
+              <span className="dt-red-text">● Without Pierce: {simTimeSec >= route.timeline.withoutPierceSec ? "Arrived" : conciseTimelineLabel(timelineEventAt(route.timeline.redEvents, simTimeSec)!)}</span>
+              <span className={simTimeSec >= route.timeline.withPierceSec ? "dt-green-text" : "dt-blue-text"}>● With Pierce: {simTimeSec >= route.timeline.withPierceSec ? "Safe at muster" : conciseTimelineLabel(timelineEventAt(route.timeline.blueEvents, simTimeSec)!)}</span>
+            </div>
             <button className="btn" type="button" onClick={handleNextStep}>
               Next Step
             </button>
@@ -1939,125 +2509,41 @@ export function InstrumentModel({
                 </div>
               </div>
 
-              <div className="evac-gantt">
-                <div className="evac-gantt-row">
-                  <div className="evac-gantt-label">
-                    <span className="gantt-dot gantt-dot-red" />
-                    <strong>Without Pierce</strong>
-                    <span className="mono">{formatDuration(route.timeline.withoutPierceSec)}</span>
-                  </div>
-                  <div className="evac-gantt-track" aria-label="Without Pierce proportional timeline">
-                    {route.timeline.redEvents.map((ev) => {
-                      const pct = (ev.durationSec / Math.max(1, route.timeline.withoutPierceSec)) * 100;
-                      return (
-                        <div
-                          key={ev.id}
-                          className={"gantt-seg gantt-seg-" + ev.kind}
-                          style={{
-                            width: `${Math.max(3, pct)}%`,
-                            background: segmentColor("red", ev.kind),
-                          }}
-                          title={`${formatMinSec(ev.startSec)}–${formatMinSec(ev.endSec)} · ${ev.title} (${formatDuration(ev.durationSec)})`}
-                        >
-                          {pct >= 11 ? <span className="mono">{formatDuration(ev.durationSec)}</span> : null}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
+              <StackedEvacuationTimeline
+                timeline={route.timeline}
+                simTimeSec={simTimeSec}
+                playing={playing}
+                onToggle={toggleSim}
+                onRestart={restartSim}
+                onSeek={seekSim}
+              />
+            </div>
 
-                <div className="evac-gantt-row">
-                  <div className="evac-gantt-label">
-                    <span className="gantt-dot gantt-dot-blue" />
-                    <strong>With Pierce</strong>
-                    <span className="mono">{formatDuration(route.timeline.withPierceSec)}</span>
-                  </div>
-                  <div className="evac-gantt-track" aria-label="With Pierce proportional timeline">
-                    {route.timeline.blueEvents.map((ev) => {
-                      const pct = (ev.durationSec / Math.max(1, route.timeline.withoutPierceSec)) * 100;
-                      return (
-                        <div
-                          key={ev.id}
-                          className={"gantt-seg gantt-seg-" + ev.kind}
-                          style={{
-                            width: `${Math.max(3, pct)}%`,
-                            background: segmentColor("blue", ev.kind),
-                          }}
-                          title={`${formatMinSec(ev.startSec)}–${formatMinSec(ev.endSec)} · ${ev.title} (${formatDuration(ev.durationSec)})`}
-                        >
-                          {pct >= 11 ? <span className="mono">{formatDuration(ev.durationSec)}</span> : null}
-                        </div>
-                      );
-                    })}
-                    {route.timeline.savedSec > 0 ? (
-                      <div
-                        className="gantt-seg gantt-seg-saved"
-                        style={{
-                          width: `${Math.max(6, (route.timeline.savedSec / Math.max(1, route.timeline.withoutPierceSec)) * 100)}%`,
-                        }}
-                        title={`Early arrival — ${formatDuration(route.timeline.savedSec)} saved`}
-                      >
-                        <span className="mono">−{formatDuration(route.timeline.savedSec)} saved</span>
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-
-                <div className="evac-gantt-legend">
-                  <span><i style={{ background: "#64748b" }} />Move / Stairs</span>
-                  <span><i style={{ background: "#dc2626" }} />Blockage &amp; Crowd-Flood Bottleneck</span>
-                  <span><i style={{ background: "#d97706" }} />Backtrack &amp; Wander</span>
-                  <span><i style={{ background: "#1d4ed8" }} />Pierce Clear Route</span>
-                  <span><i style={{ background: "#059669" }} />Early Arrival / Time Saved</span>
-                </div>
+            <div className="sim-devices" role="region" aria-label="Synchronized phone and responder device">
+              <div className="sim-devices-head">
+                <strong>What Each Device Sees at T+{formatMinSec(simTimeSec)}</strong>
+                <span>Synchronized with the evacuation timeline · Illustrative simulation</span>
               </div>
-
-              <div className="evac-tracks-grid">
-                <div className="evac-track-col evac-track-red">
-                  <div className="evac-track-title">
-                    <span>Red Track · Without Pierce (Normal Circumstances)</span>
-                    <strong className="mono">{formatDuration(route.timeline.withoutPierceSec)}</strong>
-                  </div>
-                  <ol className="evac-event-list">
-                    {route.timeline.redEvents.map((ev) => (
-                      <li key={ev.id} className={"evac-event-item evac-kind-" + ev.kind}>
-                        <div className="evac-event-top">
-                          <span className="evac-time mono">
-                            {formatMinSec(ev.startSec)} → {formatMinSec(ev.endSec)}
-                          </span>
-                          <span className={"evac-dur mono evac-dur-" + ev.kind}>
-                            +{formatDuration(ev.durationSec)}
-                          </span>
-                        </div>
-                        <div className="evac-event-name">{ev.title}</div>
-                        <div className="evac-event-detail">{ev.detail}</div>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-
-                <div className="evac-track-col evac-track-blue">
-                  <div className="evac-track-title">
-                    <span>Blue Track · With Pierce (Expedited Safe Route)</span>
-                    <strong className="mono">{formatDuration(route.timeline.withPierceSec)}</strong>
-                  </div>
-                  <ol className="evac-event-list">
-                    {route.timeline.blueEvents.map((ev) => (
-                      <li key={ev.id} className={"evac-event-item evac-blue-item evac-kind-" + ev.kind}>
-                        <div className="evac-event-top">
-                          <span className="evac-time mono">
-                            {formatMinSec(ev.startSec)} → {formatMinSec(ev.endSec)}
-                          </span>
-                          <span className="evac-dur mono evac-dur-blue">
-                            +{formatDuration(ev.durationSec)}
-                          </span>
-                        </div>
-                        <div className="evac-event-name">{ev.title}</div>
-                        <div className="evac-event-detail">{ev.detail}</div>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
+              <div className="sim-devices-grid">
+                <VirtualPhone
+                  route={route}
+                  activeStepIndex={deviceSnapshot(route, env, simTimeSec).stepIndex}
+                  onSelectStep={handleSelectStep}
+                  emergencyType={emergencyType}
+                  hazard={activeHazard}
+                  walkProgress={walkProgress}
+                  simTimeSec={simTimeSec}
+                  playing={playing}
+                  snapshot={deviceSnapshot(route, env, simTimeSec)}
+                />
+                <ResponderDevice
+                  route={route}
+                  env={env}
+                  emergencyType={emergencyType}
+                  hazard={activeHazard}
+                  simTimeSec={simTimeSec}
+                  playing={playing}
+                />
               </div>
             </div>
 
@@ -2120,16 +2606,6 @@ export function InstrumentModel({
           </div>
         </div>
 
-        <div className="demo-phone-col">
-          <VirtualPhone
-            route={route}
-            activeStepIndex={activeStep}
-            onSelectStep={handleSelectStep}
-            emergencyType={emergencyType}
-            hazard={activeHazard}
-            walkProgress={walkProgress}
-          />
-        </div>
       </div>
     </div>
   );
