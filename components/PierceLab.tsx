@@ -1,4 +1,5 @@
 "use client";
+import { CompactDisclaimer } from "@/components/CompactDisclaimer";
 import { EmergencyWriteup, PierceLegalDisclaimer } from "@/components/PierceLegalDisclaimer";
 import { EMERGENCY_FUNCTIONS, type EmergencyFunction } from "@/lib/pierceEmergencyList";
 import type { EmergencyIconId } from "@/lib/emergencyCatalog";
@@ -216,9 +217,9 @@ function VenueLab({ data, compact }: { data: SimFile; compact: boolean }) {
         <p className="muted"><StableText alternatives={scenario.keyframes.map((k) => k.caption)}>{sample.discrete.caption}</StableText></p>
         <p className="mono"><StableText alternatives={scenario.keyframes.map((k) => "Internet: " + (k.internet ?? ""))}>{"Internet: " + sample.discrete.internet}</StableText></p>
         {commandView ? (
-          <div className="disclaimer" style={{ borderColor: "rgba(34,211,238,.3)", color: "#a5f3fc", background: "rgba(34,211,238,.06)" }}>
-            Super Sky responder command view concept: operators see group status, open routes, and remaining uncertainty. Designed to assist responders and operators.
-          </div>
+          <CompactDisclaimer summary="Super Sky responder command view concept" title="Responder command view">
+            <p>Super Sky responder command view concept: operators see group status, open routes, and remaining uncertainty. Designed to assist responders and operators.</p>
+          </CompactDisclaimer>
         ) : null}
         {constellation ? (
           <p className="muted">Constellation concept: family and group reunification keeps authorized participants visible to one another during egress.</p>
@@ -473,12 +474,12 @@ function CuasLab({ data }: { data: SimFile }) {
 function DisclaimerBlock({ extra }: { extra: string[] }) {
   const items = useMemo(() => Array.from(new Set([...DISCLAIMERS, ...extra])), [extra]);
   return (
-    <div className="disclaimer">
+    <CompactDisclaimer summary="Simulation data and safety limits" title="Simulation data and safety disclaimer">
       {items.map((d) => (
-        <p key={d} style={{ margin: "0 0 8px" }}>{d}</p>
+        <p key={d}>{d}</p>
       ))}
-      <p style={{ margin: 0 }}>{ALERT_NOTICE}</p>
-      <p style={{ margin: "8px 0 0" }}>{PRODUCT_RULES.join(" ")}</p>
-    </div>
+      <p>{ALERT_NOTICE}</p>
+      <p>{PRODUCT_RULES.join(" ")}</p>
+    </CompactDisclaimer>
   );
 }

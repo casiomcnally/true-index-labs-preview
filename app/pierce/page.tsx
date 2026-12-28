@@ -1,3 +1,4 @@
+import { CompactDisclaimer } from "@/components/CompactDisclaimer";
 import Link from "next/link";
 import { PatentStrip } from "@/components/PatentStrip";
 import { ALERT_NOTICE, DISCLAIMERS, PRODUCT_RULES } from "@/lib/copy";
@@ -30,7 +31,7 @@ export default function PiercePage() {
             <h3>Product rules</h3>
             <ul>{PRODUCT_RULES.map((r) => <li key={r}>{r}</li>)}</ul>
             <p>{ALERT_NOTICE}</p>
-            <div className="disclaimer">{DISCLAIMERS.join(" ")}</div>
+            <CompactDisclaimer summary="Advisory simulation · Not a replacement for 911" title="Safety and simulation disclaimer"><p>{DISCLAIMERS.join(" ")}</p></CompactDisclaimer>
             <div className="hero-actions">
               <Link className="btn btn-primary" href="/lab">Open the simulation lab</Link>
             </div>

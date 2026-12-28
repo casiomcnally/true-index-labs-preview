@@ -1,3 +1,4 @@
+import { CompactDisclaimer } from "@/components/CompactDisclaimer";
 import benchmark from "@/lib/pierce-build36-benchmark.json";
 import field from "@/lib/pierce-build36-field.json";
 import { SimulatedDataNotice } from "@/components/PierceBuild36Gallery";
@@ -83,7 +84,11 @@ export function PierceBuild36Validation() {
             </div>
             <p className="b36-small">False deck changes in improved replay: {fmt(field.false_changes)}.</p>
           </details>
-          <p className="b36-small b36-detection-note">Anonymized field-test data, separate from the simulated benchmarks. Pierce is designed to assist responders and operators. Field-test results do not predict or assure the outcome of any real incident. No third-party affiliation or endorsement is implied. Always follow the vessel crew and the vessel&apos;s official emergency instructions.</p>
+          <CompactDisclaimer summary="Anonymized field-test data and limitations" title="Field-testing disclaimer">
+            <p>Anonymized field-test data, separate from the simulated benchmarks. Pierce is designed to assist responders and operators. Field-test results do not predict or assure the outcome of any real incident. No third-party affiliation or endorsement is implied. Always follow the vessel crew and the vessel&apos;s official emergency instructions.</p>
+            <p>The {fmt(field.sessions)} recording sessions and {fmt(field.hours)} summed recording hours cover the final analysis batch only.</p>
+            <ul>{[...field.final_limitations, ...field.replay_limitations].map((l) => <li key={l}>{l}</li>)}</ul>
+          </CompactDisclaimer>
         </div>
       </section>
     </>

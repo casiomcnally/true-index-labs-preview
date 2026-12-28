@@ -1,4 +1,5 @@
 "use client";
+import { CompactDisclaimer } from "@/components/CompactDisclaimer";
 
 import QRCode from "qrcode";
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
@@ -533,7 +534,7 @@ export function PierceLiveSimulator() {
                       <button type="button" aria-pressed={mode === "navigate"} onClick={() => setMode("navigate")}>Tap map to navigate</button>
                     </div>
                     <p className="ppl-small">In Navigate mode, selecting a destination returns to Normal.</p>
-                    <p className="ppl-apple">Pending final Apple approval, the app will… deliver authorized critical alerts through Silent Mode and Do Not Disturb.</p>
+                    <CompactDisclaimer summary="Pending final Apple approval" title="Critical Alerts notice" action="Full notice"><p>Pending final Apple approval, the app will… deliver authorized critical alerts through Silent Mode and Do Not Disturb.</p></CompactDisclaimer>
                     <button type="button" onClick={() => update(prev => ({ ...prev, checkedIn: true }))} disabled={s.checkedIn}>
                       {s.checkedIn ? "Checked in · I'm OK" : "I'm OK · Check in"}
                     </button>

@@ -1,4 +1,5 @@
 "use client";
+import { CompactDisclaimer } from "@/components/CompactDisclaimer";
 
 import { useEffect, useState } from "react";
 
@@ -1029,9 +1030,9 @@ export function CommandMultiPhoneDemo() {
           </div>
         </div>
 
-        <div className="disclaimer" style={{ marginTop: 12 }}>
-          Illustrative modeled scenario designed to assist responders and operators. Never auto-dials 911 and is not a replacement for 911, SOLAS-mandated equipment, or certified emergency dispatch. Pending final Apple approval, the app will… deliver authorized emergency alerts through Silent Mode and Do Not Disturb.
-        </div>
+        <CompactDisclaimer summary="Illustrative responder scenario" title="Responder scenario disclaimer">
+            <p>Illustrative modeled scenario designed to assist responders and operators. Never auto-dials 911 and is not a replacement for 911, SOLAS-mandated equipment, or certified emergency dispatch. Pending final Apple approval, the app will… deliver authorized emergency alerts through Silent Mode and Do Not Disturb.</p>
+          </CompactDisclaimer>
       </div>
     </section>
   );

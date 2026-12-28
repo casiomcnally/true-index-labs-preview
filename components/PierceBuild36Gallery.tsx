@@ -1,4 +1,5 @@
 "use client";
+import { CompactDisclaimer } from "@/components/CompactDisclaimer";
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
@@ -45,10 +46,10 @@ type Visual = { src: string; full: string; width: number; height: number; title:
 
 export function SimulatedDataNotice() {
   return (
-    <aside className="b36-notice" role="note" aria-label="Simulated data disclaimer" data-testid="simulated-data-disclaimer">
-      <strong>Simulated data on simulated buildings and vessels.</strong>{" "}
-      The interactive 3D venues, architectural models, app screenshots, and Monte Carlo figures represent simulated data on simulated buildings and vessels for demonstration and engineering evaluation only. They are not live building feeds or guaranteed emergency outcomes. Always follow official instructions from venue staff, vessel crew, and emergency responders. No third-party affiliation or endorsement is implied.
-    </aside>
+    <CompactDisclaimer summary="Simulated data on simulated venues" title="Simulated data on simulated buildings and vessels" label="Simulated data disclaimer" testId="simulated-data-disclaimer">
+      <p><strong>Simulated data on simulated buildings and vessels.</strong>{" "}
+      The interactive 3D venues, architectural models, app screenshots, and Monte Carlo figures represent simulated data on simulated buildings and vessels for demonstration and engineering evaluation only. They are not live building feeds or guaranteed emergency outcomes. Always follow official instructions from venue staff, vessel crew, and emergency responders. No third-party affiliation or endorsement is implied.</p>
+    </CompactDisclaimer>
   );
 }
 

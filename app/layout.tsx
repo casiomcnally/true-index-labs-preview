@@ -7,6 +7,7 @@ import "./globals.css";
 import "./night.css";
 import "./command.css";
 import "./scroll-stability.css";
+import "./compact-disclaimer.css";
 
 export const metadata: Metadata = {
   title: "True Index Labs — Mission-Critical Positioning & Applied Software",

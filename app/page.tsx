@@ -1,3 +1,4 @@
+import { CompactDisclaimer } from "@/components/CompactDisclaimer";
 import Link from "next/link";
 import { PierceLegalDisclaimer } from "@/components/PierceLegalDisclaimer";
 import { CommandMultiPhoneDemo } from "@/components/CommandMultiPhoneDemo";
@@ -91,7 +92,7 @@ export default async function HomePage() {
           <div className="hero-actions">
             <Link className="btn btn-primary" href="/lab">Open all four labs</Link>
           </div>
-          <div className="disclaimer">{DISCLAIMERS.join(" ")}</div>
+          <CompactDisclaimer summary="Advisory simulation · Not a replacement for 911" title="Safety and simulation disclaimer"><p>{DISCLAIMERS.join(" ")}</p></CompactDisclaimer>
           <PierceLegalDisclaimer />
         </div>
       </section>

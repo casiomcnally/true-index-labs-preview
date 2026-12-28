@@ -1,4 +1,5 @@
 "use client";
+import { CompactDisclaimer } from "@/components/CompactDisclaimer";
 
 import { PierceLiveExperience } from "@/components/PierceLiveSimulator";
 
@@ -101,9 +102,9 @@ export function PiercePassShowcase({ variant = "full" }: { variant?: PiercePassV
 
           <PierceLiveExperience variant="overview" />
 
-          <div className="disclaimer">
-            <strong>Critical Alerts &amp; Safety Notice:</strong> Pending final Apple approval, the app will… deliver authorized critical alerts through Silent Mode and Do Not Disturb. All venues, itineraries, and screens shown are original demonstration data with no third-party affiliation or endorsement. Pierce Pass is a situational-awareness and group-coordination aid—not a guarantee of safety, never auto-dials 911, and uses human-triggered alerts by default.
-          </div>
+          <CompactDisclaimer summary="Pending final Apple approval for critical alerts" title="Critical Alerts and safety notice" action="Full notice">
+            <p><strong>Critical Alerts &amp; Safety Notice:</strong> Pending final Apple approval, the app will… deliver authorized critical alerts through Silent Mode and Do Not Disturb. All venues, itineraries, and screens shown are original demonstration data with no third-party affiliation or endorsement. Pierce Pass is a situational-awareness and group-coordination aid—not a guarantee of safety, never auto-dials 911, and uses human-triggered alerts by default.</p>
+          </CompactDisclaimer>
         </div>
       </section>
     );
@@ -185,23 +186,10 @@ export function PiercePassShowcase({ variant = "full" }: { variant?: PiercePassV
           <PierceLiveExperience variant="full" />
         </div>
 
-        <div className="panel panel-pad pp-compliance" style={{ marginTop: 36 }}>
-          <div className="kicker">Compliance, Privacy &amp; Disclaimers</div>
-          <div className="cards-2" style={{ marginTop: 12 }}>
-            <div>
-              <h3 style={{ fontSize: "1rem" }}>Critical Alerts Status</h3>
-              <p className="muted" style={{ fontSize: 14, marginTop: 6 }}>
-                Pending final Apple approval, the app will… deliver authorized critical alerts through Silent Mode and Do Not Disturb. All emergency reminders and check-in prompts are human-triggered by default, and Pierce Pass never auto-dials 911.
-              </p>
-            </div>
-            <div>
-              <h3 style={{ fontSize: "1rem" }}>Demonstration Data &amp; Non-Endorsement</h3>
-              <p className="muted" style={{ fontSize: 14, marginTop: 6 }}>
-                Ocean Voyager (Harbor Gate Terminal, Coral Cay, Palm Quay, Sunset Isle), Horizon Science Museum, Starlight Family Fun Center, and Harborview District are 100% synthetic demonstration Universes. No third-party company, vessel, or venue affiliation or endorsement is implied. Pierce Pass is a situational-awareness and coordination tool—not a guarantee of safety and not a replacement for 911, SOLAS-mandated maritime equipment, or certified emergency dispatch.
-              </p>
-            </div>
-          </div>
-        </div>
+        <CompactDisclaimer summary="Critical alerts, demonstration data and safety" title="Compliance, privacy and disclaimers">
+            <p><strong>Critical Alerts Status:</strong> Pending final Apple approval, the app will… deliver authorized critical alerts through Silent Mode and Do Not Disturb. All emergency reminders and check-in prompts are human-triggered by default, and Pierce Pass never auto-dials 911.</p>
+            <p><strong>Demonstration Data &amp; Non-Endorsement:</strong> Ocean Voyager (Harbor Gate Terminal, Coral Cay, Palm Quay, Sunset Isle), Horizon Science Museum, Starlight Family Fun Center, and Harborview District are 100% synthetic demonstration Universes. No third-party company, vessel, or venue affiliation or endorsement is implied. Pierce Pass is a situational-awareness and coordination tool—not a guarantee of safety and not a replacement for 911, SOLAS-mandated maritime equipment, or certified emergency dispatch.</p>
+          </CompactDisclaimer>
       </div>
     </section>
   );
