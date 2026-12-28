@@ -1,4 +1,4 @@
-const VERSION = "til-preview-v10";
+const VERSION = "til-preview-v11";
 const SHELL = ["/", "/lab", "/pierce", "/studio", "/vorlan", "/contact", "/install", "/settings", "/privacy", "/terms", "/offline.html", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {

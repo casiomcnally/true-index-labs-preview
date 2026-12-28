@@ -69,10 +69,13 @@ export default async function HomePage({
             <div className="til-trust-strip">
               Zero Microphones · 100% Offline-Capable · Zero Facial Recognition · Local-First Mesh
             </div>
-            <div className="as-offline-callout" data-testid="offline-stability-callout" role="note" aria-label="Offline stability when cell networks are out">
-              <span className="as-offline-pill">Stable When Cell Networks Go Down</span>
+            <div className="as-offline-callout" data-testid="offline-stability-callout" role="note" aria-label="Offline and cross-platform stability when other systems fail">
+              <div className="as-offline-pills">
+                <span className="as-offline-pill">Stable When Cell Networks Go Down</span>
+                <span className="as-offline-pill as-offline-pill-xplat">iOS · Android · Web</span>
+              </div>
               <p>
-                Zero dependence on cell towers, Wi-Fi, or cloud servers. Guidance, Constellation alerts, and responder headcounts stay rock-steady through blackouts, storms, overloaded stadium and park towers, basements, parking garages, stairwells, and steel-hulled ships via local-first peer-to-peer mesh and store-and-forward relaying.
+                Works across iOS, Android, and web with zero dependence on cell towers, Wi-Fi, or cloud servers—keeping mixed-device families, guests, and responders connected when single-platform trackers or other systems fail through blackouts, storms, overloaded stadium and park towers, basements, parking garages, stairwells, and steel-hulled ships via local-first peer-to-peer mesh and store-and-forward relaying.
               </p>
             </div>
           </div>

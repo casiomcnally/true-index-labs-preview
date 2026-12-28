@@ -383,3 +383,14 @@ html[data-theme="night"] .as-sticky-tab[aria-selected="true"] {
   line-height: 1.48;
   color: var(--ink-secondary);
 }
+
+.as-offline-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.as-offline-pill-xplat {
+  background: var(--accent-soft);
+  color: var(--accent);
+}

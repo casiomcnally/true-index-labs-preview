@@ -57,7 +57,7 @@ const TRACK_META: Record<
       {
         problem: "A child wanders when park towers are overloaded, cell service drops on a cruise ship, or a storm knocks out power.",
         solution:
-          "Rock-steady Constellation perimeter alert, guided indoor/outdoor intercept, and verified guardian reunification over local-first peer-to-peer mesh—zero cell towers, zero Wi-Fi, zero facial recognition.",
+          "Rock-steady Constellation perimeter alert, guided indoor/outdoor intercept, and verified guardian reunification across iOS, Android, and web over local-first peer-to-peer mesh—even when single-platform trackers, cell towers, or Wi-Fi fail (zero facial recognition).",
       },
       {
         problem: "Losing each other at the building entrance during an across-town meetup.",
@@ -89,7 +89,7 @@ const TRACK_META: Record<
       {
         problem: "Overloaded stadium/park towers, basements, parking garages, stairwells, steel-hulled ships, and costly map APIs.",
         solution:
-          "Zero paid third-party map APIs and zero cloud dependence—a 100% offline overlay with store-and-forward mesh that stays stable when cellular networks go down.",
+          "Zero paid third-party map APIs and zero cloud dependence—a 100% offline overlay across iOS, Android, and web with store-and-forward mesh that stays stable when cellular networks or other systems fail.",
       },
       {
         problem: "Safety technology that sits idle in a binder until a crisis occurs.",
@@ -111,7 +111,7 @@ const TRACK_META: Record<
       {
         problem: "Entering a blackout, hurricane zone, basement, stairwell, or steel-hulled ship with zero cell or cloud connectivity.",
         solution:
-          "Super Sky live zone headcount (accounted for, in transit, unverified, stranded) stays rock-steady over 100% offline peer-to-peer store-and-forward mesh with battery-pooling survival mode.",
+          "Super Sky live zone headcount (accounted for, in transit, unverified, stranded) links mixed-device responders, staff, and guests across iOS, Android, and web over 100% offline peer-to-peer store-and-forward mesh with battery-pooling survival mode.",
       },
       {
         problem: "Locating stranded non-ambulatory occupants or dispatching medical gear fast.",
