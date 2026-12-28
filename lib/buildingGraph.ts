@@ -2551,6 +2551,24 @@ export function buildEvacuationTimeline(params: {
   };
 }
 
+export function facilityClearance(
+  env: EnvironmentConfig,
+  incidents: { emergencyType: EmergencyType; penaltyMin: number }[],
+) {
+  const active = incidents.filter((i) => i.emergencyType !== "none");
+  const isEmergency = active.length > 0;
+  const penalty = active.reduce((sum, i) => {
+    const meta = EMERGENCY_TYPES.find((e) => e.id === i.emergencyType) ?? EMERGENCY_TYPES[0];
+    return sum + i.penaltyMin * meta.delayMult;
+  }, 0);
+  const facilityWithoutMin = Number((env.baseClearMin + penalty).toFixed(1));
+  const pierceEfficiency = isEmergency ? 0.63 : 0.88;
+  const facilityWithMin = Number(Math.max(2.6, facilityWithoutMin * pierceEfficiency).toFixed(1));
+  const facilitySavedMin = Number(Math.max(0, facilityWithoutMin - facilityWithMin).toFixed(1));
+  const facilitySavedPct = Math.round((facilitySavedMin / Math.max(0.1, facilityWithoutMin)) * 100);
+  return { facilityWithoutMin, facilityWithMin, facilitySavedMin, facilitySavedPct };
+}
+
 export function solveScenario(
   envInput: EnvironmentId | EnvironmentConfig,
   fn: PierceFunction,
@@ -2661,13 +2679,8 @@ export function solveScenario(
   const individualSavedSec = timeline.savedSec;
   const individualSavedPct = timeline.savedPct;
 
-  const facilityWithoutMin = Number(
-    (env.baseClearMin + (isEmergency ? hazard.bottleneckPenaltyMin * emMeta.delayMult : 0)).toFixed(1),
-  );
-  const pierceEfficiency = isEmergency ? 0.63 : 0.88;
-  const facilityWithMin = Number(Math.max(2.6, facilityWithoutMin * pierceEfficiency).toFixed(1));
-  const facilitySavedMin = Number(Math.max(0, facilityWithoutMin - facilityWithMin).toFixed(1));
-  const facilitySavedPct = Math.round((facilitySavedMin / Math.max(0.1, facilityWithoutMin)) * 100);
+  const { facilityWithoutMin, facilityWithMin, facilitySavedMin, facilitySavedPct } =
+    facilityClearance(env, [{ emergencyType, penaltyMin: hazard.bottleneckPenaltyMin }]);
 
   const impactNote = isEmergency
     ? `Without Pierce, occupants converge on ${hazard.label} and stall under stairwell/corridor bottlenecks. Pierce balances egress offline around the ${emMeta.shortLabel}.`

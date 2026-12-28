@@ -1,5 +1,6 @@
 import {
-  computeNodeCumulativeFractions, formatMinSec, MID_ROUTE_ENCOUNTERS, solveScenario,
+  buildCustomHazard, computeNodeCumulativeFractions, facilityClearance, formatMinSec, MID_ROUTE_ENCOUNTERS, solveScenario,
+  type EmergencyType,
   type ActiveEncounterType, type EnvironmentConfig, type GraphEdge, type GraphNode,
   type HazardPlacement, type RouteStep, type ScheduledEncounter, type SolvedRoute,
   type TimelineEvent, type TimelineEventKind,
@@ -1480,6 +1481,29 @@ function buildSuiteInternal(
     level: incNode.level, floorTag: incNode.floorTag, x: incNode.x, z: incNode.z,
     size: [0.8, 0.4, 0.8], blockedNodes: Array.from(blocked), wideStandOffNodes: Array.from(blocked), bottleneckPenaltyMin: 0,
   };
+  // Use the existing full-facility model for the active emergency and any stacked incidents.
+  let facility = {};
+  if (emergency) {
+    const mapEmergency = (f: SuiteFunction): EmergencyType =>
+      f === "fire" ? "fire" :
+      f === "medical" ? "medical" :
+      f === "security" || f === "missing" ? "threat" :
+      f === "blocked" || f === "shelter" ? "structural" : "none";
+    const incidents = [
+      { fn: fn as SuiteFunction, node: incNode },
+      ...(activeTray?.stacked ?? [])
+        .filter((x) => ix.nodes.has(x.nodeId) && EMERGENCY_ICONS[x.kind])
+        .map((x) => ({ fn: EMERGENCY_ICONS[x.kind].base as SuiteFunction, node: ix.nodes.get(x.nodeId)! })),
+    ];
+    facility = facilityClearance(env, incidents.map((item) => ({
+      emergencyType: mapEmergency(item.fn),
+      penaltyMin: buildCustomHazard(env, {
+        x: item.node.x, z: item.node.z, level: item.node.level,
+        floorTag: item.node.floorTag, zoneLabel: item.node.label,
+      }).bottleneckPenaltyMin,
+    })));
+  }
+
   const route: SolvedRoute = {
     ...base,
     fn: fn === "meetup" ? "meetup" : fn === "custody" ? "pass" : "guidance",
@@ -1496,6 +1520,7 @@ function buildSuiteInternal(
     partnerName: undefined, partnerNodeId: undefined,
     metrics: {
       ...base.metrics,
+      ...facility,
       individualWithoutSec: Math.round(redEnd), individualWithSec: Math.round(blueEnd),
       individualSavedSec: saved, individualSavedPct: Math.round(saved / redEnd * 100),
       impactNote: description,

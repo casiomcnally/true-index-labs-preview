@@ -12,6 +12,7 @@ export function CompactDisclaimer({
   label,
   testId,
   action = "Full disclaimer",
+  asteriskOnly = false,
 }: {
   summary: string;
   title?: string;
@@ -20,6 +21,7 @@ export function CompactDisclaimer({
   label?: string;
   testId?: string;
   action?: string;
+  asteriskOnly?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -52,20 +54,25 @@ export function CompactDisclaimer({
 
   const close = () => setOpen(false);
 
+  const Wrapper = asteriskOnly ? "span" : "div";
   return (
-    <div className={"compact-disclaimer" + (className ? " " + className : "")} data-testid={testId} role="note" aria-label={label ?? title}>
+    <Wrapper className={"compact-disclaimer" + (className ? " " + className : "")} data-testid={testId} role={asteriskOnly ? undefined : "note"} aria-label={asteriskOnly ? undefined : (label ?? title)}>
       <button
         ref={trigger}
         type="button"
         className="compact-disclaimer-trigger"
         aria-haspopup="dialog"
+        aria-label={asteriskOnly ? (label ?? title) : undefined}
+        title={asteriskOnly ? (label ?? title) : undefined}
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => setOpen(true)}
       >
         <span className="compact-disclaimer-star" aria-hidden="true">*</span>
-        <span className="compact-disclaimer-summary">{summary}</span>
-        <span className="compact-disclaimer-action">{action}</span>
+        {!asteriskOnly && <>
+          <span className="compact-disclaimer-summary">{summary}</span>
+          <span className="compact-disclaimer-action">{action}</span>
+        </>}
       </button>
       {open && createPortal(
         <dialog
@@ -118,6 +125,6 @@ export function CompactDisclaimer({
         </dialog>,
         document.body
       )}
-    </div>
+    </Wrapper>
   );
 }

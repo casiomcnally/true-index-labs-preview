@@ -1,5 +1,6 @@
 "use client";
 import { CompactDisclaimer } from "@/components/CompactDisclaimer";
+import { ScenarioEstimates } from "@/components/ScenarioEstimates";
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cachedVenueEnvironment, sharedVenueAngle, useVenueState, type UnifiedStageProps } from "@/lib/venueStage";
@@ -4962,6 +4963,8 @@ export function InstrumentModel({
               }}
             />
           )}
+
+          {unified && <ScenarioEstimates envId={envId} metrics={route.metrics} group={groupSim} />}
 
           <div className="cam-chips" role="group" aria-label="Quick-focus areas">
             <button type="button" aria-pressed={!cameraFocus} onClick={(e) => { resetCamera(false); e.currentTarget.parentElement?.scrollTo({ left: 0, behavior: "auto" }); }}>Overview</button>
