@@ -13,6 +13,9 @@ export default async function ProductsPage() {
           <h1 style={{ fontSize: "clamp(2.3rem, 5vw, 3.9rem)", maxWidth: "18ch" }}>
             Built to protect people and elevate <em>your</em> app.
           </h1>
+          <p className="til-signature-line">
+            <span className="til-signature-clause">Benefits compound during emergencies.</span>{" "}<span className="til-signature-clause">Good every day, excellent when you need it most.</span>
+          </p>
           <p className="til-hero-sub">
             Licensable safety and wayfinding overlays, consumer companion apps, multi-venue operator tools, and original interactive software built in Clermont, Florida.
           </p>

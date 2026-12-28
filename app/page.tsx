@@ -42,6 +42,9 @@ export default async function HomePage() {
             <h1>
               Safety that snaps onto <em>your</em> website or app.
             </h1>
+            <p className="til-signature-line">
+              <span className="til-signature-clause">Benefits compound during emergencies.</span>{" "}<span className="til-signature-clause">Good every day, excellent when you need it most.</span>
+            </p>
             <p className="til-hero-sub">
               In an emergency, even seconds count—we can help you save minutes. Companies license Pierce as a lightweight overlay right on top of their existing website or mobile app: offline-capable emergency rerouting when it matters most, paired with everyday wayfinding and Constellation meet-up that guests actually use on normal days.
             </p>

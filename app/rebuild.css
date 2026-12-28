@@ -424,3 +424,21 @@ html body .btn.btn-cobalt:hover { background: var(--accent-hover); border-color:
 }
 .til-insurance-note p { margin: 6px 0 0; font-size: 15px; line-height: 1.55; color: var(--ink-secondary); max-width: 78ch; }
 .til-insurance-note strong { color: var(--ink); }
+
+/* Signature campaign line — Benefits compound during emergencies */
+.til-signature-line {
+  margin: 0 0 16px;
+  padding: 2px 0 2px 14px;
+  border-left: 3px solid var(--warm);
+  font-family: var(--font-display), Georgia, "Times New Roman", serif;
+  font-size: clamp(1.18rem, 1.9vw, 1.48rem);
+  font-weight: 500;
+  font-style: italic;
+  line-height: 1.35;
+  letter-spacing: -0.012em;
+  color: var(--ink);
+  max-width: 42ch;
+  text-wrap: pretty;
+}
+.til-hero h1 + .til-signature-line { margin-top: -4px; }
+.til-signature-clause { display: block; }
