@@ -1,63 +1,46 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import QRCode from "qrcode";
-
-const PLANS = [
-  {
-    id: "starter",
-    name: "Starter",
-    setup: 500,
-    monthly: 149,
-    zeroDown: 179,
-    items: ["Mobile-first installable app and website refresh", "Hours, menu, or catalog", "Inquiries", "QR business card", "App banner", "Email and social kit"],
-  },
-  {
-    id: "growth",
-    name: "Growth",
-    setup: 1000,
-    monthly: 299,
-    zeroDown: 349,
-    items: ["Everything in Starter", "Back office", "Weekly Flyer Studio", "Channel Sync", "QR Tracker", "Smart Inquiry Reply", "Full touchpoint kit", "Monthly content updates"],
-  },
-  {
-    id: "venue",
-    name: "Destination / Venue Pro",
-    setup: 1500,
-    monthly: 449,
-    zeroDown: 499,
-    items: ["Everything in Growth", "Interactive venue map", "Multi-location support", "Priority updates", "Quarterly strategy review"],
-  },
-];
+import { EMAIL } from "@/lib/copy";
 
 export function PricingEstimator() {
-  const [planId, setPlanId] = useState("growth");
-  const [zeroDown, setZeroDown] = useState(false);
-  const plan = PLANS.find((p) => p.id === planId)!;
-  const firstYear = zeroDown ? plan.zeroDown * 12 : plan.setup + plan.monthly * 12;
   return (
-    <div className="panel panel-pad">
-      <div className="kicker">Proposed subscription plans · pending owner confirmation</div>
-      <h3>First-year cost calculator</h3>
-      <p className="muted">These figures come from the saved December 20, 2026 plan and have not been quoted as public prices. The client owns their content and domain. Social media management is a custom quote.</p>
-      <div className="pricing-toggle">
-        {PLANS.map((p) => (
-          <button key={p.id} className="btn" type="button" onClick={() => setPlanId(p.id)} aria-pressed={planId === p.id}>
-            {p.name}
-          </button>
-        ))}
+    <div className="panel panel-pad" style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 18 }}>
+      <div>
+        <div className="kicker">Custom Licensing &amp; Venue Deployment</div>
+        <h3>Tailored for your venue, website, or app.</h3>
+        <p className="muted" style={{ marginTop: 8, lineHeight: 1.55 }}>
+          Every venue, fleet, and client build is scoped to your footprint, integration needs, and rollout timeline. Reach out directly for a custom licensing or studio quote.
+        </p>
       </div>
-      <div className="pricing-toggle" style={{ marginTop: 10 }}>
-        <button className="btn" type="button" onClick={() => setZeroDown(false)} aria-pressed={!zeroDown}>Setup + monthly</button>
-        <button className="btn" type="button" onClick={() => setZeroDown(true)} aria-pressed={zeroDown}>$0 down, 12-month commitment</button>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
+        <Link
+          className="btn btn-cobalt"
+          href="/contact"
+          data-testid="contact-for-pricing-btn"
+          style={{
+            padding: "16px 28px",
+            fontSize: "1.05rem",
+            fontWeight: 700,
+            borderRadius: "999px",
+            minHeight: 54,
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          Contact for Pricing →
+        </Link>
+        <a
+          href={`mailto:${EMAIL}?subject=Pricing%20%26%20Licensing%20Inquiry`}
+          className="muted"
+          style={{ fontSize: 14, textDecoration: "underline", fontWeight: 600 }}
+        >
+          {EMAIL}
+        </a>
       </div>
-      <div className="telemetry-strip" style={{ marginTop: 16 }}>
-        <div className="stat"><div className="label">Setup</div><div className="value">{zeroDown ? "$0" : `$${plan.setup}`}</div></div>
-        <div className="stat"><div className="label">Monthly</div><div className="value">${zeroDown ? plan.zeroDown : plan.monthly}</div></div>
-        <div className="stat"><div className="label">First-year total</div><div className="value">${firstYear.toLocaleString("en-US")}</div></div>
-        <div className="stat"><div className="label">Estimate basis</div><div className="value" style={{ fontSize: "1rem" }}>Visitor-selected plan</div></div>
-      </div>
-      <ul className="muted">{plan.items.map((i) => <li key={i}>{i}</li>)}</ul>
     </div>
   );
 }

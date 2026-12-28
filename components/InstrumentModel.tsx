@@ -33,6 +33,7 @@ import { createSuiteScene, type SuiteScene } from "@/components/PierceSuiteScene
 import { SuiteControls, type SuiteAlert } from "@/components/PierceSuite";
 import { memberName } from "@/lib/groupSim";
 import { ResponderDevice } from "@/components/ResponderDevice";
+import type { LiveWalkthroughSync } from "@/components/VenueWaypointWalkthrough";
 import {
   applyScheduledEncountersToRoute,
   buildPresetEncounters,
@@ -311,7 +312,7 @@ export type InstrumentModelProps = {
   hero?: boolean;
   unified?: UnifiedStageProps;
   /** Rendered directly beneath the 3D canvas + emergency tray + scenario estimates. */
-  waypointSlot?: ReactNode;
+  waypointSlot?: ReactNode | ((live: LiveWalkthroughSync) => ReactNode);
 };
 
 export function InstrumentModel({
@@ -4786,6 +4787,8 @@ export function InstrumentModel({
             </span>
           </div>
 
+          <div className={unified && waypointSlot ? "live-cockpit" : ""}>
+          <div className="live-cockpit-primary">
           <div className="command-stage">
           <div className={"cam-viewport" + (cameraLocked ? " is-locked" : "") + (dragMode === "pan" ? " is-pan" : "")}>
           <div
@@ -4979,7 +4982,60 @@ export function InstrumentModel({
             />
           )}
 
-          {unified && waypointSlot ? <div className="waypoint-slot">{waypointSlot}</div> : null}
+          </div>
+          {unified && waypointSlot ? (
+            <div className="waypoint-slot live-cockpit-secondary">
+              {typeof waypointSlot === "function"
+                ? waypointSlot({
+                    playing,
+                    onTogglePlay: toggleSim,
+                    onRestart: restartSim,
+                    simTimeSec,
+                    maxSimSec,
+                    onSeek: (sec, autoPlay) => {
+                      const next = Math.max(0, Math.min(maxSimSec, sec));
+                      simClock.current = next;
+                      simEndHold.current = 0;
+                      setSimTimeSec(next);
+                      if (autoPlay !== undefined) setPlaying(autoPlay);
+                    },
+                    withoutPierceSec: route.timeline.withoutPierceSec,
+                    withPierceSec: route.timeline.withPierceSec,
+                    emergencyType,
+                    activeHazardLabel: activeHazard.label,
+                    trayItems: trayItems.map((item) => ({ kind: item.kind, label: item.label })),
+                    encounters: resolvedEncounters.map((enc) => ({
+                      shortLabel: enc.shortLabel,
+                      venueSpot: enc.venueSpot,
+                      redFloor: enc.redFloor,
+                      redDelaySec: enc.redDelaySec,
+                      blueDelaySec: enc.blueDelaySec,
+                      blueActionTitle: enc.blueActionTitle,
+                      phoneGuidance: enc.phoneGuidance,
+                    })),
+                    yourPhone: {
+                      floor: blueSnap.floor,
+                      location: blueSnap.location,
+                      status: blueSnap.status,
+                      instruction: blueSnap.instruction,
+                      safe: blueSnap.safe,
+                      remainingSec: blueSnap.remainingSec,
+                    },
+                    withoutPierceSnap: {
+                      floor: redSnap.floor,
+                      location: redSnap.location,
+                      status: redSnap.status,
+                      eventTitle: redSnap.activeEvent.title,
+                      safe: redSnap.safe,
+                    },
+                    responderStatus: responderText,
+                    groupCount: groupSelection.count,
+                    targetLabel: route.targetLabel,
+                  })
+                : waypointSlot}
+            </div>
+          ) : null}
+          </div>
 
           <div className="cam-chips" role="group" aria-label="Quick-focus areas">
             <button type="button" aria-pressed={!cameraFocus} onClick={(e) => { resetCamera(false); e.currentTarget.parentElement?.scrollTo({ left: 0, behavior: "auto" }); }}>Overview</button>

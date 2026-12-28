@@ -53,6 +53,24 @@ export default async function ProductsPage() {
 
       <PiercePassShowcase variant="full" />
       <BlueprintShowcase initialScenario={initial.scenario} />
+      <section className="section">
+        <div className="shell">
+          <div className="panel panel-pad" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
+            <div>
+              <div className="kicker">Custom Licensing &amp; Venue Deployment</div>
+              <h3 style={{ margin: "4px 0 0" }}>Ready to license Pierce or scope a build?</h3>
+            </div>
+            <Link
+              className="btn btn-cobalt"
+              href="/contact"
+              data-testid="products-contact-for-pricing-btn"
+              style={{ padding: "16px 28px", fontSize: "1.05rem", fontWeight: 700, borderRadius: "999px", minHeight: 54, display: "inline-flex", alignItems: "center" }}
+            >
+              Contact for Pricing →
+            </Link>
+          </div>
+        </div>
+      </section>
     </>
   );
 }
