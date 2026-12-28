@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { VenueBenchmark, type StageBenchmarkData } from "@/components/VenueBenchmark";
+import { VenueWaypointWalkthrough } from "@/components/VenueWaypointWalkthrough";
 import { VenueMiniatures } from "@/components/VenueMiniatures";
 import { VenueStore } from "@/lib/venueStage";
 import "@/app/unified-stage.css";
@@ -135,6 +136,7 @@ export function VenueBuildsShowcase({ benchmarks }: { benchmarks: StageBenchmark
           unified={{ store }}
         />
       </div>
+      <VenueWaypointWalkthrough active={active} venues={miniatures} onSelect={select} />
       <VenueBenchmark active={active} data={benchmarks} revision={revision} onSelect={select} />
     </div>
   );

@@ -1,26 +1,27 @@
+import { CompactDisclaimer } from "@/components/CompactDisclaimer";
 import portfolio from "@/public/data/portfolio.json";
 
 export function PatentStrip() {
   const p = portfolio.patent_portfolio;
   return (
-    <section className="section band-dark">
-      <div className="shell">
-        <div className="section-head">
-          <div className="kicker">Patent pending portfolio</div>
-          <h2>Seven filed U.S. provisional applications</h2>
-          <p className="lede">{p.summary} {p.note}</p>
-        </div>
-        <div className="patent-strip">
-          {p.applications.map((app) => (
-            <article className="patent" key={app.application_number}>
-              <div className="num">{app.application_number}</div>
-              <strong>{app.label}</strong>
-              <div className="muted">{app.type}</div>
-              <div className="muted">Filed {app.filing_date}</div>
-              <span className="badge badge-amber">{app.badge}</span>
-            </article>
-          ))}
-        </div>
+    <section className="til-minimal-proof" aria-label="Patent pending status" data-testid="patent-strip-compact">
+      <div className="shell til-minimal-proof-inner">
+        <CompactDisclaimer
+          summary="7 patents pending"
+          title="True Index Labs · Patent Pending Portfolio"
+          action="View filings"
+          testId="patent-pending-trigger"
+        >
+          <p><strong>True Index Labs</strong> — {p.summary}</p>
+          <ul>
+            {p.applications.map((app) => (
+              <li key={app.application_number}>
+                <strong>{app.application_number}</strong> — {app.label} ({app.type}, filed {app.filing_date})
+              </li>
+            ))}
+          </ul>
+          <p>{p.note} No third-party affiliation or endorsement is implied.</p>
+        </CompactDisclaimer>
       </div>
     </section>
   );

@@ -65,7 +65,7 @@ export default async function HomePage() {
             </div>
             <div className="til-proof-stat">
               <div className="til-proof-num is-cobalt">7</div>
-              <div className="til-proof-label">USPTO Patent Pending filings</div>
+              <div className="til-proof-label">Patents pending</div>
             </div>
             <div className="til-proof-stat">
               <div className="til-proof-num">6</div>
