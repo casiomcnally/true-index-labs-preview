@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { NAV } from "@/lib/copy";
-import { HeaderToybox, ThemeToggle } from "@/components/CommandShell";
+import { ThemeToggle } from "@/components/CommandShell";
 import { openToybox } from "@/lib/commandUi";
 
 export function SiteHeader() {
@@ -19,27 +19,30 @@ export function SiteHeader() {
           <div className="shell header-row">
             <Link href="/" className="brand" aria-label="True Index Labs home">
               <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <rect x="1.5" y="1.5" width="21" height="21" rx="3" stroke="currentColor" strokeWidth="1.75" />
-                <path d="M7 6.5v11M17 6.5v11" stroke="currentColor" strokeWidth="1.75" strokeLinecap="square" />
-                <path d="M12 4.5v15" stroke="#1D4ED8" strokeWidth="2.2" strokeLinecap="square" />
+                <rect x="1.5" y="1.5" width="21" height="21" rx="5" stroke="currentColor" strokeWidth="1.75" />
+                <path d="M7 6.5v11M17 6.5v11" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+                <path d="M12 4.5v15" stroke="#D96B27" strokeWidth="2.4" strokeLinecap="round" />
               </svg>
               <span>True Index Labs</span>
             </Link>
             <nav className="nav-desktop" aria-label="Primary">
               {NAV.map((item) => (
-                <Link key={item.href} href={item.href} aria-current={path === item.href ? "page" : undefined}>
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={path === item.href ? "page" : undefined}
+                >
                   {item.label}
                 </Link>
               ))}
             </nav>
             <div className="header-actions">
-              <HeaderToybox />
               <ThemeToggle />
               <Link className="btn btn-ghost download-btn" href="/install">
                 Download App
               </Link>
-              <Link className="btn btn-primary" href="/contact">
-                Start a project
+              <Link className="btn btn-warm" href="/contact">
+                License Pierce
               </Link>
               <button
                 className="menu-btn"
@@ -64,8 +67,14 @@ export function SiteHeader() {
               {item.label}
             </Link>
           ))}
+          <Link href="/products" onClick={() => setOpen(false)}>
+            Products
+          </Link>
           <Link href="/lab" onClick={() => setOpen(false)}>
             Interactive Sim Lab
+          </Link>
+          <Link href="/studio" onClick={() => setOpen(false)}>
+            Client Web &amp; App Studio
           </Link>
           <Link href="/install" onClick={() => setOpen(false)}>
             Download App

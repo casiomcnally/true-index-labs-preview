@@ -7,29 +7,31 @@ export default async function ProductsPage() {
   const initial = await loadServerSim("venue-cep-evac.json");
   return (
     <>
-      <section className="section" style={{ borderTop: 0, paddingBottom: 36 }}>
+      <section className="til-hero" style={{ paddingBottom: 44 }}>
         <div className="shell">
-          <div className="kicker">Products · True Index Labs</div>
-          <h1 style={{ fontSize: "clamp(2.4rem, 6vw, 4.4rem)" }}>Original True Index Labs work</h1>
-          <p className="lede">
-            Offline-first safety and positioning software, consumer companion apps, and original interactive titles built in Clermont, Florida.
+          <div className="kicker">Products &amp; Licensing · True Index Labs</div>
+          <h1 style={{ fontSize: "clamp(2.3rem, 5vw, 3.9rem)", maxWidth: "18ch" }}>
+            Built to protect people and elevate <em>your</em> app.
+          </h1>
+          <p className="til-hero-sub">
+            Licensable safety and wayfinding overlays, consumer companion apps, multi-venue operator tools, and original interactive software built in Clermont, Florida.
           </p>
-          <div className="cards-3" style={{ marginTop: 24 }}>
+          <div className="cards-3" style={{ marginTop: 28 }}>
+            <article className="panel panel-pad">
+              <span className="badge badge-amber">Licensable SDK · Web &amp; Mobile</span>
+              <h3 style={{ marginTop: 10 }}>Pierce Overlay</h3>
+              <p className="muted" style={{ fontSize: 14 }}>
+                Drop offline-capable emergency rerouting, Constellation meet-up, and indoor wayfinding onto your existing website or app.
+              </p>
+              <Link className="btn btn-warm" href="/#overlay-studio">Try Live Overlay →</Link>
+            </article>
             <article className="panel panel-pad">
               <span className="badge badge-cyan">Companion App · Build 36</span>
               <h3 style={{ marginTop: 10 }}>Pierce Pass</h3>
               <p className="muted" style={{ fontSize: 14 }}>
-                Consumer &amp; guest companion app for vessels, museums, and family entertainment centers.
+                Consumer &amp; guest companion app for vessels, museums, hospitals, stadiums, and family venues.
               </p>
               <a className="btn btn-primary" href="#pierce-pass">Jump to showcase ↓</a>
-            </article>
-            <article className="panel panel-pad">
-              <span className="badge badge-amber">Patent pending · private preview</span>
-              <h3 style={{ marginTop: 10 }}>Pierce Platform</h3>
-              <p className="muted" style={{ fontSize: 14 }}>
-                Safety and positioning systems designed to assist responders and operators.
-              </p>
-              <Link className="btn" href="/pierce">Open Pierce</Link>
             </article>
             <article className="panel panel-pad vorlan-card" style={{ minHeight: "auto", padding: 20 }}>
               <span className="badge badge-amber">In Preview / TestFlight</span>

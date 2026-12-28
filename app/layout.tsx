@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Fraunces, Plus_Jakarta_Sans, IBM_Plex_Mono } from "next/font/google";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { PwaRegister } from "@/components/PwaRegister";
@@ -8,11 +9,37 @@ import "./night.css";
 import "./command.css";
 import "./scroll-stability.css";
 import "./compact-disclaimer.css";
+import "./rebuild.css";
+
+const fraunces = Fraunces({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  style: ["normal", "italic"],
+  variable: "--font-display",
+  display: "swap",
+  adjustFontFallback: true,
+});
+
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-sans",
+  display: "swap",
+  adjustFontFallback: true,
+});
+
+const ibmPlexMono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-mono",
+  display: "swap",
+  adjustFontFallback: true,
+});
 
 export const metadata: Metadata = {
-  title: "True Index Labs — Mission-Critical Positioning & Applied Software",
+  title: "True Index Labs — Pierce Safety & Wayfinding Overlay for Any Website or App",
   description:
-    "True Index Labs builds offline-capable emergency positioning systems, distinctive websites, installable apps, and interactive data models.",
+    "License Pierce as a lightweight safety and everyday wayfinding overlay on your website or app. Offline-capable emergency rerouting, Constellation meet-up, and 120M+ 3D venue simulations.",
   applicationName: "True Index Labs",
   robots: { index: false, follow: false },
   manifest: "/manifest.webmanifest",
@@ -34,12 +61,16 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#F4F5F7",
+  themeColor: "#F6F3EC",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-theme="day">
+    <html
+      lang="en"
+      data-theme="day"
+      className={`${fraunces.variable} ${plusJakarta.variable} ${ibmPlexMono.variable}`}
+    >
       <body>
         <a className="skip" href="#main">
           Skip to content
