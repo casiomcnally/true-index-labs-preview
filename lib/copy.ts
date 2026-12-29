@@ -4,7 +4,7 @@ export const FOOTER =
   "© 2026 True Index Labs · Clermont, FL";
 
 export const ALERT_NOTICE =
-  "Pending final Apple approval, the app will… deliver authorized emergency alerts through Silent Mode and Do Not Disturb.";
+  "Pending final Apple approval, the app will deliver authorized emergency alerts through Silent Mode and Do Not Disturb.";
 
 export const DISCLAIMERS = [
   "Not a replacement for 911, SOLAS-mandated maritime safety equipment, or certified emergency dispatch. No third-party affiliation or endorsement is implied.",

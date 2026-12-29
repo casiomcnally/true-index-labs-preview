@@ -80,7 +80,7 @@ export function PiercePassShowcase({ variant = "full" }: { variant?: PiercePassV
       <section className="section" id="pierce-pass">
         <div className="shell">
           <div className="section-head">
-            <div className="kicker">Pierce Pass · Companion App · Build 36 Showcase</div>
+            <div className="kicker">Pierce Pass · Everyday Companion App</div>
             <h2>Offline-first positioning and group safety for guests and families.</h2>
             <p className="lede">
               <strong>Pierce Pass</strong> is the consumer &amp; guest companion app powered by True Index Labs&apos; offline-first positioning and group-safety platform, designed for commercial vessels, museums/theme parks, and family entertainment centers (FECs).
@@ -103,7 +103,7 @@ export function PiercePassShowcase({ variant = "full" }: { variant?: PiercePassV
           <PierceLiveExperience variant="overview" />
 
           <CompactDisclaimer summary="Pending final Apple approval for critical alerts" title="Critical Alerts and safety notice" action="Full notice">
-            <p><strong>Critical Alerts &amp; Safety Notice:</strong> Pending final Apple approval, the app will… deliver authorized critical alerts through Silent Mode and Do Not Disturb. All venues, itineraries, and screens shown are original demonstration data with no third-party affiliation or endorsement. Pierce Pass is a situational-awareness and group-coordination aid—not a guarantee of safety, never auto-dials 911, and uses human-triggered alerts by default.</p>
+            <p><strong>Critical Alerts &amp; Safety Notice:</strong> Pending final Apple approval, the app will deliver authorized critical alerts through Silent Mode and Do Not Disturb. All venues, itineraries, and screens shown are original demonstration data with no third-party affiliation or endorsement. Pierce Pass is a situational-awareness and group-coordination aid—not a guarantee of safety, never auto-dials 911, and uses human-triggered alerts by default.</p>
           </CompactDisclaimer>
         </div>
       </section>
@@ -187,7 +187,7 @@ export function PiercePassShowcase({ variant = "full" }: { variant?: PiercePassV
         </div>
 
         <CompactDisclaimer summary="Critical alerts, demonstration data and safety" title="Compliance, privacy and disclaimers">
-            <p><strong>Critical Alerts Status:</strong> Pending final Apple approval, the app will… deliver authorized critical alerts through Silent Mode and Do Not Disturb. All emergency reminders and check-in prompts are human-triggered by default, and Pierce Pass never auto-dials 911.</p>
+            <p><strong>Critical Alerts Status:</strong> Pending final Apple approval, the app will deliver authorized critical alerts through Silent Mode and Do Not Disturb. All emergency reminders and check-in prompts are human-triggered by default, and Pierce Pass never auto-dials 911.</p>
             <p><strong>Demonstration Data &amp; Non-Endorsement:</strong> Ocean Voyager (Harbor Gate Terminal, Coral Cay, Palm Quay, Sunset Isle), Horizon Science Museum, Starlight Family Fun Center, and Harborview District are 100% synthetic demonstration Universes. No third-party company, vessel, or venue affiliation or endorsement is implied. Pierce Pass is a situational-awareness and coordination tool—not a guarantee of safety and not a replacement for 911, SOLAS-mandated maritime equipment, or certified emergency dispatch.</p>
           </CompactDisclaimer>
       </div>

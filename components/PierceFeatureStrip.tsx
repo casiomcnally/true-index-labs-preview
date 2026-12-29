@@ -120,10 +120,10 @@ export function ResponderCard({ mode }: { mode: Mode }) {
       <div className="fs-zones" aria-live="polite">
         <div className="fs-zone-row fs-zone-head" aria-hidden="true">
           <span>Zone</span>
-          <span className="is-ok">Acct.</span>
-          <span className="is-move">Transit</span>
-          <span className="is-unk">Unver.</span>
-          <span className="is-bad">Strand.</span>
+          <span className="is-ok" title="Accounted for">Acct</span>
+          <span className="is-move" title="In transit">Trns</span>
+          <span className="is-unk" title="Unverified">Unv</span>
+          <span className="is-bad" title="Stranded">Str</span>
         </div>
         {zones.map((z) => (
           <div className="fs-zone-row" key={z.name}>

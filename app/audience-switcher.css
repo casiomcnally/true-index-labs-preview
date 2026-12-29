@@ -394,3 +394,141 @@ html[data-theme="night"] .as-sticky-tab[aria-selected="true"] {
   background: var(--accent-soft);
   color: var(--accent);
 }
+
+/* CB-40: sticky mini-switcher is fixed and revealed only after the 3 main cards scroll away (no layout shift). */
+.as-sticky-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--chrome-h, 78px);
+  z-index: 34;
+  opacity: 0;
+  transform: translateY(-6px);
+  visibility: hidden;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgba(18, 23, 31, 0.06);
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0s linear 0.2s;
+}
+.as-sticky-bar.is-visible {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .as-sticky-bar, .as-sticky-bar.is-visible { transition: none; transform: none; }
+}
+
+/* Inline venue lab tools (replaces the retired floating dock on the homepage) */
+.as-venue-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 14px 0 0;
+}
+.as-venue-tools-label {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-right: 4px;
+}
+.as-venue-tools .btn { min-height: 44px; }
+
+/* Collapsible secondary venue demos */
+.as-drawer { padding: 10px 0; scroll-margin-top: calc(var(--chrome-h, 78px) + 70px); }
+.as-drawer-card {
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  background: var(--surface);
+  padding: 16px 18px;
+}
+.as-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.as-drawer-copy { min-width: 0; }
+.as-drawer-copy h2 { margin: 4px 0 4px; font-size: clamp(20px, 2.2vw, 26px); }
+.as-drawer-copy p { margin: 0; color: var(--ink-secondary); font-size: 14px; line-height: 1.45; }
+.as-drawer-head .btn { flex: none; min-height: 44px; white-space: nowrap; }
+.as-drawer-panel { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--hairline); }
+.as-drawer-panel[hidden] { display: none; }
+.as-drawer-lede { margin: 0 0 12px; }
+@media (max-width: 720px) {
+  .as-drawer-head { flex-direction: column; align-items: stretch; gap: 12px; }
+  .as-drawer-head .btn { width: 100%; justify-content: center; }
+  .as-drawer-card { padding: 14px; }
+}
+
+/* Secondary track links above inquiry */
+.as-track-links {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 4px 0 0;
+}
+.as-track-links .as-note-line { margin: 0; flex: 1 1 260px; }
+
+/* Inline inquiry boxes */
+.as-inquiry-band { padding: 18px 0 34px; }
+.as-inquiry-card {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 22px;
+  border: 1px solid var(--hairline);
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 22px;
+}
+.as-inquiry-copy h3 { margin: 6px 0 8px; font-size: clamp(20px, 2.2vw, 26px); }
+.as-inquiry-copy p { margin: 0 0 8px; color: var(--ink-secondary); font-size: 14px; line-height: 1.5; }
+.as-inquiry-mail a { text-decoration: underline; font-weight: 600; }
+.as-inquiry-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-content: start;
+}
+.as-inquiry-form label { display: flex; flex-direction: column; gap: 5px; min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--ink-secondary); }
+.as-inquiry-form input,
+.as-inquiry-form textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--hairline-strong, var(--hairline));
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+}
+.as-inquiry-form textarea { resize: vertical; min-height: 84px; }
+.as-inquiry-form input:focus-visible,
+.as-inquiry-form textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.as-inquiry-wide { grid-column: 1 / -1; }
+.as-inquiry-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.as-inquiry-actions .btn { min-height: 44px; }
+.as-inquiry-confirm {
+  border: 1px solid rgba(30, 126, 92, 0.3);
+  border-left: 3.5px solid var(--sage);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+@media (max-width: 860px) {
+  .as-inquiry-card { grid-template-columns: minmax(0, 1fr); padding: 16px; gap: 14px; }
+  .as-inquiry-form { grid-template-columns: minmax(0, 1fr); }
+}
+

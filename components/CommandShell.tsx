@@ -126,6 +126,9 @@ export function CommandDock() {
   return (
     <>
       {cmd.telemetry && <FloatingTelemetry />}
+      {/* Homepage retired the floating venue dock (it collided with the track switcher);
+          venue thumbnails live above the 3D canvas and lab tools sit inline in the Venues track. */}
+      {path !== "/" ? (
       <nav className="command-dock" aria-label="Command dock" data-expanded={expanded}>
         <div className="dock-main">
         <div className="dock-venues">
@@ -166,6 +169,7 @@ export function CommandDock() {
           <ThemeToggle compact />
         </div>
       </nav>
+      ) : null}
       <LabToybox />
     </>
   );

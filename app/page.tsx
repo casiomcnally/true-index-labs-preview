@@ -60,7 +60,7 @@ export default async function HomePage({
           <div>
             <div className="kicker">True Index Labs · Clermont, Florida · Pierce Overlay &amp; Platform</div>
             <h1>
-              Safety that snaps onto <em>your</em> website or app.
+              Find <em>your people</em>. Guide every exit.
             </h1>
             <p className="til-signature-line">
               <span className="til-signature-clause">Benefits compound during emergencies.</span>{" "}
@@ -75,7 +75,7 @@ export default async function HomePage({
                 <span className="as-offline-pill as-offline-pill-xplat">iOS · Android · Web</span>
               </div>
               <p>
-                Works across iOS, Android, and web with zero dependence on cell towers, Wi-Fi, or cloud servers—keeping mixed-device families, guests, and responders connected when single-platform trackers or other systems fail through blackouts, storms, overloaded stadium and park towers, basements, parking garages, stairwells, and steel-hulled ships via local-first peer-to-peer mesh and store-and-forward relaying.
+                Works across iOS, Android, and web with zero reliance on cell towers, Wi-Fi, or cloud servers—keeping families, venue guests, and responders connected through blackouts, storms, packed towers, basements, and steel-hulled ships via local-first mesh.
               </p>
             </div>
           </div>

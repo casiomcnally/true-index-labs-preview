@@ -7,7 +7,7 @@ import "@/app/pierce-suite.css";
 export function PierceLegalDisclaimer({ site = false }: { site?: boolean }) {
   return (
     <CompactDisclaimer summary="Pending final Apple approval for critical alerts" title="Apple approval and advisory disclaimer" action="Full notice" className={site ? "compact-disclaimer-footer" : ""} label="Pierce Thru legal and advisory disclaimer" testId={site ? "site-pierce-disclaimer" : "emergency-pierce-disclaimer"}>
-      <p><strong>Apple approval:</strong> Pierce Thru emergency functionality—including iOS Critical Alerts, Silent Mode / Do Not Disturb override, and App Store emergency-mode capabilities—is subject to and <strong>pending final Apple approval</strong>. Pending final Apple approval, the app will… deliver high-priority emergency alerts even when a device is in Silent Mode or Do Not Disturb.</p>
+      <p><strong>Apple approval:</strong> Pierce Thru emergency functionality—including iOS Critical Alerts, Silent Mode / Do Not Disturb override, and App Store emergency-mode capabilities—is subject to and <strong>pending final Apple approval</strong>. Pending final Apple approval, the app will deliver high-priority emergency alerts even when a device is in Silent Mode or Do Not Disturb.</p>
       <p><strong>Advisory aid:</strong> Illustrative simulated data on simulated, fictional venues. Advisory navigation and situational awareness aid only; always follow official venue staff, crew, and emergency responder instructions. Pierce never auto-dials emergency services.</p>
     </CompactDisclaimer>
   );

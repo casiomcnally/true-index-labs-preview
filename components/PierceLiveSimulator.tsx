@@ -534,7 +534,7 @@ export function PierceLiveSimulator() {
                       <button type="button" aria-pressed={mode === "navigate"} onClick={() => setMode("navigate")}>Tap map to navigate</button>
                     </div>
                     <p className="ppl-small">In Navigate mode, selecting a destination returns to Normal.</p>
-                    <CompactDisclaimer summary="Pending final Apple approval" title="Critical Alerts notice" action="Full notice"><p>Pending final Apple approval, the app will… deliver authorized critical alerts through Silent Mode and Do Not Disturb.</p></CompactDisclaimer>
+                    <CompactDisclaimer summary="Pending final Apple approval" title="Critical Alerts notice" action="Full notice"><p>Pending final Apple approval, the app will deliver authorized critical alerts through Silent Mode and Do Not Disturb.</p></CompactDisclaimer>
                     <button type="button" onClick={() => update(prev => ({ ...prev, checkedIn: true }))} disabled={s.checkedIn}>
                       {s.checkedIn ? "Checked in · I'm OK" : "I'm OK · Check in"}
                     </button>
@@ -779,7 +779,7 @@ export function PierceLiveExperience({ variant = "overview" }: { variant?: "over
     <div className="ppl-experience" data-testid="pierce-live-experience">
       <div className="ppl-experience-tabs" role="tablist" aria-label="Pierce Pass demonstration">
         <button type="button" role="tab" id={`${uid}-live`} aria-controls={`${uid}-live-panel`} aria-selected={!captures} onClick={() => setCaptures(false)}>Live App</button>
-        <button type="button" role="tab" id={`${uid}-captures`} aria-controls={`${uid}-captures-panel`} aria-selected={captures} onClick={() => setCaptures(true)}>iOS Build 36 Captures (18)</button>
+        <button type="button" role="tab" id={`${uid}-captures`} aria-controls={`${uid}-captures-panel`} aria-selected={captures} onClick={() => setCaptures(true)}>iOS App Captures (18)</button>
       </div>
       <div className="ppl-experience-stage">
         <div id={`${uid}-live-panel`} role="tabpanel" aria-labelledby={`${uid}-live`} hidden={captures} className="ppl-experience-panel">

@@ -82,7 +82,7 @@ const SCENARIOS: ScenarioSpec[] = [
           routeLine: "Pickup Gate: North Courtyard Gate (Normal Ops)",
           bullets: [
             "Zero microphones & zero facial recognition",
-            "Pending final Apple approval, the app will… deliver authorized critical alerts through Silent Mode and Do Not Disturb.",
+            "Pending final Apple approval, the app will deliver authorized critical alerts through Silent Mode and Do Not Disturb.",
           ],
         },
         staffPhone: {
@@ -130,7 +130,7 @@ const SCENARIOS: ScenarioSpec[] = [
           statusPill: "CALM ALERT · HAZARD AVOIDED",
           statusTone: "warn",
           headline: "Precautionary Evacuation — Pre-K East Moving",
-          subline: "Pending final Apple approval, the app will… deliver authorized critical alerts through Silent Mode and Do Not Disturb.",
+          subline: "Pending final Apple approval, the app will deliver authorized critical alerts through Silent Mode and Do Not Disturb.",
           primaryMetricLabel: "Class Status",
           primaryMetricValue: "12 / 12 MOVING",
           routeLine: "Blue Line: Proceed to North Safe Pickup Gate (avoid Lobby)",
@@ -311,7 +311,7 @@ const SCENARIOS: ScenarioSpec[] = [
           routeLine: "Normal offline wayfinding active",
           bullets: [
             "Zero Microphones · 100% Offline-Capable",
-            "Pending final Apple approval, the app will… deliver authorized critical alerts through Silent Mode and Do Not Disturb.",
+            "Pending final Apple approval, the app will deliver authorized critical alerts through Silent Mode and Do Not Disturb.",
           ],
         },
         staffPhone: {
@@ -359,7 +359,7 @@ const SCENARIOS: ScenarioSpec[] = [
           statusPill: "REROUTED · AVOID L3",
           statusTone: "critical",
           headline: "Fire Alert — Use SE Pressurized Stair",
-          subline: "Pending final Apple approval, the app will… deliver authorized critical alerts through Silent Mode and Do Not Disturb.",
+          subline: "Pending final Apple approval, the app will deliver authorized critical alerts through Silent Mode and Do Not Disturb.",
           primaryMetricLabel: "Meet Up Auto-Shift",
           primaryMetricValue: "NORTH VALET",
           routeLine: "Blue Line: SE Stair → L1 Porte-Cochère → North Valet Muster",
@@ -540,7 +540,7 @@ const SCENARIOS: ScenarioSpec[] = [
           routeLine: "Harbor Gate Terminal · Gangway Open",
           bullets: [
             "100% synthetic demonstration vessel — zero third-party IP",
-            "Pending final Apple approval, the app will… deliver authorized critical alerts through Silent Mode and Do Not Disturb.",
+            "Pending final Apple approval, the app will deliver authorized critical alerts through Silent Mode and Do Not Disturb.",
           ],
         },
         staffPhone: {
@@ -588,7 +588,7 @@ const SCENARIOS: ScenarioSpec[] = [
           statusPill: "DECK 5 AVOIDED · BLUE LINE",
           statusTone: "critical",
           headline: "Proceed via Aft Companionway to Deck 7",
-          subline: "Pending final Apple approval, the app will… deliver authorized critical alerts through Silent Mode and Do Not Disturb.",
+          subline: "Pending final Apple approval, the app will deliver authorized critical alerts through Silent Mode and Do Not Disturb.",
           primaryMetricLabel: "Muster Target",
           primaryMetricValue: "STATION A · AFT",
           routeLine: "Blue Line: Aft Stair Core down 2 decks → Muster Station A",
@@ -1031,7 +1031,7 @@ export function CommandMultiPhoneDemo() {
         </div>
 
         <CompactDisclaimer summary="Illustrative responder scenario" title="Responder scenario disclaimer">
-            <p>Illustrative modeled scenario designed to assist responders and operators. Never auto-dials 911 and is not a replacement for 911, SOLAS-mandated equipment, or certified emergency dispatch. Pending final Apple approval, the app will… deliver authorized emergency alerts through Silent Mode and Do Not Disturb.</p>
+            <p>Illustrative modeled scenario designed to assist responders and operators. Never auto-dials 911 and is not a replacement for 911, SOLAS-mandated equipment, or certified emergency dispatch. Pending final Apple approval, the app will deliver authorized emergency alerts through Silent Mode and Do Not Disturb.</p>
           </CompactDisclaimer>
       </div>
     </section>

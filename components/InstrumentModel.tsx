@@ -5285,7 +5285,7 @@ export function InstrumentModel({
                 <div className="alarm-kicker">With Pierce (Offline Hazard-Aware Phone Guidance)</div>
                 <div className="alarm-signal mono">100% OFFLINE · LOCAL MESH · ZERO MICROPHONES</div>
                 <div className="alarm-quote">{normalAlarm.pierceAdvantage}</div>
-                <CompactDisclaimer className="compact-disclaimer-inline" summary="Pending final Apple approval" title="Critical Alerts notice" action="Full notice"><p>Pending final Apple approval, the app will… deliver authorized critical alerts through Silent Mode and Do Not Disturb. Never auto-dials 911.</p></CompactDisclaimer>
+                <CompactDisclaimer className="compact-disclaimer-inline" summary="Pending final Apple approval" title="Critical Alerts notice" action="Full notice"><p>Pending final Apple approval, the app will deliver authorized critical alerts through Silent Mode and Do Not Disturb. Never auto-dials 911.</p></CompactDisclaimer>
               </div>
             </div>
 

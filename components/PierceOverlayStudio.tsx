@@ -378,7 +378,7 @@ export function PierceOverlayStudio() {
             Harborline Resort &amp; Cruise, Crestview Arena, Oakridge Medical, and Clermont Local Resort &amp; Shop are 100% synthetic demonstration host apps. No third-party brand, company, vessel, or venue affiliation is implied.
           </p>
           <p>
-            The embed snippet is an illustrative SDK integration preview for licensing discussions. Pending final Apple approval, the app will… deliver authorized emergency alerts through Silent Mode and Do Not Disturb. Pierce is designed to assist responders and operators and is not a replacement for 911 or certified emergency dispatch.
+            The embed snippet is an illustrative SDK integration preview for licensing discussions. Pending final Apple approval, the app will deliver authorized emergency alerts through Silent Mode and Do Not Disturb. Pierce is designed to assist responders and operators and is not a replacement for 911 or certified emergency dispatch.
           </p>
         </CompactDisclaimer>
       </div>

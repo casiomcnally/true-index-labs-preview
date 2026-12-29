@@ -176,7 +176,7 @@ export function PierceBuild36Gallery({ variant = "overview" }: { variant?: "over
             <figcaption>Select the image to enlarge</figcaption>
           </figure>
           <div className="b36-gallery-copy">
-            <div className="b36-meta">Illustrative operational simulation · Build 36</div>
+            <div className="b36-meta">Illustrative operational simulation · Pierce Pass app</div>
             <h3>{group.name}</h3>
             <p className="b36-muted">{group.description}</p>
             <div className="b36-modes" role="group" aria-label={`${group.name} views`}>

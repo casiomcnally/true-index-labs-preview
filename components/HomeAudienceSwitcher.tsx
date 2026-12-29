@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { CompactDisclaimer } from "@/components/CompactDisclaimer";
 import { PierceLegalDisclaimer } from "@/components/PierceLegalDisclaimer";
@@ -16,6 +16,8 @@ import {
   type Mode,
 } from "@/components/PierceFeatureStrip";
 import { ALERT_NOTICE, DISCLAIMERS, EMAIL } from "@/lib/copy";
+import { TrackInquiry } from "@/components/TrackInquiry";
+import { openToybox, setCommandState, useCommand } from "@/lib/commandUi";
 import "@/app/feature-strip.css";
 import "@/app/audience-switcher.css";
 
@@ -153,6 +155,78 @@ function ProblemSolutionStrip({ track }: { track: TrackId }) {
   );
 }
 
+
+function VenueDrawer({
+  id,
+  kicker,
+  title,
+  summary,
+  openLabel,
+  closeLabel,
+  children,
+}: {
+  id: string;
+  kicker: string;
+  title: string;
+  summary: string;
+  openLabel: string;
+  closeLabel: string;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="as-drawer" id={id} data-open={open} data-testid={"drawer-" + id} aria-labelledby={id + "-title"}>
+      <div className="shell">
+        <div className="as-drawer-card">
+          <div className="as-drawer-head">
+            <div className="as-drawer-copy">
+              <div className="kicker">{kicker}</div>
+              <h2 id={id + "-title"}>{title}</h2>
+              <p>{summary}</p>
+            </div>
+            <button
+              type="button"
+              className={"btn " + (open ? "" : "btn-primary")}
+              aria-expanded={open}
+              aria-controls={id + "-panel"}
+              data-testid={"drawer-toggle-" + id}
+              onClick={() => setOpen((v) => !v)}
+            >
+              {open ? closeLabel : openLabel}
+              <span aria-hidden="true" className="as-drawer-chevron">{open ? " ▴" : " ▾"}</span>
+            </button>
+          </div>
+          <div id={id + "-panel"} className="as-drawer-panel" hidden={!open}>
+            {open ? children : null}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function VenueToolsRow() {
+  const cmd = useCommand();
+  return (
+    <div className="shell">
+      <div className="as-venue-tools" data-testid="venue-tools-inline" role="group" aria-label="Venue lab tools">
+        <span className="as-venue-tools-label">Lab tools</span>
+        <button type="button" className="btn" onClick={() => openToybox()} aria-haspopup="dialog" aria-expanded={cmd.toybox}>
+          Lab Toybox
+        </button>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => setCommandState({ telemetry: !cmd.telemetry })}
+          aria-pressed={cmd.telemetry}
+        >
+          {cmd.telemetry ? "Hide Live Telemetry" : "Live Telemetry"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function HomeAudienceSwitcher({
   initialTrack,
   benchmarks,
@@ -164,6 +238,36 @@ export function HomeAudienceSwitcher({
   const [familyMode, setFamilyMode] = useState<Mode>("everyday");
   const [responderMode, setResponderMode] = useState<Mode>("emergency");
   const panelRef = useRef<HTMLDivElement>(null);
+  const selectorRef = useRef<HTMLElement>(null);
+  const [miniVisible, setMiniVisible] = useState(false);
+
+  // Reveal the compact sticky mini-switcher only after the visitor scrolls past
+  // the main 3-card selector. The bar is position:fixed, so showing it never shifts layout.
+  useEffect(() => {
+    const band = selectorRef.current;
+    if (!band) return;
+    let raf = 0;
+    const check = () => {
+      raf = 0;
+      const chrome = document.querySelector<HTMLElement>(".chrome");
+      const chromeBottom = chrome ? chrome.getBoundingClientRect().bottom : 78;
+      setMiniVisible(band.getBoundingClientRect().bottom <= chromeBottom + 1);
+    };
+    const schedule = () => {
+      if (!raf) raf = requestAnimationFrame(check);
+    };
+    check();
+    const io = typeof IntersectionObserver !== "undefined" ? new IntersectionObserver(schedule, { threshold: [0, 0.01, 1] }) : null;
+    io?.observe(band);
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule, { passive: true });
+    return () => {
+      io?.disconnect();
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    };
+  }, []);
 
   useEffect(() => {
     const syncChromeHeight = () => {
@@ -249,7 +353,7 @@ export function HomeAudienceSwitcher({
 
   return (
     <>
-      <section className="as-selector-band" aria-labelledby="as-selector-heading" data-testid="audience-selector">
+      <section ref={selectorRef} className="as-selector-band" aria-labelledby="as-selector-heading" data-testid="audience-selector">
         <div className="shell">
           <div className="as-selector-head">
             <div className="kicker">Choose Your Track · Flip Anytime</div>
@@ -285,7 +389,15 @@ export function HomeAudienceSwitcher({
         </div>
       </section>
 
-      <div className="as-sticky-bar" data-testid="sticky-track-bar" role="region" aria-label="Quick track switcher">
+      <div
+        className={"as-sticky-bar" + (miniVisible ? " is-visible" : "")}
+        data-visible={miniVisible}
+        data-testid="sticky-track-bar"
+        role="region"
+        aria-label="Quick track switcher"
+        aria-hidden={!miniVisible}
+        inert={!miniVisible}
+      >
         <div className="shell as-sticky-inner">
           <span className="as-sticky-label">Switch track</span>
           <div className="as-sticky-tabs" role="tablist" aria-label="Quick audience track switcher">
@@ -395,23 +507,12 @@ export function HomeAudienceSwitcher({
 
             <PiercePassShowcase variant="overview" />
 
-            <section className="as-cta-band">
-              <div className="shell">
-                <div className="as-cta-card">
-                  <div className="as-cta-copy">
-                    <div className="kicker">Families &amp; Constellations</div>
-                    <h3>Bring Pierce Pass to your next trip, park visit, or cruise.</h3>
-                    <p>Zero microphones · Zero facial recognition · 100% offline-capable · Consent-first auto-expiring timers.</p>
-                  </div>
-                  <div className="as-cta-actions">
-                    <Link className="btn btn-warm" href="/contact">Get Early Access / Contact Us →</Link>
-                    <button type="button" className="btn" onClick={() => selectTrack("venues", true)}>
-                      See 3D Venue Lab
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </section>
+            <div className="shell as-track-links">
+              <button type="button" className="btn" onClick={() => selectTrack("venues", true)}>
+                See 3D Venue Lab →
+              </button>
+            </div>
+            <TrackInquiry track="families" />
           </>
         ) : null}
 
@@ -438,49 +539,34 @@ export function HomeAudienceSwitcher({
               </div>
             </section>
 
-            <section className="section" id="museum-blueprint" aria-label="How We Map Your Venue Blueprint">
-              <div className="shell">
-                <div className="section-head">
-                  <div className="kicker">Blueprint Onboarding · Offline Indoor Graph</div>
-                  <h2>How We Map Your Venue Blueprint</h2>
-                  <p className="lede">
-                    Send us your floor plans or CAD drawings. We convert your corridors, exits, stairs, and zones into a 100% offline Pierce map—illustrated here on our fictional Horizon Science Museum reference venue.
-                  </p>
-                </div>
-                <HeroSim />
-              </div>
-            </section>
+            <VenueToolsRow />
 
-            <section className="overlay-band" id="overlay-studio" aria-labelledby="overlay-studio-heading">
-              <div className="shell">
-                <div className="section-head">
-                  <div className="kicker">Licensable Overlay · Zero Stack Rebuild</div>
-                  <h2 id="overlay-studio-heading">Drop Pierce onto any website or app.</h2>
-                  <p className="lede">
-                    Keep your own brand, your own ticket flow, and your own app. Toggle Pierce ON below and switch between a normal day and an active emergency.
-                  </p>
-                </div>
-                <PierceOverlayStudio />
-              </div>
-            </section>
+            <VenueDrawer
+              id="museum-blueprint"
+              kicker="Blueprint Onboarding · Offline Indoor Graph"
+              title="How We Map Your Venue Blueprint"
+              summary="Send us your floor plans or CAD drawings—we convert corridors, exits, stairs, and zones into a 100% offline Pierce map."
+              openLabel="Open Blueprint Demo"
+              closeLabel="Close Blueprint Demo"
+            >
+              <p className="lede as-drawer-lede">
+                Illustrated here on our fictional Horizon Science Museum reference venue.
+              </p>
+              <HeroSim />
+            </VenueDrawer>
 
-            <section className="as-cta-band" id="licensing">
-              <div className="shell">
-                <div className="as-cta-card">
-                  <div className="as-cta-copy">
-                    <div className="kicker">Venues &amp; Operators · Custom Blueprint Licensing</div>
-                    <h3>Ready to map your venue blueprint?</h3>
-                    <p>
-                      Share your floor plan or schedule a walkthrough at{" "}
-                      <a href={"mailto:" + EMAIL} style={{ textDecoration: "underline", fontWeight: 600 }}>{EMAIL}</a>.
-                    </p>
-                  </div>
-                  <div className="as-cta-actions">
-                    <Link className="btn btn-cobalt" href="/contact">Share Your Blueprint / Contact for Pricing →</Link>
-                  </div>
-                </div>
-              </div>
-            </section>
+            <VenueDrawer
+              id="overlay-studio"
+              kicker="Licensable Overlay · Zero Stack Rebuild"
+              title="Live Pierce Overlay Studio"
+              summary="Keep your own brand, ticket flow, and app—toggle Pierce ON and switch between a normal day and an active emergency."
+              openLabel="Open Overlay Studio"
+              closeLabel="Close Overlay Studio"
+            >
+              <PierceOverlayStudio />
+            </VenueDrawer>
+
+            <TrackInquiry track="venues" />
           </>
         ) : null}
 
@@ -534,24 +620,13 @@ export function HomeAudienceSwitcher({
               </div>
             </section>
 
-            <section className="as-cta-band">
-              <div className="shell">
-                <div className="as-cta-card">
-                  <div className="as-cta-copy">
-                    <div className="kicker">First Responders &amp; Maritime Command</div>
-                    <h3>See Super Sky in action on a live 3D venue or request a command briefing.</h3>
-                    <p>100% offline peer-to-peer mesh · Battery-pooling survival mode · Zero phone microphones · Zero facial recognition.</p>
-                    <p className="as-note-line">{DISCLAIMERS[0]}</p>
-                  </div>
-                  <div className="as-cta-actions">
-                    <Link className="btn btn-warm" href="/contact">Request Responder Briefing →</Link>
-                    <button type="button" className="btn btn-primary" onClick={jumpToVenues3D}>
-                      Switch to Venues 3D Simulation →
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </section>
+            <div className="shell as-track-links">
+              <button type="button" className="btn btn-primary" onClick={jumpToVenues3D}>
+                Switch to Venues 3D Simulation →
+              </button>
+              <span className="as-note-line">{DISCLAIMERS[0]}</span>
+            </div>
+            <TrackInquiry track="responders" />
           </>
         ) : null}
       </div>

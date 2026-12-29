@@ -284,3 +284,12 @@ html body .command-venue.unified-venue > .fs-strip { order: 9; }
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* CB-40: responders headcount headers never collide on narrow phones */
+.fs-zone-row { grid-template-columns: minmax(0, 1fr) repeat(4, minmax(40px, auto)); column-gap: 6px; }
+.fs-zone-head > span { white-space: nowrap; letter-spacing: 0.03em; }
+.fs-zone-head > span:first-child { text-align: left; }
+@media (max-width: 720px) {
+  .fs-zone-row { grid-template-columns: minmax(0, 1fr) repeat(4, minmax(34px, auto)); column-gap: 6px; }
+  .fs-zone-head { font-size: 10px; }
+}
