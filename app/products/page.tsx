@@ -41,8 +41,8 @@ export default async function ProductsPage() {
             </article>
             <article className="panel panel-pad vorlan-card" style={{ minHeight: "auto", padding: 20 }}>
               <span className="badge badge-amber">In Preview / TestFlight</span>
-              <h3 style={{ marginTop: 10, color: "#ffffff" }}>Vorlan Rising</h3>
-              <p className="muted" style={{ fontSize: 14, color: "#c4c9d4" }}>
+              <h3 style={{ marginTop: 10, color: "var(--ink)" }}>Vorlan Rising</h3>
+              <p className="muted" style={{ fontSize: 14, color: "var(--ink-secondary)" }}>
                 Internal testing preview. No public store listing.
               </p>
               <Link className="btn" href="/vorlan" style={{ marginTop: 12 }}>View preview</Link>

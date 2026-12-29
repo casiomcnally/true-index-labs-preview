@@ -975,7 +975,7 @@ export function InstrumentModel({
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xf0f1f3);
+    scene.background = new THREE.Color(0xf1ede4);
 
     const width = el.clientWidth || 680;
     let height = el.clientHeight || (window.innerWidth >= 1060 ? 600 : 470);
@@ -1752,10 +1752,10 @@ export function InstrumentModel({
           ctx.beginPath();
           ctx.roundRect(4, 4, 504, 104, 18);
           ctx.fill();
-          ctx.strokeStyle = "#ffffff";
+          ctx.strokeStyle = "#f7f4ed";
           ctx.lineWidth = 5;
           ctx.stroke();
-          ctx.fillStyle = "#ffffff";
+          ctx.fillStyle = "#f7f4ed";
           ctx.font = "700 43px Geist, Arial, sans-serif";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
@@ -2710,10 +2710,10 @@ export function InstrumentModel({
       if (theme === appliedTheme) return;
       appliedTheme = theme;
       const night = theme === "night";
-      (scene.background as THREE.Color).setHex(night ? 0x16191e : 0xf4f5f7);
+      (scene.background as THREE.Color).setHex(night ? 0x151c26 : 0xf1ede4);
       nightMaterials.forEach(([m, c], i) => m.color.setHex(night ? c : dayMaterials[i]));
-      const center = new THREE.Color(0x454a53);
-      const line = new THREE.Color(0x2b2f36);
+      const center = new THREE.Color(0x516175);
+      const line = new THREE.Color(0x303e51);
       for (let i = 0; i < gridColors.count; i++) {
         if (night) {
           const c = Math.floor(i / 4) === 22 ? center : line;

@@ -60,9 +60,9 @@ function drawHudTag(ctx: CanvasRenderingContext2D, text: string, x: number, y: n
   const padX = 8;
   const boxH = 22;
   const boxW = metrics.width + padX * 2;
-  ctx.fillStyle = night ? "rgba(22, 25, 30, 0.92)" : "rgba(255, 255, 255, 0.92)";
+  ctx.fillStyle = night ? "rgba(29, 38, 52, 0.94)" : "rgba(249, 246, 240, 0.94)";
   ctx.fillRect(x, y - 15, boxW, boxH);
-  ctx.strokeStyle = night ? "rgba(255,255,255,0.12)" : "#E2E5EA";
+  ctx.strokeStyle = night ? "rgba(232,229,220,0.12)" : "#D9D2C5";
   ctx.lineWidth = 1;
   ctx.strokeRect(x, y - 15, boxW, boxH);
   ctx.fillStyle = night
@@ -184,7 +184,7 @@ function LegacySimCanvas({
 
       ctx.clearRect(0, 0, w, h);
       const night = document.documentElement.dataset.theme === "night";
-      ctx.fillStyle = night ? "#16191E" : "#F4F5F7";
+      ctx.fillStyle = night ? "#151C26" : "#F1EDE4";
       ctx.fillRect(0, 0, w, h);
 
       ctx.save();
@@ -198,7 +198,7 @@ function LegacySimCanvas({
       for (let x = 0; x <= 120; x += 10) {
         const a = project([x, 0, 0], w, h, pad);
         const b = project([x, 80, 0], w, h, pad);
-        ctx.strokeStyle = night ? (x % 20 === 0 ? "rgba(255,255,255,0.09)" : "rgba(255,255,255,0.04)") : x % 20 === 0 ? "rgba(17, 19, 21, 0.10)" : "rgba(17, 19, 21, 0.045)";
+        ctx.strokeStyle = night ? (x % 20 === 0 ? "rgba(232,229,220,0.09)" : "rgba(232,229,220,0.04)") : x % 20 === 0 ? "rgba(17, 19, 21, 0.10)" : "rgba(17, 19, 21, 0.045)";
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
@@ -208,7 +208,7 @@ function LegacySimCanvas({
       for (let y = 0; y <= 80; y += 10) {
         const a = project([0, y, 0], w, h, pad);
         const b = project([120, y, 0], w, h, pad);
-        ctx.strokeStyle = night ? (y % 20 === 0 ? "rgba(255,255,255,0.09)" : "rgba(255,255,255,0.04)") : y % 20 === 0 ? "rgba(17, 19, 21, 0.10)" : "rgba(17, 19, 21, 0.045)";
+        ctx.strokeStyle = night ? (y % 20 === 0 ? "rgba(232,229,220,0.09)" : "rgba(232,229,220,0.04)") : y % 20 === 0 ? "rgba(17, 19, 21, 0.10)" : "rgba(17, 19, 21, 0.045)";
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
@@ -363,7 +363,7 @@ function LegacySimCanvas({
           ctx.beginPath();
           ctx.arc(p.x, p.y, 5.2, 0, Math.PI * 2);
           ctx.fill();
-          ctx.strokeStyle = "#FFFFFF";
+          ctx.strokeStyle = "#F7F4ED";
           ctx.lineWidth = 1.5;
           ctx.stroke();
         }
@@ -397,7 +397,7 @@ function LegacySimCanvas({
         ctx.beginPath();
         ctx.arc(p.x, p.y, commandView && actor.id === "responder" ? 7 : 5.5, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = "#FFFFFF";
+        ctx.strokeStyle = "#F7F4ED";
         ctx.lineWidth = 1.6;
         ctx.stroke();
       }

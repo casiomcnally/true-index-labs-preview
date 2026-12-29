@@ -20,7 +20,7 @@ html body .group-size button:disabled { opacity: .4; cursor: default; }
 .group-row { display: grid; grid-template-columns: 32px 112px minmax(0,1fr); align-items: center; gap: 10px; padding: 6px 0; }
 html body .group-badge {
   width: 32px; height: 32px; min-width: 32px; padding: 0; border: 0; border-radius: 50%;
-  color: #fff; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+  color: var(--soft-offwhite); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
 }
 .group-name { font-size: 12px; font-weight: 600; }
 .group-location { display: grid; grid-template-columns: minmax(100px, .65fr) minmax(0, 1.6fr); gap: 8px; min-width: 0; }
@@ -41,7 +41,7 @@ html body .group-scatter { background: var(--ink); color: var(--on-ink); border-
 .group-lab-link { padding: 10px 16px; font-size: 12px; }
 .group-lab-link a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 
-.group-phone { margin: 10px 0; padding: 11px; border: 1px solid #d8dee8; border-radius: 12px; background: #f6f8fc; color: #172033; font-size: 11px; }
+.group-phone { margin: 10px 0; padding: 11px; border: 1px solid var(--tone-d9d2c5); border-radius: 12px; background: var(--soft-alabaster); color: var(--soft-charcoal); font-size: 11px; }
 .group-phone-head { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; align-items: baseline; }
 .group-phone-head strong { font-size: 12px; }
 .group-phone-head span { color: #526078; font-size: 10px; }
@@ -52,8 +52,8 @@ html body .group-scatter { background: var(--ink); color: var(--on-ink); border-
 .group-phone details { margin-top: 8px; }
 .group-phone summary { cursor: pointer; font-weight: 600; padding: 3px 0; }
 .group-phone ul { list-style: none; margin: 5px 0 0; padding: 0; max-height: 180px; overflow: auto; }
-.group-phone li { display: flex; align-items: center; gap: 7px; padding: 5px 0; border-top: 1px solid #e2e6ee; }
-.group-phone li i { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%; color: white; font-style: normal; font-size: 10px; font-weight: 700; }
+.group-phone li { display: flex; align-items: center; gap: 7px; padding: 5px 0; border-top: 1px solid var(--tone-d9d2c5); }
+.group-phone li i { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%; color: var(--soft-offwhite); font-style: normal; font-size: 10px; font-weight: 700; }
 .group-phone li span { flex: 1; min-width: 0; }
 .group-phone li small { display: block; color: #526078; font-size: 10px; }
 .group-phone-red { margin-top: 6px; color: #b91c1c; }

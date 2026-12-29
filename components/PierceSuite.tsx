@@ -28,7 +28,7 @@ function QR({ value }: { value: string }) {
   const [src, setSrc] = useState("");
   useEffect(() => {
     let live = true;
-    QRCode.toDataURL(value, { margin: 1, width: 144, color: { dark: "#064E3B", light: "#FFFFFF" } })
+    QRCode.toDataURL(value, { margin: 1, width: 144, color: { dark: "#064E3B", light: "#F9F6F0" } })
       .then((url) => { if (live) setSrc(url); }).catch(() => { if (live) setSrc(""); });
     return () => { live = false; };
   }, [value]);

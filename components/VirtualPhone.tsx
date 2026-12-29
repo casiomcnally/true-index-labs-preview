@@ -354,18 +354,18 @@ function LegacyVirtualPhone({
                 </div>
                 <div className="vphone-pass-qr" aria-hidden="true">
                   <svg viewBox="0 0 28 28" width="42" height="42">
-                    <rect width="28" height="28" fill="#ffffff" />
-                    <rect x="2" y="2" width="8" height="8" fill="#111315" />
-                    <rect x="4" y="4" width="4" height="4" fill="#ffffff" />
-                    <rect x="18" y="2" width="8" height="8" fill="#111315" />
-                    <rect x="20" y="4" width="4" height="4" fill="#ffffff" />
-                    <rect x="2" y="18" width="8" height="8" fill="#111315" />
-                    <rect x="4" y="20" width="4" height="4" fill="#ffffff" />
+                    <rect width="28" height="28" fill="#f9f6f0" />
+                    <rect x="2" y="2" width="8" height="8" fill="#1c222c" />
+                    <rect x="4" y="4" width="4" height="4" fill="#f9f6f0" />
+                    <rect x="18" y="2" width="8" height="8" fill="#1c222c" />
+                    <rect x="20" y="4" width="4" height="4" fill="#f9f6f0" />
+                    <rect x="2" y="18" width="8" height="8" fill="#1c222c" />
+                    <rect x="4" y="20" width="4" height="4" fill="#f9f6f0" />
                     <rect x="12" y="4" width="4" height="4" fill="#1D4ED8" />
-                    <rect x="12" y="12" width="6" height="6" fill="#111315" />
-                    <rect x="20" y="14" width="6" height="4" fill="#111315" />
+                    <rect x="12" y="12" width="6" height="6" fill="#1c222c" />
+                    <rect x="20" y="14" width="6" height="4" fill="#1c222c" />
                     <rect x="14" y="20" width="4" height="6" fill="#1D4ED8" />
-                    <rect x="20" y="20" width="6" height="6" fill="#111315" />
+                    <rect x="20" y="20" width="6" height="6" fill="#1c222c" />
                   </svg>
                 </div>
               </div>

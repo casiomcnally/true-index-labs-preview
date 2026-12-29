@@ -54,7 +54,7 @@ export function QrKit() {
   }, [kind]);
 
   useEffect(() => {
-    QRCode.toDataURL(url, { margin: 4, width: 280, color: { dark: "#060911", light: "#ffffff" } }).then(setSrc).catch(() => undefined);
+    QRCode.toDataURL(url, { margin: 4, width: 280, color: { dark: "#1c222c", light: "#f9f6f0" } }).then(setSrc).catch(() => undefined);
   }, [url]);
 
   return (

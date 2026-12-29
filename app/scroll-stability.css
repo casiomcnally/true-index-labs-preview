@@ -85,7 +85,7 @@ html body .cam-viewport.is-locked .instrument-wrap canvas { touch-action: none; 
     border: 0; border-top: 1px solid var(--hairline);
     border-radius: 0;
     background: var(--surface);
-    box-shadow: 0 -4px 16px rgba(0,0,0,.04);
+    box-shadow: 0 -4px 16px rgba(21, 28, 38, 0.04);
   }
   html body .command-dock .dock-main { display: grid; grid-template-columns: minmax(0, 1fr) 56px; align-items: center; gap: 4px; }
   html body .command-dock .dock-venues { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; }
@@ -105,7 +105,7 @@ html body .cam-viewport.is-locked .instrument-wrap canvas { touch-action: none; 
     padding: 8px calc(10px + env(safe-area-inset-right, 0px)) 8px calc(10px + env(safe-area-inset-left, 0px));
     background: var(--surface);
     border-top: 1px solid var(--hairline);
-    box-shadow: 0 -4px 16px rgba(0,0,0,.04);
+    box-shadow: 0 -4px 16px rgba(21, 28, 38, 0.04);
   }
   html body .command-dock[data-expanded="true"] .dock-actions { display: grid; }
   html body .command-dock .dock-action { min-height: 44px; }

@@ -248,7 +248,7 @@ export function PierceLiveMap(props: Props) {
             <path d="M64 0H0V64" fill="none" stroke="#BAE6FD" strokeOpacity=".13" strokeWidth="1" />
           </pattern>
         </defs>
-        <rect width="400" height="320" fill="#062348" />
+        <rect width="400" height="320" fill="var(--ppl-map-bg, #1d2634)" />
         <rect width="400" height="320" fill={`url(#${uid}-major)`} />
 
         {v.id === "harborview-district" && (
@@ -261,7 +261,7 @@ export function PierceLiveMap(props: Props) {
 
         {is3d && floor > 0 && (
           <g opacity={cam.tilt * .65} pointerEvents="none">
-            <polygon points={pts(v.outline, -30)} fill="#041a36" stroke="#60A5FA" strokeOpacity=".55" strokeWidth="1" />
+            <polygon points={pts(v.outline, -30)} fill="#24364e" stroke="#60A5FA" strokeOpacity=".55" strokeWidth="1" />
             {v.outline.filter((_, i) => i % 2 === 0).map((p, i) => <path key={i} d={line(p, p, 0)} stroke="#60A5FA" />)}
             {[v.outline[1], v.outline[Math.floor(v.outline.length / 2)], v.outline[v.outline.length - 2]].map((p, i) => {
               const a = project(p[0], p[1], -30), b = project(p[0], p[1], -10);
@@ -269,7 +269,7 @@ export function PierceLiveMap(props: Props) {
             })}
           </g>
         )}
-        <g pointerEvents="none">{slab(v.outline, 0, -12, "#082F49", "#04172f", "#E0F2FE")}</g>
+        <g pointerEvents="none">{slab(v.outline, 0, -12, "#27445c", "#20344a", "#E0F2FE")}</g>
 
         <g pointerEvents="none">
           {corridors.map((e, i) => <path key={i} d={line(g.nodes[e.a], g.nodes[e.b])} stroke="#BAE6FD" strokeOpacity=".25" strokeWidth="1" strokeDasharray="3 3" fill="none" />)}
@@ -406,7 +406,7 @@ export function PierceLiveMap(props: Props) {
               onClick={e => { if (mode !== "pin") { e.stopPropagation(); props.onNode(pin.id); } }}
               onKeyDown={e => key(e, pin.id)}>
               <path d={`M${p[0]} ${p[1] + 3}c-2-5-10-9-10-15a10 10 0 0 1 20 0c0 6-8 10-10 15z`} fill="#fbbf24" stroke="#062348" strokeWidth="1.5" />
-              <circle cx={p[0]} cy={p[1] - 12} r="3" fill="#062348" />
+              <circle cx={p[0]} cy={p[1] - 12} r="3" fill="var(--ppl-map-bg, #1d2634)" />
               <title>{pin.name}</title>
             </g>
           );
@@ -417,8 +417,8 @@ export function PierceLiveMap(props: Props) {
           return (
             <g pointerEvents="none" data-testid={compact ? undefined : "ppl-you"} data-x={you.x.toFixed(2)} data-y={you.y.toFixed(2)} data-floor={you.floor}>
               <circle cx={p[0]} cy={p[1]} r="13" fill="#60A5FA" opacity=".3" />
-              <circle cx={p[0]} cy={p[1]} r="9" fill="#2563eb" stroke="#fff" strokeWidth="2" />
-              <text x={p[0]} y={p[1] + 2.5} textAnchor="middle" fontSize="7" fontWeight="700" fill="#fff">YOU</text>
+              <circle cx={p[0]} cy={p[1]} r="9" fill="#2563eb" stroke="#F7F4ED" strokeWidth="2" />
+              <text x={p[0]} y={p[1] + 2.5} textAnchor="middle" fontSize="7" fontWeight="700" fill="#F7F4ED">YOU</text>
             </g>
           );
         })()}

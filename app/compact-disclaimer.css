@@ -79,8 +79,8 @@ html body .compact-disclaimer-dialog :focus-visible {
 }
 html body .compact-disclaimer-star { flex: none; }
 html body .vb-panel .compact-disclaimer { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--hairline); }
-html body .ppl-layout .compact-disclaimer { margin: 0; color: #a8b3c4; font-size: 12px; flex: none; }
-html body .ppl-layout .compact-disclaimer button.compact-disclaimer-trigger:hover { color: #f1f5f9; }
+html body .ppl-layout .compact-disclaimer { margin: 0; color: var(--tone-bcc5d3); font-size: 12px; flex: none; }
+html body .ppl-layout .compact-disclaimer button.compact-disclaimer-trigger:hover { color: var(--soft-offwhite); }
 html body .compact-disclaimer.compact-disclaimer-device { margin: 0; font-size: 11px; }
 html body .compact-disclaimer.compact-disclaimer-inline { margin: 0; font-size: inherit; }
 
@@ -96,7 +96,7 @@ html body dialog.compact-disclaimer-dialog {
   padding: calc(16px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px));
   border: 0;
   border-radius: 0;
-  background: rgba(12, 14, 18, .42);
+  background: rgba(21, 28, 38, 0.42);
   color: var(--ink);
   overflow: hidden;
   overscroll-behavior: contain;

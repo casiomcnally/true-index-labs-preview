@@ -39,7 +39,7 @@ html body .arch-cutaway button {
   touch-action: manipulation;
 }
 html body .arch-cutaway button:hover { background: var(--surface-subtle); }
-html body .arch-cutaway button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+html body .arch-cutaway button[aria-pressed="true"] { background: var(--button); color: var(--on-button); }
 html body .arch-cutaway button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
 .arch-floor-stepper { border-left: 1px solid var(--hairline); margin-left: 2px; padding-left: 3px; }
 html body .arch-cutaway .arch-floor-stepper button { min-width: 30px; padding: 0 6px; font-size: 10px; }

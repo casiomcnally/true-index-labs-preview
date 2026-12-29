@@ -1,0 +1,237 @@
+/* Soft Day and Night palettes. Fixed tones preserve contrast on intentionally light or dark panels. */
+:root {
+  --soft-alabaster: #f9f6f0;
+  --soft-button: #1e2736;
+  --soft-charcoal: #1c222c;
+  --soft-linen: #f1ede4;
+  --soft-midnight: #151c26;
+  --soft-midnight-raised: #243041;
+  --soft-midnight-surface: #1d2634;
+  --soft-night-ink: #e8e5dc;
+  --soft-offwhite: #f7f4ed;
+  --soft-secondary: #434b57;
+  --soft-stone: #eae5da;
+  --soft-stone-light: #efece3;
+  --tone-646d7a: #59616e;
+  --tone-bcc5d3: #bcc5d3;
+  --tone-c2b9aa: #c2b9aa;
+  --tone-d9d2c5: #d9d2c5;
+  --soft-accent-text: #194fdc;
+  --soft-warm-text: #9f4715;
+  --soft-sage-text: #176b4d;
+}
+
+html:root, html:root[data-theme="day"] {
+  --soft-line-rgb: 28, 34, 44;
+  --fs-map-road: #F9F6F0;
+  --fs-map-line: #C9C0B0;
+  --bg: #F1EDE4;
+  --surface: #F9F6F0;
+  --surface-subtle: #EAE5DA;
+  --surface-recessed: #EFECE3;
+  --ink: #1C222C;
+  --ink-secondary: #434B57;
+  --muted: #59616E;
+  --hairline: #D9D2C5;
+  --hairline-strong: #C2B9AA;
+  --charcoal: #1E2736;
+  --charcoal-surface: #293446;
+  --charcoal-hairline: #3B485B;
+  --button: #1E2736;
+  --button-hover: #2B374A;
+  --on-button: #F7F4ED;
+  --on-ink: #F7F4ED;
+  --glass: #F9F6F0;
+  --glass-border: rgba(28, 34, 44, 0.12);
+  --accent: #1F5EFF;
+  --accent-hover: #1749CC;
+  --accent-soft: rgba(31, 94, 255, 0.09);
+  --warm: #D96B27;
+  --warm-hover: #B8561A;
+  --warm-soft: rgba(217, 107, 39, 0.11);
+  --sage: #1E7E5C;
+  --sage-soft: rgba(30, 126, 92, 0.10);
+  --accent-text: #194FDC;
+  --warm-text: #9F4715;
+  --sage-text: #176B4D;
+  --amber: #A64B16;
+  --amber-bg: #F4EAD7;
+  --amber-border: #D8BA78;
+  --emerald: #1E7E5C;
+  --red-text: #B32626;
+  --blue-text: #194FDC;
+  --green-text: #176B4D;
+  --on-accent: #F7F4ED;
+  --on-warm: #1C222C;
+  --surface-glass: rgba(249, 246, 240, 0.96);
+  color-scheme: light;
+}
+
+html:root[data-theme="night"] {
+  --soft-line-rgb: 232, 229, 220;
+  --fs-map-road: #344258;
+  --fs-map-line: #4B5A6E;
+  --bg: #151C26;
+  --surface: #1D2634;
+  --surface-subtle: #243041;
+  --surface-recessed: #243041;
+  --ink: #E8E5DC;
+  --ink-secondary: #BCC5D3;
+  --muted: #909DAE;
+  --hairline: rgba(232, 229, 220, 0.12);
+  --hairline-strong: rgba(232, 229, 220, 0.22);
+  --charcoal: #1A2330;
+  --charcoal-surface: #243041;
+  --charcoal-hairline: rgba(232, 229, 220, 0.16);
+  --button: #E8E5DC;
+  --button-hover: #D8D5CB;
+  --on-button: #1C222C;
+  --on-ink: #151C26;
+  --glass: #1D2634;
+  --glass-border: rgba(232, 229, 220, 0.12);
+  --accent: #6B9BFF;
+  --accent-hover: #8AB0FF;
+  --accent-soft: rgba(107, 155, 255, 0.13);
+  --warm: #EA8A4A;
+  --warm-hover: #F0A16F;
+  --warm-soft: rgba(234, 138, 74, 0.13);
+  --sage: #4CC393;
+  --sage-soft: rgba(76, 195, 147, 0.12);
+  --accent-text: #6B9BFF;
+  --warm-text: #EA8A4A;
+  --sage-text: #4CC393;
+  --amber: #EBC780;
+  --amber-bg: #393226;
+  --amber-border: #75603A;
+  --emerald: #4CC393;
+  --red-text: #FF9B92;
+  --blue-text: #8CB4FF;
+  --green-text: #4CC393;
+  --on-accent: #151C26;
+  --on-warm: #151C26;
+  --surface-glass: rgba(29, 38, 52, 0.96);
+  color-scheme: dark;
+}
+
+/* Shared surfaces and controls */
+html:root .site-header { background: var(--surface-glass); border-bottom-color: var(--hairline); }
+html:root .btn.btn-primary {
+  background: var(--button);
+  border-color: var(--button);
+  color: var(--on-button);
+}
+html:root .btn.btn-primary:hover {
+  background: var(--button-hover);
+  border-color: var(--button-hover);
+  color: var(--on-button);
+}
+html:root body .btn.btn-warm,
+html:root body .btn.btn-warm:hover {
+  background: var(--warm);
+  border-color: var(--warm);
+  color: var(--on-warm);
+}
+html:root body .btn.btn-warm:hover { background: var(--warm-hover); border-color: var(--warm-hover); }
+html:root body .btn.btn-cobalt,
+html:root body .btn.btn-cobalt:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+html:root body .btn.btn-cobalt:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+html:root[data-theme="night"] .as-sticky-tab[aria-selected="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+html:root[data-theme="night"] .preview-banner { background: var(--surface); color: var(--ink-secondary); }
+html:root .til-hero h1 em { color: var(--warm-text); }
+html:root .kicker { color: var(--warm-text); }
+html:root .til-hero .kicker { color: var(--warm-text); }
+html:root .band-dark .kicker,
+html:root .til-license-card.is-featured .kicker { color: #f0ad7f; }
+html:root ::selection { background: #d9e3f5; color: #1c222c; }
+html:root[data-theme="night"] ::selection { background: #344b70; color: #e8e5dc; }
+html:root input, html:root select, html:root textarea { accent-color: var(--accent); }
+
+html:root { --ppl-map-bg: #24364e; }
+html:root[data-theme="night"] { --ppl-map-bg: #1d2634; }
+html:root body .command-venue .cam-viewport,
+html:root body .instrument-wrap,
+html:root body .venue-mini-visual { background-color: var(--bg); }
+
+/* Readable accent labels; signature accents remain on borders, dots and controls. */
+.as-track-card[data-track="families"] { --track-text: var(--sage-text); }
+.as-track-card[data-track="venues"] { --track-text: var(--accent-text); }
+.as-track-card[data-track="responders"] { --track-text: var(--warm-text); }
+html:root body .as-track-card[data-track] .as-track-badge,
+html:root body .as-track-card[data-track][aria-selected="true"] .as-track-cue { color: var(--track-text, var(--accent-text)); }
+html:root body .as-offline-pill { color: var(--sage-text); }
+html:root body .as-offline-pill.as-offline-pill-xplat { color: var(--accent-text); }
+
+/* Browser-default form controls; existing component styles retain priority. */
+:where(html:root body input:not([type="checkbox"]):not([type="radio"]), html:root body select, html:root body textarea) { background-color: var(--surface); }
+html:root[data-theme="night"] body :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) { background-color: var(--surface-subtle); }
+html:root body input[type="range"] { background: transparent; }
+html:root body ::placeholder { color: var(--muted); opacity: 1; }
+
+/* Feature controls override generic night button inheritance. */
+html:root body .fs-strip .fs-action { background: var(--button); border-color: var(--button); color: var(--on-button); }
+html:root body .fs-strip .fs-action.is-secondary { background: var(--surface); border-color: var(--hairline-strong); color: var(--ink); }
+html:root body .fs-strip :is(.fs-switch, .fs-pills, .fs-steps) button[aria-pressed="true"] {
+ background: var(--button); border-color: var(--button); color: var(--on-button);
+}
+html:root body .fs-strip[data-mode="emergency"] .fs-switch button[aria-pressed="true"],
+html:root body .fs-strip[data-mode="emergency"] .fs-card-responder .fs-action:not(.is-secondary),
+html:root body .fs-strip .fs-action[aria-pressed="true"] {
+ background: var(--warm); border-color: var(--warm); color: var(--on-warm);
+}
+
+/* Overlay Studio appears both in its own dark band and inside homepage drawers. */
+html:root body .as-drawer-panel .pos-controls {
+ background: var(--surface-recessed); border-color: var(--hairline); color: var(--ink);
+}
+html:root body .as-drawer-panel .pos-controls :is(.pos-group-label, .pos-host-kind, .pos-switch-card > span, .pos-mod-desc) { color: var(--ink-secondary); }
+html:root body .as-drawer-panel .pos-controls :is(.pos-host-btn, .pos-switch-card, .pos-mod-btn, .pos-pill-toggle) {
+ background: var(--surface); border-color: var(--hairline-strong); color: var(--ink);
+}
+html:root body .as-drawer-panel .pos-controls :is(.pos-host-btn, .pos-mod-btn, .pos-pill-toggle):hover { background: var(--surface-subtle); }
+html:root body .as-drawer-panel .pos-controls .pos-host-btn[aria-pressed="true"] {
+ background: color-mix(in srgb, var(--accent) 13%, var(--surface)); border-color: var(--accent); color: var(--ink);
+}
+html:root body .as-drawer-panel .pos-controls .pos-mod-btn[aria-pressed="true"] {
+ background: color-mix(in srgb, var(--sage) 13%, var(--surface)); border-color: var(--sage); color: var(--ink);
+}
+html:root body .as-drawer-panel .pos-controls :is(.pos-host-name, .pos-switch-card strong, .pos-mod-title) { color: var(--ink); }
+html:root body .as-drawer-panel .pos-controls .pos-mod-dot { background: var(--muted); }
+html:root body .as-drawer-panel .pos-controls .pos-mod-btn[aria-pressed="true"] .pos-mod-dot { background: var(--sage); }
+html:root body .as-drawer-panel .pos-controls .pos-pill-toggle.is-on {
+ background: #1f5eff; border-color: #1f5eff; color: var(--soft-offwhite);
+}
+html:root body .as-drawer-panel .pos-controls .pos-pill-toggle.is-emergency {
+ background: var(--warm); border-color: var(--warm); color: var(--on-warm);
+}
+html:root[data-theme="night"] body .pos-device { background: var(--surface); color: var(--ink); }
+html:root[data-theme="night"] body .pos-browser-bar { background: var(--surface-subtle); border-color: var(--hairline); color: var(--ink-secondary); }
+html:root[data-theme="night"] body .pos-host-body { background: var(--bg); }
+html:root[data-theme="night"] body .pos-host-card { background: var(--surface); border-color: var(--hairline); }
+html:root[data-theme="night"] body .pos-host-card h4 { color: var(--ink); }
+html:root[data-theme="night"] body :is(.pos-host-card p, .pos-host-card-kicker) { color: var(--ink-secondary); }
+html:root[data-theme="night"] body .pos-host-chip { background: var(--surface-subtle); color: var(--ink-secondary); }
+html:root[data-theme="night"] body .pos-floating-pill,
+html:root[data-theme="night"] body .pos-floating-pill span:not(.pos-status-dot) { color: var(--soft-night-ink); }
+
+html:root body .dt-finish { background: #176b4d; color: var(--soft-offwhite); }
+
+html:root body .site-footer .compact-disclaimer { color: var(--ink-secondary); }
+html:root body .site-footer .compact-disclaimer button.compact-disclaimer-trigger:hover { color: var(--ink); }
+
+/* Preserve embedded dark companion controls. */
+html:root[data-theme] body .ppl-layout :is(input:not([type="range"]), select) { background-color: var(--soft-midnight-raised); color: var(--soft-offwhite); }
+html:root[data-theme="night"] body .as-inquiry-form :is(input, textarea) { background-color: var(--surface-subtle); color: var(--ink); }
+
+html:root body .as-drawer-panel .pos-controls .pos-switch-card div > span { color: var(--ink-secondary); }
+
+html:root body main:not(.band-dark) article.panel.vorlan-card .badge-amber { color: var(--amber); border-color: var(--amber-border); background: var(--amber-bg); }
+html:root body .qr-card, html:root body .qr-card * { color: var(--soft-charcoal); }
+html:root body article.panel.vorlan-card .btn { background: var(--surface-subtle); color: var(--ink); border-color: var(--hairline-strong); }

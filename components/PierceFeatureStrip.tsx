@@ -228,24 +228,24 @@ export function MeetupCard({ mode }: { mode: Mode }) {
       <svg className="fs-map" viewBox="0 0 400 250" role="img" aria-label={"Harborview District meetup map, step " + (step + 1) + ": " + cur.cue}>
         <defs>
           <pattern id="fs-grid" width="20" height="20" patternUnits="userSpaceOnUse">
-            <path d="M20 0H0V20" fill="none" stroke="#12171F" strokeOpacity="0.05" strokeWidth="1" />
+            <path d="M20 0H0V20" fill="none" stroke="var(--ink)" strokeOpacity="0.05" strokeWidth="1" />
           </pattern>
         </defs>
-        <rect x="0" y="0" width="400" height="250" rx="12" fill="#F6F3EC" />
+        <rect x="0" y="0" width="400" height="250" rx="12" fill="var(--bg)" />
         <rect x="0" y="0" width="400" height="250" rx="12" fill="url(#fs-grid)" />
         {/* streets */}
-        <g stroke="#FFFFFF" strokeWidth="12" strokeLinecap="round">
+        <g stroke="var(--fs-map-road)" strokeWidth="12" strokeLinecap="round">
           <path d="M0 190 H400" />
           <path d="M0 120 H120" />
           <path d="M280 120 H400" />
           <path d="M110 250 V120" />
           <path d="M300 250 V120" />
         </g>
-        <g stroke="#D9D3C5" strokeWidth="1" fill="none">
+        <g stroke="var(--fs-map-line)" strokeWidth="1" fill="none">
           <path d="M0 190 H400" strokeDasharray="6 6" />
         </g>
         {/* blocks */}
-        <g fill="#E7E1D4" stroke="#D3CCBD">
+        <g fill="var(--surface-subtle)" stroke="var(--fs-map-line)">
           <rect x="14" y="132" width="80" height="44" rx="4" />
           <rect x="126" y="200" width="60" height="38" rx="4" />
           <rect x="214" y="200" width="70" height="38" rx="4" />
@@ -255,16 +255,16 @@ export function MeetupCard({ mode }: { mode: Mode }) {
         </g>
         {/* multi-story atrium building with floors */}
         <g>
-          <rect x="124" y="40" width="152" height="86" rx="6" fill="#FFFFFF" stroke="#12171F" strokeOpacity="0.35" />
-          <line x1="124" y1="68" x2="276" y2="68" stroke="#12171F" strokeOpacity="0.15" />
-          <line x1="124" y1="97" x2="276" y2="97" stroke="#12171F" strokeOpacity="0.15" />
+          <rect x="124" y="40" width="152" height="86" rx="6" fill="var(--fs-map-road)" stroke="var(--ink)" strokeOpacity="0.35" />
+          <line x1="124" y1="68" x2="276" y2="68" stroke="var(--ink)" strokeOpacity="0.15" />
+          <line x1="124" y1="97" x2="276" y2="97" stroke="var(--ink)" strokeOpacity="0.15" />
           <text x="130" y="52" className="fs-svg-floor">Floor 3</text>
           <text x="130" y="81" className="fs-svg-floor">Floor 2</text>
           <text x="130" y="110" className="fs-svg-floor">Floor 1</text>
           <text x="200" y="34" textAnchor="middle" className="fs-svg-label">Harborview Atrium</text>
           {step === 2 ? (
             <g>
-              <rect x="236" y="46" width="32" height="18" rx="3" fill="#1F5EFF" fillOpacity="0.14" stroke="#1F5EFF" />
+              <rect x="236" y="46" width="32" height="18" rx="3" fill="var(--accent)" fillOpacity="0.14" stroke="var(--accent)" />
               <text x="252" y="58.5" textAnchor="middle" className="fs-svg-room">312</text>
             </g>
           ) : null}
@@ -272,25 +272,25 @@ export function MeetupCard({ mode }: { mode: Mode }) {
         <text x="200" y="244" textAnchor="middle" className="fs-svg-label">Harborview District</text>
 
         {/* routes */}
-        <path d="M62 214 C 90 180, 120 160, 150 150 S 176 100, 192 57" fill="none" stroke="#1F5EFF" strokeWidth="2.5" strokeDasharray="5 5" opacity={step === 0 ? 0.35 : 0.9} />
-        <path d="M338 196 C 320 170, 290 156, 262 142 S 228 100, 214 57" fill="none" stroke="#D96B27" strokeWidth="2.5" strokeDasharray="5 5" opacity={step === 0 ? 0.35 : 0.9} />
+        <path d="M62 214 C 90 180, 120 160, 150 150 S 176 100, 192 57" fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeDasharray="5 5" opacity={step === 0 ? 0.35 : 0.9} />
+        <path d="M338 196 C 320 170, 290 156, 262 142 S 228 100, 214 57" fill="none" stroke="var(--warm)" strokeWidth="2.5" strokeDasharray="5 5" opacity={step === 0 ? 0.35 : 0.9} />
 
         {/* midpoint pin */}
         <g transform={"translate(" + cur.mid[0] + " " + cur.mid[1] + ")"} className="fs-move">
-          <circle r="7" fill="#1E7E5C" fillOpacity="0.18" />
-          <circle r="3.5" fill="#1E7E5C" />
+          <circle r="7" fill="var(--sage)" fillOpacity="0.18" />
+          <circle r="3.5" fill="var(--sage)" />
           {step < 2 ? <text x="0" y="-11" textAnchor="middle" className="fs-svg-mid">Meet</text> : null}
         </g>
 
         {/* stars */}
         <g transform={"translate(" + cur.a[0] + " " + cur.a[1] + ")"} className="fs-move">
-          <circle r="11" fill="#1F5EFF" fillOpacity="0.16" />
-          <path d="M0-7 L2-2 L7-2 L3 1.5 L4.5 7 L0 3.8 L-4.5 7 L-3 1.5 L-7-2 L-2-2 Z" fill="#1F5EFF" />
+          <circle r="11" fill="var(--accent)" fillOpacity="0.16" />
+          <path d="M0-7 L2-2 L7-2 L3 1.5 L4.5 7 L0 3.8 L-4.5 7 L-3 1.5 L-7-2 L-2-2 Z" fill="var(--accent)" />
           {step < 2 ? <text x="0" y="22" textAnchor="middle" className="fs-svg-star">Star A</text> : null}
         </g>
         <g transform={"translate(" + cur.b[0] + " " + cur.b[1] + ")"} className="fs-move">
-          <circle r="11" fill="#D96B27" fillOpacity="0.18" />
-          <path d="M0-7 L2-2 L7-2 L3 1.5 L4.5 7 L0 3.8 L-4.5 7 L-3 1.5 L-7-2 L-2-2 Z" fill="#D96B27" />
+          <circle r="11" fill="var(--warm)" fillOpacity="0.18" />
+          <path d="M0-7 L2-2 L7-2 L3 1.5 L4.5 7 L0 3.8 L-4.5 7 L-3 1.5 L-7-2 L-2-2 Z" fill="var(--warm)" />
           {step < 2 ? <text x="0" y="22" textAnchor="middle" className="fs-svg-star">Star B</text> : null}
         </g>
       </svg>
@@ -363,39 +363,39 @@ export function ConstellationCard({ mode }: { mode: Mode }) {
       </header>
 
       <svg className="fs-map" viewBox="0 0 400 220" role="img" aria-label={"Starlight Family Fun Center. " + status[phase]}>
-        <rect x="0" y="0" width="400" height="220" rx="12" fill="#F6F3EC" />
+        <rect x="0" y="0" width="400" height="220" rx="12" fill="var(--bg)" />
         {/* paths */}
-        <path d="M20 180 C 120 150, 200 190, 380 150" stroke="#FFFFFF" strokeWidth="14" fill="none" strokeLinecap="round" />
-        <path d="M200 210 V 40" stroke="#FFFFFF" strokeWidth="10" fill="none" />
+        <path d="M20 180 C 120 150, 200 190, 380 150" stroke="var(--fs-map-road)" strokeWidth="14" fill="none" strokeLinecap="round" />
+        <path d="M200 210 V 40" stroke="var(--fs-map-road)" strokeWidth="10" fill="none" />
         {/* attractions */}
-        <g stroke="#D3CCBD">
-          <circle cx="80" cy="70" r="34" fill="#E7E1D4" />
-          <rect x="300" y="150" width="80" height="50" rx="8" fill="#E7E1D4" />
-          <rect x="20" y="140" width="70" height="34" rx="8" fill="#E7E1D4" />
-          <circle cx="336" cy="60" r="26" fill="#E7E1D4" />
+        <g stroke="var(--fs-map-line)">
+          <circle cx="80" cy="70" r="34" fill="var(--surface-subtle)" />
+          <rect x="300" y="150" width="80" height="50" rx="8" fill="var(--surface-subtle)" />
+          <rect x="20" y="140" width="70" height="34" rx="8" fill="var(--surface-subtle)" />
+          <circle cx="336" cy="60" r="26" fill="var(--surface-subtle)" />
         </g>
         <text x="80" y="73" textAnchor="middle" className="fs-svg-label">Carousel</text>
         <text x="340" y="178" textAnchor="middle" className="fs-svg-label">Rapids</text>
         <text x="336" y="63" textAnchor="middle" className="fs-svg-label">Arcade</text>
         {/* crowd flow (Sky) */}
-        <g stroke="#1F5EFF" strokeOpacity="0.35" strokeWidth="2" fill="none">
+        <g stroke="var(--accent)" strokeOpacity="0.35" strokeWidth="2" fill="none">
           <path d="M40 184 C 120 160, 210 190, 360 156" strokeDasharray="3 7" />
         </g>
 
         {/* constellation perimeter */}
-        <ellipse cx="200" cy="122" rx="78" ry="54" fill="#1E7E5C" fillOpacity="0.07" stroke={wandering && phase !== "reunified" ? "#D96B27" : "#1E7E5C"} strokeWidth="2" strokeDasharray="6 5" />
+        <ellipse cx="200" cy="122" rx="78" ry="54" fill="var(--sage)" fillOpacity="0.07" stroke={wandering && phase !== "reunified" ? "var(--warm)" : "var(--sage)"} strokeWidth="2" strokeDasharray="6 5" />
         <text x="200" y="184" textAnchor="middle" className="fs-svg-mid">Constellation perimeter</text>
 
         {/* intercept path */}
         {phase === "intercept" || phase === "reunified" ? (
-          <path d="M196 128 C 236 112, 284 76, 322 64" fill="none" stroke="#1F5EFF" strokeWidth="2.5" strokeDasharray="5 5" />
+          <path d="M196 128 C 236 112, 284 76, 322 64" fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeDasharray="5 5" />
         ) : null}
 
         {/* meet here pin */}
         {meetPin ? (
           <g transform="translate(262 150)">
-            <path d="M0 0 C -9 -12, -9 -24, 0 -24 C 9 -24, 9 -12, 0 0 Z" fill="#D96B27" />
-            <circle cy="-16" r="3.5" fill="#FFFFFF" />
+            <path d="M0 0 C -9 -12, -9 -24, 0 -24 C 9 -24, 9 -12, 0 0 Z" fill="var(--warm)" />
+            <circle cy="-16" r="3.5" fill="var(--fs-map-road)" />
             <text x="0" y="12" textAnchor="middle" className="fs-svg-star">Meet Here</text>
           </g>
         ) : null}
@@ -403,25 +403,25 @@ export function ConstellationCard({ mode }: { mode: Mode }) {
         {/* parents */}
         {([[184, 112, "Parent"], [214, 106, "Parent"]] as const).map(([x, y], i) => (
           <g key={i} transform={"translate(" + x + " " + y + ")"}>
-            <circle r="9" fill="#1F5EFF" fillOpacity="0.16" />
-            <path d="M0-6 L1.8-1.8 L6-1.8 L2.6 1.2 L3.8 6 L0 3.2 L-3.8 6 L-2.6 1.2 L-6-1.8 L-1.8-1.8 Z" fill="#1F5EFF" />
+            <circle r="9" fill="var(--accent)" fillOpacity="0.16" />
+            <path d="M0-6 L1.8-1.8 L6-1.8 L2.6 1.2 L3.8 6 L0 3.2 L-3.8 6 L-2.6 1.2 L-6-1.8 L-1.8-1.8 Z" fill="var(--accent)" />
           </g>
         ))}
         {/* kid */}
         <g transform={"translate(" + kid[0] + " " + kid[1] + ")"} className="fs-move">
-          <circle r="10" fill={phase === "alert" || phase === "intercept" ? "#D96B27" : "#1E7E5C"} fillOpacity="0.2" />
-          <path d="M0-6 L1.8-1.8 L6-1.8 L2.6 1.2 L3.8 6 L0 3.2 L-3.8 6 L-2.6 1.2 L-6-1.8 L-1.8-1.8 Z" fill={phase === "alert" || phase === "intercept" ? "#D96B27" : "#1E7E5C"} />
+          <circle r="10" fill={phase === "alert" || phase === "intercept" ? "var(--warm)" : "var(--sage)"} fillOpacity="0.2" />
+          <path d="M0-6 L1.8-1.8 L6-1.8 L2.6 1.2 L3.8 6 L0 3.2 L-3.8 6 L-2.6 1.2 L-6-1.8 L-1.8-1.8 Z" fill={phase === "alert" || phase === "intercept" ? "var(--warm)" : "var(--sage)"} />
           <text x="0" y="21" textAnchor="middle" className="fs-svg-star">Kid</text>
         </g>
         {phase === "alert" ? (
           <g transform="translate(330 30)">
-            <rect x="-52" y="-11" width="104" height="20" rx="10" fill="#D96B27" />
+            <rect x="-52" y="-11" width="104" height="20" rx="10" fill="var(--warm)" />
             <text x="0" y="3.5" textAnchor="middle" className="fs-svg-alert">Separation alert</text>
           </g>
         ) : null}
         {phase === "reunified" ? (
           <g transform="translate(262 104)">
-            <rect x="-34" y="-10" width="68" height="20" rx="10" fill="#1E7E5C" />
+            <rect x="-34" y="-10" width="68" height="20" rx="10" fill="var(--sage)" />
             <text x="0" y="3.5" textAnchor="middle" className="fs-svg-alert">Reunified ✓</text>
           </g>
         ) : null}

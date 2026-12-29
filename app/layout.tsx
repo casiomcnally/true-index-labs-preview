@@ -10,6 +10,7 @@ import "./command.css";
 import "./scroll-stability.css";
 import "./compact-disclaimer.css";
 import "./rebuild.css";
+import "./soft-theme.css";
 
 const fraunces = Fraunces({
   subsets: ["latin"],
@@ -61,7 +62,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#F6F3EC",
+  themeColor: "#F1EDE4",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

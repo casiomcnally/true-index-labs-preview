@@ -33,7 +33,7 @@ export function setCommandState(patch: Partial<CommandState>) {
     if (patch.theme) {
       document.documentElement.dataset.theme = patch.theme;
       const meta = document.querySelector('meta[name="theme-color"]');
-      meta?.setAttribute("content", patch.theme === "night" ? "#0E1013" : "#F4F5F7");
+      meta?.setAttribute("content", patch.theme === "night" ? "#151C26" : "#F1EDE4");
     }
     window.dispatchEvent(new CustomEvent("til:command-change", { detail: state }));
   }

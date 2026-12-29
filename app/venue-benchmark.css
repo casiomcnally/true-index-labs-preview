@@ -9,7 +9,7 @@ html body .vb-selector button {
   transition: background-color .18s ease, color .18s ease;
 }
 html body .vb-selector button:hover { color: var(--ink); }
-html body .vb-selector button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.10); }
+html body .vb-selector button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(21, 28, 38, 0.1); }
 .vb-stack { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; margin-top: 28px; }
 .vb-slot { grid-area: 1 / 1; min-width: 0; display: flex; }
 .vb-slot-hidden { visibility: hidden; pointer-events: none; user-select: none; }

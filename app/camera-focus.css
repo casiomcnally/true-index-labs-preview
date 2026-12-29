@@ -41,7 +41,7 @@ html body .cam-toolbar button {
   cursor: pointer; touch-action: manipulation;
 }
 html body .cam-toolbar button:hover { background: var(--surface-subtle); }
-html body .cam-toolbar button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+html body .cam-toolbar button[aria-pressed="true"] { background: var(--button); color: var(--on-button); }
 html body .cam-toolbar button:focus-visible,
 html body .cam-chips button:focus-visible,
 html body .dt-extra-event:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
@@ -89,7 +89,7 @@ html body .cam-chips button {
   cursor: pointer; white-space: nowrap; touch-action: manipulation;
 }
 html body .cam-chips button:hover { border-color: var(--ink-secondary); color: var(--ink); }
-html body .cam-chips button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+html body .cam-chips button[aria-pressed="true"] { background: var(--button); border-color: var(--button); color: var(--on-button); }
 
 html body .cam-viewport .instrument-wrap canvas { touch-action: pan-y; cursor: grab; }
 html body .cam-viewport.is-locked .instrument-wrap canvas { touch-action: none; }
