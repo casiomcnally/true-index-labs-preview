@@ -1,0 +1,114 @@
+.lft-section {
+  padding: clamp(16px, 2.5vw, 28px) 0;
+  scroll-margin-top: 120px;
+}
+.rd-proof .lft-card {
+  margin-top: 12px;
+}
+.lft-card {
+  min-width: 0;
+  padding: clamp(16px, 2.5vw, 24px);
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--hairline-strong);
+  border-left: 4px solid var(--accent);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.lft-copy { min-width: 0; }
+.lft-card .lft-intro {
+  margin: 8px 0 0;
+  max-width: 80ch;
+  color: var(--ink-secondary);
+  font-size: 0.94rem;
+  line-height: 1.55;
+}
+.lft-full h2 {
+  margin: 8px 0 0;
+  font-family: var(--font-display), Georgia, serif;
+  font-size: clamp(1.5rem, 3vw, 2.1rem);
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+.lft-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+.lft-item {
+  min-width: 0;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--hairline);
+}
+.lft-item h3 {
+  margin: 0 0 8px;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+}
+.lft-value {
+  font-family: var(--font-display), Georgia, serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--accent-text);
+}
+.lft-item p {
+  margin: 8px 0 0;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+.lft-card a.lft-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 4px 0;
+  color: var(--accent-text);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.lft-card a.lft-link:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+html body .lft-card .compact-disclaimer.lft-disclaimer {
+  margin-top: 4px;
+  color: var(--ink-secondary);
+}
+html body .lft-card .compact-disclaimer.lft-disclaimer button.compact-disclaimer-trigger {
+  min-width: 44px;
+  min-height: 44px;
+  white-space: normal;
+}
+html body .lft-card .compact-disclaimer.lft-disclaimer .compact-disclaimer-summary {
+  white-space: normal;
+}
+@media (min-width: 961px) {
+  .lft-compact {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 24px;
+  }
+}
+@media (max-width: 960px) {
+  .lft-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .lft-grid { grid-template-columns: minmax(0, 1fr); }
+}

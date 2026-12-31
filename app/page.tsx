@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { LatestFieldTest } from "@/components/LatestFieldTest";
 import { CompactDisclaimer } from "@/components/CompactDisclaimer";
 import { ALERT_NOTICE, DISCLAIMERS, EMAIL } from "@/lib/copy";
 import { getVisibleAudiences, SHOW_PARTNERS } from "@/lib/siteConfig";
@@ -142,6 +143,7 @@ export default async function HomePage({
               <div className="rd-stat-label">Patents pending across offline positioning, mesh, and evacuation*</div>
             </div>
           </div>
+          <LatestFieldTest />
         </div>
       </section>
 

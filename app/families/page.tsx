@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AudienceSwitchBar } from "@/components/AudienceSwitchBar";
 import { FamiliesInteractiveDemo } from "@/components/AudienceInteractiveBlocks";
+import { LatestFieldTest } from "@/components/LatestFieldTest";
 import { CompactDisclaimer } from "@/components/CompactDisclaimer";
 import { TrackInquiry } from "@/components/TrackInquiry";
 import { ALERT_NOTICE, DISCLAIMERS } from "@/lib/copy";
@@ -56,6 +57,8 @@ export default function FamiliesPage() {
       </section>
 
       <FamiliesInteractiveDemo />
+
+      <LatestFieldTest variant="full" />
 
       <section className="section" style={{ paddingTop: 0 }}>
         <div className="shell">
