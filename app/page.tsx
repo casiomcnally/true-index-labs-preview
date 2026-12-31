@@ -69,13 +69,13 @@ export default async function HomePage({
             <div className="til-trust-strip">
               Zero Microphones · 100% Offline-Capable · Zero Facial Recognition · Local-First Mesh
             </div>
-            <div className="as-offline-callout" data-testid="offline-stability-callout" role="note" aria-label="Offline and cross-platform stability when other systems fail">
+            <div className="as-offline-callout" data-testid="offline-stability-callout" role="note" aria-label="Offline stability on iOS when cell networks fail">
               <div className="as-offline-pills">
                 <span className="as-offline-pill">Stable When Cell Networks Go Down</span>
-                <span className="as-offline-pill as-offline-pill-xplat">iOS · Android · Web</span>
+                <span className="as-offline-pill as-offline-pill-xplat">iOS</span>
               </div>
               <p>
-                Works across iOS, Android, and web with zero reliance on cell towers, Wi-Fi, or cloud servers—keeping families, venue guests, and responders connected through blackouts, storms, packed towers, basements, and steel-hulled ships via local-first mesh.
+                Built for iOS with zero reliance on cell towers, Wi-Fi, or cloud servers—keeping families, venue guests, and responders connected through blackouts, storms, packed towers, basements, and steel-hulled ships via local-first mesh.
               </p>
             </div>
           </div>

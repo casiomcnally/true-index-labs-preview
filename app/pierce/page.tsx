@@ -11,7 +11,7 @@ export default function PiercePage() {
           <div className="section-head">
             <div className="kicker">Pierce · Patent pending</div>
             <h1 style={{ fontSize: "clamp(2.4rem, 6vw, 4.4rem)" }}>Accountability that stays usable when the network does not.</h1>
-            <p className="lede">Pierce is designed to assist responders and operators by showing where people may be, how certain those locations are, and which routes remain open. Positioning is described only by outcomes, reliability-weighted fusion of multiple sources, and live location uncertainty.</p>
+            <p className="lede">Pierce is designed to assist responders and operators by showing where people may be, how certain those locations are, and which routes remain open. Positioning is described only by outcomes, patent-pending offline multi-source positioning, and live location uncertainty.</p>
           </div>
           <div className="cards-3">
             <article className="panel panel-pad">

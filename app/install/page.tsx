@@ -43,7 +43,7 @@ export default function InstallPage() {
             </ol>
           </div>
         ) : (
-          <p className="lede">On supported Android and desktop browsers, use the install button when it appears. Otherwise use the browser menu to install the app.</p>
+          <p className="lede">On supported desktop and mobile browsers, use the install button when it appears. Otherwise use the browser menu to install the app.</p>
         )}
       </div>
     </section>

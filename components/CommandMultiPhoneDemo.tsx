@@ -89,7 +89,7 @@ const SCENARIOS: ScenarioSpec[] = [
           statusPill: "ROSTER SYNCED",
           statusTone: "normal",
           headline: "Pre-K Room E · 12 / 12 Present",
-          subline: "Local mesh heartbeat synced with Super Sky Command.",
+          subline: "Local mesh sync active with Super Sky Command.",
           primaryMetricLabel: "Accountability",
           primaryMetricValue: "12 / 12 IN ROOM",
           routeLine: "Primary & Secondary exit routes pre-cached offline",
@@ -321,7 +321,7 @@ const SCENARIOS: ScenarioSpec[] = [
           subline: "All 4 stair cores & skybridge open.",
           primaryMetricLabel: "Zone Load",
           primaryMetricValue: "BALANCED",
-          routeLine: "Super Sky mesh heartbeat active",
+          routeLine: "Super Sky mesh sync active",
           bullets: [
             "Instant stairwell load-balancing ready",
             "Never auto-dials 911",

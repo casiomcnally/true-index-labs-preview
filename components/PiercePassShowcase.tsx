@@ -22,7 +22,7 @@ const MENTAL_MODEL = [
   {
     term: "Constellation",
     role: "Family / group",
-    detail: "A consent-based circle of Stars sharing freshness heartbeats, check-ins, and Fair Meetup points.",
+    detail: "A consent-based circle of Stars sharing live mesh updates, check-ins, and Fair Meetup points.",
   },
   {
     term: "Sky",

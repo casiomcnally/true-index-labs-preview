@@ -921,7 +921,7 @@ function buildSuiteInternal(
     for (const s of stars) {
       const neighbors = (ix.adj.get(s.nodeId) ?? []).filter((a) => a.edge.kind === "corridor" || a.edge.kind === "breezeway");
       const b = new TrackBuilder(env, s.nodeId);
-      b.wait(2 + s.id % 3, "Local-mesh heartbeat");
+      b.wait(2 + s.id % 3, "Local-mesh sync");
       if (neighbors.length) {
         const n = neighbors[s.id % neighbors.length].to;
         b.segment(s.nodeId, n, 0, 1, 2.5);
@@ -1403,7 +1403,7 @@ function buildSuiteInternal(
     ev(0, "Custody with " + A.name, C.name + " is in the care of " + A.name + ".", C.nodeId, "blue");
     ev(handoffTime, "QR custody transferred", A.name + " → " + B.name + " · " + C.name + " · " + targetLabel, target, "blue");
   }
-  if (fn === "constellation") ev(0, "Constellation connected", stars.length + " Stars sharing live local-mesh heartbeats.", you.nodeId, "blue");
+  if (fn === "constellation") ev(0, "Constellation connected", stars.length + " Stars sharing live local-mesh updates.", you.nodeId, "blue");
   if (isPoiFunction(fn)) {
     ev(0, "Nearby destination found", targetLabel, target, "blue");
     ev(blue.get(0)!.arrived, "Destination reached", targetLabel, target, "blue");

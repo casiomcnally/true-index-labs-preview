@@ -404,7 +404,7 @@ export function SuitePhone({ sim, time: t, playing, alert, onAlert, onFocus }: S
   const recipient = sim.actors.find((a) => a.id === sim.recipient) ?? lead;
   const rp = sampleTrack(env, recipient.blue, t);
   const directions = trackDirections(env, lead.blue);
-  const heartbeat = Math.floor(t / 5);
+  const meshSync = Math.floor(t / 5);
   const A = sim.stars.find((s) => s.id === sim.guardianA);
   const B = sim.stars.find((s) => s.id === sim.guardianB);
   const C = sim.stars.find((s) => s.id === sim.child);
@@ -472,7 +472,7 @@ export function SuitePhone({ sim, time: t, playing, alert, onAlert, onFocus }: S
 
           <div className="ps-card">
             <div className="ps-device-head"><strong>Constellation</strong><span className="ps-live">● Local mesh</span></div>
-            <small>Heartbeat #{heartbeat + 1} · {suiteTime(heartbeat * 5)} · offline</small>
+            <small>Mesh sync #{meshSync + 1} · {suiteTime(meshSync * 5)} · offline</small>
             <ul className="ps-stars">
               {sim.actors.map((a) => {
                 const q = sampleTrack(env, a.blue, t);

@@ -114,7 +114,7 @@
   },
   "public_copy_guardrails": [
     "Publish only the content cleared in this package. Do not publish internal positioning methods, sensor-processing details, patent documents, or unfiled features.",
-    "Describe positioning only in terms of outcomes, multi-source reliability-weighted fusion, and live location uncertainty.",
+    "Describe positioning only in terms of outcomes, patent-pending offline multi-source positioning, and live location uncertainty.",
     "Do not use third-party brand, company, vessel, or venue names, logos, or copyrighted assets. The maritime filename is retained only for integration compatibility; the vessel name is intentionally anonymized in public content.",
     "Do not imply any customer relationship, third-party affiliation, or endorsement.",
     "Keep display labels visible: use \"Illustrative operational simulation\" for demos and \"Anonymized field-test data\" for real field metrics. Identify computational benchmarks as simulations.",
