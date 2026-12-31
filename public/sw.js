@@ -1,5 +1,5 @@
-const VERSION = "til-preview-v14";
-const SHELL = ["/", "/lab", "/pierce", "/studio", "/vorlan", "/contact", "/install", "/settings", "/privacy", "/terms", "/offline.html", "/manifest.webmanifest"];
+const VERSION = "til-preview-v15";
+const SHELL = ["/", "/families", "/venues", "/responders", "/demo", "/pierce", "/pricing", "/products", "/studio", "/vorlan", "/contact", "/install", "/settings", "/privacy", "/terms", "/offline.html", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(VERSION).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));

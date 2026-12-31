@@ -3,7 +3,7 @@
 import { FormEvent, useState } from "react";
 import { EMAIL } from "@/lib/copy";
 
-export type InquiryTrack = "families" | "venues" | "responders";
+export type InquiryTrack = "families" | "venues" | "responders" | "partners";
 
 type Field = {
   name: string;
@@ -21,10 +21,10 @@ const CONFIG: Record<
 > = {
   families: {
     kicker: "Families & Constellations",
-    title: "Get Early Access",
-    blurb: "Tell us where your family travels and we will follow up about early access to Pierce Pass.",
-    subject: "Pierce Pass early access (Families)",
-    submit: "Request Early Access",
+    title: "Join the Waitlist",
+    blurb: "Tell us where your family travels and we will follow up about early access to Pierce Pass on iOS.",
+    subject: "Pierce Pass waitlist (Families)",
+    submit: "Join the Waitlist",
     fields: [
       { name: "email", label: "Email", type: "email", required: true, autoComplete: "email", placeholder: "you@example.com" },
       { name: "note", label: "Optional note", textarea: true, placeholder: "Trips, parks, cruises, or questions (optional)" },
@@ -32,8 +32,8 @@ const CONFIG: Record<
   },
   venues: {
     kicker: "Venues & Operators",
-    title: "Share Your Blueprint / Request Pricing",
-    blurb: "Send your venue details and we will follow up about mapping your blueprint. Pricing is shared directly, on request.",
+    title: "Share Your Blueprint / Contact for Pricing",
+    blurb: "Send your venue details and we will follow up about mapping your floor plan. Pricing is shared directly, on request.",
     subject: "Venue blueprint / pricing request",
     submit: "Send Blueprint Request",
     fields: [
@@ -52,6 +52,18 @@ const CONFIG: Record<
       { name: "name", label: "Name", required: true, autoComplete: "name" },
       { name: "email", label: "Agency Email", type: "email", required: true, autoComplete: "email", placeholder: "you@agency.gov" },
       { name: "note", label: "Department / Note", textarea: true, placeholder: "e.g., fire department, EMS, campus safety, port authority" },
+    ],
+  },
+  partners: {
+    kicker: "Safety Partners · Community Programs",
+    title: "Request a Partner Conversation",
+    blurb: "Tell us about the families or community events you support and we will follow up about a sponsored or gifted Pierce license.",
+    subject: "Safety Partner license conversation",
+    submit: "Request Partner Conversation",
+    fields: [
+      { name: "name", label: "Name", required: true, autoComplete: "name" },
+      { name: "email", label: "Organization Email", type: "email", required: true, autoComplete: "email", placeholder: "you@organization.org" },
+      { name: "note", label: "Program / Event Note", textarea: true, placeholder: "e.g., youth events, community festivals, family reunification programs" },
     ],
   },
 };
@@ -79,7 +91,7 @@ export function TrackInquiry({ track }: { track: InquiryTrack }) {
     try {
       window.location.href = href;
     } catch {
-      /* mail app unavailable; the copy fallback below keeps the details */
+      /* mail app unavailable; copy fallback below keeps the details */
     }
   };
 
@@ -102,8 +114,7 @@ export function TrackInquiry({ track }: { track: InquiryTrack }) {
             <h3 id={"inquiry-" + track}>{cfg.title}</h3>
             <p>{cfg.blurb}</p>
             <p className="as-inquiry-mail">
-              Or email{" "}
-              <a href={"mailto:" + EMAIL}>{EMAIL}</a>
+              Or email <a href={"mailto:" + EMAIL}>{EMAIL}</a>
             </p>
           </div>
           <form className="as-inquiry-form" onSubmit={onSubmit} noValidate={false}>
@@ -132,7 +143,7 @@ export function TrackInquiry({ track }: { track: InquiryTrack }) {
               </label>
             ))}
             <div className="as-inquiry-actions as-inquiry-wide">
-              <button type="submit" className="btn btn-warm" data-testid={"inquiry-submit-" + track}>
+              <button type="submit" className="btn btn-primary" data-testid={"inquiry-submit-" + track}>
                 {cfg.submit} →
               </button>
             </div>

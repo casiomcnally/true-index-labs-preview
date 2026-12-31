@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { NAV } from "@/lib/copy";
 import { ThemeToggle } from "@/components/CommandShell";
-import { openToybox } from "@/lib/commandUi";
 
 export function SiteHeader() {
   const path = usePathname();
@@ -21,7 +20,7 @@ export function SiteHeader() {
               <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <rect x="1.5" y="1.5" width="21" height="21" rx="5" stroke="currentColor" strokeWidth="1.75" />
                 <path d="M7 6.5v11M17 6.5v11" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
-                <path d="M12 4.5v15" stroke="#D96B27" strokeWidth="2.4" strokeLinecap="round" />
+                <path d="M12 4.5v15" stroke="var(--accent)" strokeWidth="2.4" strokeLinecap="round" />
               </svg>
               <span>True Index Labs</span>
             </Link>
@@ -38,11 +37,8 @@ export function SiteHeader() {
             </nav>
             <div className="header-actions">
               <ThemeToggle />
-              <Link className="btn btn-ghost download-btn" href="/install">
-                Download App
-              </Link>
-              <Link className="btn btn-warm" href="/contact">
-                License Pierce
+              <Link className="btn btn-primary" href="/contact">
+                Contact for Pricing
               </Link>
               <button
                 className="menu-btn"
@@ -62,26 +58,29 @@ export function SiteHeader() {
           <button className="btn" type="button" onClick={() => setOpen(false)}>
             Close
           </button>
+          <Link href="/" onClick={() => setOpen(false)}>
+            Home
+          </Link>
           {NAV.map((item) => (
             <Link key={item.href} href={item.href} onClick={() => setOpen(false)}>
               {item.label}
             </Link>
           ))}
+          <Link href="/pierce" onClick={() => setOpen(false)}>
+            Pierce Overview
+          </Link>
+          <Link href="/pricing" onClick={() => setOpen(false)}>
+            Pricing
+          </Link>
           <Link href="/products" onClick={() => setOpen(false)}>
             Products
           </Link>
-          <Link href="/lab" onClick={() => setOpen(false)}>
-            Interactive Sim Lab
-          </Link>
           <Link href="/studio" onClick={() => setOpen(false)}>
-            Client Web &amp; App Studio
+            Studio
           </Link>
           <Link href="/install" onClick={() => setOpen(false)}>
-            Download App
+            Install App
           </Link>
-          <button type="button" className="btn btn-ghost" onClick={() => { setOpen(false); openToybox(); }}>
-            Lab Toybox
-          </button>
           <Link href="/settings" onClick={() => setOpen(false)}>
             Settings
           </Link>

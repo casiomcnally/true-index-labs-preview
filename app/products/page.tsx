@@ -24,15 +24,15 @@ export default async function ProductsPage() {
           </p>
           <div className="cards-3" style={{ marginTop: 28 }}>
             <article className="panel panel-pad">
-              <span className="badge badge-amber">Licensable SDK · Web &amp; Mobile</span>
+              <span className="badge badge-amber">Licensable SDK · iOS</span>
               <h3 style={{ marginTop: 10 }}>Pierce Overlay</h3>
               <p className="muted" style={{ fontSize: 14 }}>
                 Drop offline-capable emergency rerouting, Constellation meet-up, and indoor wayfinding onto your existing website or app.
               </p>
-              <Link className="btn btn-warm" href="/#overlay-studio">Try Live Overlay →</Link>
+              <Link className="btn btn-warm" href="/venues#overlay-studio">Try Live Overlay →</Link>
             </article>
             <article className="panel panel-pad">
-              <span className="badge badge-cyan">Companion App · Build 36</span>
+              <span className="badge badge-cyan">Companion App · iOS</span>
               <h3 style={{ marginTop: 10 }}>Pierce Pass</h3>
               <p className="muted" style={{ fontSize: 14 }}>
                 Consumer &amp; guest companion app for vessels, museums, hospitals, stadiums, and family venues.

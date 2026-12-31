@@ -10,7 +10,10 @@ import "./command.css";
 import "./scroll-stability.css";
 import "./compact-disclaimer.css";
 import "./rebuild.css";
+import "./audience-switcher.css";
+import "./feature-strip.css";
 import "./soft-theme.css";
+import "./redesign.css";
 
 const fraunces = Fraunces({
   subsets: ["latin"],
@@ -38,9 +41,9 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "True Index Labs — Pierce Safety & Wayfinding Overlay for Any Website or App",
+  title: "True Index Labs — Pierce: Find Your People. Guide Every Exit.",
   description:
-    "License Pierce as a lightweight safety and everyday wayfinding overlay on your website or app. Offline-capable emergency rerouting, Constellation meet-up, and 120M+ 3D venue simulations.",
+    "One iOS app that keeps families, venue guests, and first responders connected—everyday wayfinding and emergency guidance that keeps working when cell networks go down.",
   applicationName: "True Index Labs",
   robots: { index: false, follow: false },
   manifest: "/manifest.webmanifest",
@@ -62,7 +65,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#F1EDE4",
+  themeColor: "#F3EEE6",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
