@@ -77,7 +77,7 @@
       "id": "fec",
       "title": "Family entertainment centers and youth groups",
       "safety": "Designed to assist responders and operators with consent-based perimeter alerts, group accountability, and verified reunification.",
-      "operations": "Helps staff manage time-limited visits, maintain group counts, and complete guardian handovers offline.",
+      "operations": "Helps staff manage visits where participants choose when sharing ends, maintain group counts, and complete guardian handovers offline.",
       "file": "fec-custody.json"
     },
     {
@@ -91,7 +91,7 @@
       "id": "pierce_pass",
       "title": "Pierce Pass",
       "safety": "Designed to assist responders and operators through permission-based location sharing and emergency alerts.",
-      "operations": "Helps families, guests, and groups coordinate meetups with time-limited access.",
+      "operations": "Helps families, guests, and groups coordinate meetups; you choose when sharing ends.",
       "alert_notice": "Pending final Apple approval, the app will deliver authorized emergency alerts through Silent Mode and Do Not Disturb.",
       "file": "venue-cep-evac.json"
     },

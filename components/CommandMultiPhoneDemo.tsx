@@ -225,7 +225,7 @@ const SCENARIOS: ScenarioSpec[] = [
         label: "Verified Custody Resolution",
         commandSummary: "All 6 rooms confirmed 100% clear. Offline Pierce Pass custody handoffs complete with auditable cryptographic timestamps.",
         normalAlarmNote: "Manual clipboard reconciliation typically takes 15–30+ minutes while parents wait anxiously without confirmation.",
-        pierceCommandNote: "Incident closed in modeled 3m 40s: 100% passive room clearance + 100% verified guardian custody release.",
+        pierceCommandNote: "Incident closed in modeled 3m 40s: 100% passive room clearance + 100% opt-in group reunification.",
         rooms: [
           { name: "Infant Room W", count: "Clear", status: "VERIFIED" },
           { name: "Toddler Nap Room", count: "Clear", status: "VERIFIED" },

@@ -775,7 +775,7 @@ function buildBuildingEnvironment(cfg: FacilityConfig): EnvironmentConfig {
         mode: "pass",
         nodeId: "l2_daycare",
         passCode: "TIL-KID-8814",
-        passRole: "Verified Guardian · Zero Facial Recognition",
+        passRole: "Opt-in Group Reunification · Zero Facial Recognition",
         passDetail: "Encrypted local-mesh guardian custody pass for the embedded L2 Daycare Wing.",
       },
       {
@@ -1113,11 +1113,11 @@ function buildDaycareEnvironment(cfg: FacilityConfig): EnvironmentConfig {
       { id: "dc_meet_child", label: "Reunite — Infant Room / Safe Gate", mode: "meetup", nodeId: "dc_infant", partnerName: "Guardian", partnerLocationLabel: "Infant Room Wing" },
       {
         id: "dc_pass_pickup",
-        label: "Verified Guardian Custody Release Pass",
+        label: "Opt-in Group Reunification Pass",
         mode: "pass",
         nodeId: "dc_gate_north",
         passCode: "TIL-KID-2241",
-        passRole: "Verified Guardian · Zero Facial Recognition",
+        passRole: "Opt-in Group Reunification · Zero Facial Recognition",
         passDetail: "Encrypted local-mesh custody token matching parent to child at Safe Pickup Gate.",
       },
     ],

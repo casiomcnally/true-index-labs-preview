@@ -221,8 +221,7 @@ export function MeetupCard({ mode }: { mode: Mode }) {
 
       <div className="fs-timer" data-testid="fs-timer">
         <span className="fs-timer-dot" aria-hidden="true" />
-        <span className="fs-timer-val">{mm}:{ss} remaining</span>
-        <span>· Auto-expires · Zero covert tracking</span>
+        <span>Consent-first sharing · you choose when it ends · Zero covert tracking</span>
       </div>
 
       <svg className="fs-map" viewBox="0 0 400 250" role="img" aria-label={"Harborview District meetup map, step " + (step + 1) + ": " + cur.cue}>
@@ -352,7 +351,7 @@ export function ConstellationCard({ mode }: { mode: Mode }) {
     together: "Constellation together inside the family perimeter.",
     alert: "Separation alert · Kid Star left the Constellation perimeter.",
     intercept: "Guided intercept · indoor/outdoor path to the Kid Star.",
-    reunified: "Verified guardian reunification · zero facial recognition.",
+    reunified: "Opt-in group reunification · zero facial recognition.",
   };
 
   return (

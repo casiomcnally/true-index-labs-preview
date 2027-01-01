@@ -32,7 +32,7 @@
     "Anonymous, non-optical presence sensing that refreshes its association when a visit wristband is read.",
     "Group counts that remain consistent when children move through areas hidden from view.",
     "Offline guardian notifications and verified staff handover.",
-    "Visible, guardian-approved sessions that end at checkout or expiration."
+    "Visible, guardian-approved sessions; you choose when sharing ends."
   ],
   "scenario": {
     "id": "fec_offline_reunification",
@@ -484,7 +484,7 @@
       {
         "t": 0,
         "title": "Consent-based check-in",
-        "caption": "A guardian checks in four children for a time-limited visit. Tracking is visible to guardians and authorized staff.",
+        "caption": "A guardian checks in four children for a visit and chooses when sharing ends. Tracking is visible to guardians and authorized staff.",
         "cluster": {
           "body_count": 0,
           "unresolved_tokens": [],
@@ -1759,7 +1759,7 @@
       {
         "t": 24,
         "title": "Visit session ended",
-        "caption": "After staff complete the handover and check the play area, the visit session ends and temporary custody access expires.",
+        "caption": "After staff complete the handover and check the play area, the guardian ends the visit session and stops sharing.",
         "cluster": {
           "body_count": 0,
           "unresolved_tokens": [],

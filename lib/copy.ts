@@ -17,7 +17,7 @@ export const PRODUCT_RULES = [
   "Commercial Pierce phones use zero microphones.",
   "Pierce uses zero paid third-party APIs.",
   "Pierce is 100% offline-capable.",
-  "No covert tracking. Location sharing is visible, consent-based, auto-expiring, and limited to authorized participants and sessions.",
+  "No covert tracking. Location sharing is visible, consent-based, and limited to authorized participants and sessions, and you choose when sharing ends.",
   "Pierce never runs facial recognition itself.",
   "Pierce never auto-dials 911.",
   "The counter-drone system is strictly passive and receive-only, with zero RF transmission.",

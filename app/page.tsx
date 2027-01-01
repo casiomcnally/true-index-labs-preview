@@ -163,7 +163,7 @@ export default async function HomePage({
               <span>·</span>
               <span>Zero facial recognition</span>
               <span>·</span>
-              <span>Consent-first &amp; auto-expiring sharing</span>
+              <span>Consent-first sharing · you choose when it ends</span>
               <span>·</span>
               <span>Never auto-dials 911</span>
             </div>
