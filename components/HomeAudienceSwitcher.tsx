@@ -59,7 +59,7 @@ const TRACK_META: Record<
       {
         problem: "A child wanders when park towers are overloaded, cell service drops on a cruise ship, or a storm knocks out power.",
         solution:
-          "Rock-steady Constellation perimeter alert, guided indoor/outdoor intercept, and opt-in group reunification on iOS over local-first peer-to-peer mesh—even when cloud-dependent trackers, cell towers, or Wi-Fi fail (zero facial recognition).",
+          "Rock-steady Constellation separation alert, indoor and outdoor wayfinding, and opt-in group reunification on iOS over local-first peer-to-peer mesh—even when cloud-dependent trackers, cell towers, or Wi-Fi fail (zero facial recognition).",
       },
       {
         problem: "Losing each other at the building entrance during an across-town meetup.",
@@ -491,7 +491,7 @@ export function HomeAudienceSwitcher({
                   </div>
                   <p className="fs-mode-note" aria-live="polite">
                     {familyMode === "everyday"
-                      ? "Everyday mode · Pierce Pass: across-town meetups, Constellation perimeter alerts, indoor wayfinding, and live Sky wait times."
+                      ? "Everyday mode · Pierce Pass: across-town meetups, Constellation separation alerts, indoor wayfinding, and live Sky wait times."
                       : "Emergency mode · Pierce Thru: the same app flips instantly to dynamic hazard rerouting and family-together reunification."}
                   </p>
                   <div className="fs-grid-2">

@@ -26,9 +26,9 @@
     "Illustrative operational simulation playback is separate from anonymized field-test data and simulation benchmarks. Keep the supplied display labels visible."
   ],
   "display_label": "Illustrative operational simulation",
-  "summary": "Designed to assist responders and operators with consent-based youth accountability, perimeter alerts, and verified reunification, including when internet service is unavailable.",
+  "summary": "Designed to assist responders and operators with consent-based youth accountability, separation alerts, and opt-in reunification, including when internet service is unavailable.",
   "capabilities": [
-    "Multi-tier perimeter alerts for authorized staff.",
+    "Multi-tier separation alerts for authorized staff.",
     "Anonymous, non-optical presence sensing that refreshes its association when a visit wristband is read.",
     "Group counts that remain consistent when children move through areas hidden from view.",
     "Offline guardian notifications and verified staff handover.",

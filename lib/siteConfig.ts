@@ -42,7 +42,7 @@ export const AUDIENCES: Record<AudienceId, AudienceSpec> = {
       {
         problem: "A child wanders when park towers are overloaded, cell service drops on a cruise ship, or a storm knocks out power.",
         solution:
-          "Opt-in Constellation perimeter alert, guided indoor/outdoor intercept, and opt-in group reunification on iOS over local-first peer-to-peer mesh—even when cell towers or Wi-Fi fail (zero facial recognition).",
+          "Opt-in Constellation separation alert, indoor and outdoor wayfinding, and opt-in group reunification on iOS over local-first peer-to-peer mesh—even when cell towers or Wi-Fi fail (zero facial recognition).",
       },
       {
         problem: "Losing each other at the building entrance during an across-town meetup.",

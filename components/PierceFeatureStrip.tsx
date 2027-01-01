@@ -350,7 +350,7 @@ export function ConstellationCard({ mode }: { mode: Mode }) {
   const status: Record<ParkPhase, string> = {
     together: "Constellation together inside the family perimeter.",
     alert: "Separation alert · Kid Star left the Constellation perimeter.",
-    intercept: "Guided intercept · indoor/outdoor path to the Kid Star.",
+    intercept: "Guided wayfinding · indoor/outdoor path to the Kid Star.",
     reunified: "Opt-in group reunification · zero facial recognition.",
   };
 

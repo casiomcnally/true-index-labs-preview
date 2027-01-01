@@ -76,7 +76,7 @@
     {
       "id": "fec",
       "title": "Family entertainment centers and youth groups",
-      "safety": "Designed to assist responders and operators with consent-based perimeter alerts, group accountability, and verified reunification.",
+      "safety": "Designed to assist responders and operators with consent-based separation alerts, group accountability, and opt-in reunification.",
       "operations": "Helps staff manage visits where participants choose when sharing ends, maintain group counts, and complete guardian handovers offline.",
       "file": "fec-custody.json"
     },
