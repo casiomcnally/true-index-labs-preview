@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { CumulativeFieldData } from "@/components/CumulativeFieldData";
+import { CurrentPierceBuild } from "@/components/CurrentPierceBuild";
 import { LatestFieldTest } from "@/components/LatestFieldTest";
 import { CompactDisclaimer } from "@/components/CompactDisclaimer";
 import { ALERT_NOTICE, DISCLAIMERS, EMAIL } from "@/lib/copy";
@@ -127,8 +129,8 @@ export default async function HomePage({
         <div className="shell">
           <div className="rd-proof-grid">
             <div className="rd-stat">
-              <div className="rd-stat-val">83+ hrs</div>
-              <div className="rd-stat-label">Real-world multi-device field data on land and at sea (Dec 2026)</div>
+              <div className="rd-stat-val">152+ hrs</div>
+              <div className="rd-stat-label">Real-world multi-device field data on land and at sea (Dec 2026 – Jan 2027)*</div>
             </div>
             <div className="rd-stat">
               <div className="rd-stat-val">30M+</div>
@@ -143,9 +145,12 @@ export default async function HomePage({
               <div className="rd-stat-label">Patents pending across offline positioning, mesh, and evacuation*</div>
             </div>
           </div>
+          <CumulativeFieldData />
           <LatestFieldTest />
         </div>
       </section>
+
+      <CurrentPierceBuild section />
 
       {/* 05 TRUST LINE + 06 CLOSING CTA */}
       <section className="rd-trust-band" aria-label="Privacy rules and contact">

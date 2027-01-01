@@ -138,7 +138,7 @@ export const AUDIENCES: Record<AudienceId, AudienceSpec> = {
       {
         problem: "A child separates from their guardian in a crowded venue, festival, or community event.",
         solution:
-          "Opt-in Constellation perimeter alert, guided indoor/outdoor intercept, and verified guardian reunification on iOS with zero facial recognition and zero covert tracking.",
+          "Opt-in group reunification through Constellation on iOS, with zero facial recognition and zero covert tracking.",
       },
       {
         problem: "Volunteers cannot quickly account for every participant during a weather shelter-in-place or evacuation.",

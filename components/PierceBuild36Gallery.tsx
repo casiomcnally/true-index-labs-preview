@@ -173,10 +173,10 @@ export function PierceBuild36Gallery({ variant = "overview" }: { variant?: "over
               <img src={current.src} srcSet={`${current.src} 603w, ${current.full} 1206w`} sizes="(max-width: 720px) 280px, 340px"
                 width={1206} height={2622} loading="lazy" decoding="async" alt={current.title} data-testid="build36-screenshot" />
             </button>
-            <figcaption>Select the image to enlarge</figcaption>
+            <figcaption>Screenshot from an earlier demo build · Select the image to enlarge</figcaption>
           </figure>
           <div className="b36-gallery-copy">
-            <div className="b36-meta">Illustrative operational simulation · Pierce Pass app</div>
+            <div className="b36-meta">Illustrative operational simulation · Earlier Pierce Pass demo build</div>
             <h3>{group.name}</h3>
             <p className="b36-muted">{group.description}</p>
             <div className="b36-modes" role="group" aria-label={`${group.name} views`}>

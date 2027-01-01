@@ -45,7 +45,7 @@ export function LatestFieldTest({ variant = "compact" }: { variant?: "compact" |
                 </article>
               ))}
             </div>
-            <FieldDisclaimer />
+            <NewYearFieldTest /><FieldDisclaimer />
           </div>
         </div>
       </section>
@@ -63,8 +63,16 @@ export function LatestFieldTest({ variant = "compact" }: { variant?: "compact" |
           See the field dataset <span aria-hidden="true">→</span>
         </Link>
       </div>
-      <FieldDisclaimer />
+      <NewYearFieldTest /><FieldDisclaimer />
     </div>
+  );
+}
+
+function NewYearFieldTest() {
+  return (
+<p className="lft-intro lft-nye" data-testid="nye-field-test">
+  <strong>New Year's Eve field test · Dec 31, 2026:</strong> Five iPhones took part in a 6-hour evening park test. While some phones were together outdoors, the recorded data showed them a median of about 2–3 m apart; when the group split up later, one phone was about 41 m from three others.*
+</p>
   );
 }
 
@@ -77,8 +85,8 @@ function FieldDisclaimer() {
       className="lft-disclaimer"
       testId="latest-field-test-disclaimer"
     >
-      <p>*Internal field data from test devices on one day; results vary. Not a safety guarantee.</p>
-      <p>These observations come from analyzing recorded test-device data after the day and are not results detected by the Pierce app.</p>
+      <p>*Internal field data from test devices on individual days; results vary. Not a safety guarantee.</p>
+      <p>These observations come from analyzing recorded test-device data after each day and are not results detected by the Pierce app. The earlier field tests shown here were recorded before the current TestFlight build.</p>
     </CompactDisclaimer>
   );
 }

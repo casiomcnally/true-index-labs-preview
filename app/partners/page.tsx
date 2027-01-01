@@ -27,7 +27,7 @@ export default function PartnersPage() {
             <h1>{aud.headline}</h1>
             <p>{aud.intro}</p>
             <div className="rd-aud-meta-row">
-              <span className="rd-pill">Consent-First · Auto-Expiring</span>
+              <span className="rd-pill">Consent-First · You Choose When Sharing Ends</span>
               <span className="rd-pill rd-pill-ios">iOS</span>
               <span className="rd-pill rd-pill-ios">Zero Facial Recognition</span>
             </div>
@@ -66,11 +66,11 @@ export default function PartnersPage() {
             </div>
             <div className="rd-privacy-item">
               <strong>Zero Facial Recognition</strong>
-              <span>Guardian reunification is verified through opt-in Constellation tokens, never biometrics.</span>
+              <span>Opt-in group reunification uses Constellation tokens, never biometrics.</span>
             </div>
             <div className="rd-privacy-item">
               <strong>Consent-First Sharing</strong>
-              <span>Every session is visible, opt-in, and automatically expires when the event or trip ends.</span>
+              <span>Every session is visible and opt-in, and you choose when sharing ends.</span>
             </div>
             <div className="rd-privacy-item">
               <strong>Never Auto-Dials 911</strong>

@@ -1,3 +1,4 @@
+import { CurrentPierceBuild } from "@/components/CurrentPierceBuild";
 import { LatestFieldTestSection } from "@/components/LatestFieldTest";
 import { CompactDisclaimer } from "@/components/CompactDisclaimer";
 import Link from "next/link";
@@ -39,6 +40,7 @@ export default function PiercePage() {
           </div>
         </div>
       </section>
+      <CurrentPierceBuild section />
       <LatestFieldTestSection />
       <PatentStrip />
     </>

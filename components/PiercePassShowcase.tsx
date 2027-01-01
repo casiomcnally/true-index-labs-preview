@@ -1,4 +1,5 @@
 "use client";
+import { CurrentPierceBuild } from "@/components/CurrentPierceBuild";
 import { CompactDisclaimer } from "@/components/CompactDisclaimer";
 
 import { PierceLiveExperience } from "@/components/PierceLiveSimulator";
@@ -100,6 +101,7 @@ export function PiercePassShowcase({ variant = "full" }: { variant?: PiercePassV
             ))}
           </div>
 
+          <CurrentPierceBuild />
           <PierceLiveExperience variant="overview" />
 
           <CompactDisclaimer summary="Pending final Apple approval for critical alerts" title="Critical Alerts and safety notice" action="Full notice">
@@ -174,8 +176,9 @@ export function PiercePassShowcase({ variant = "full" }: { variant?: PiercePassV
         </div>
 
         <div style={{ marginTop: 48 }}>
-          <div className="section-head" style={{ marginBottom: 20 }}>
-            <div className="kicker">Build 36 Demo Mode · Interactive App</div>
+          <CurrentPierceBuild />
+          <div className="section-head" style={{ marginTop: 24, marginBottom: 20 }}>
+            <div className="kicker">Interactive App Demo · Earlier Demo Mode</div>
             <h2 style={{ fontSize: "clamp(1.5rem, 2.8vw, 2.2rem)" }}>
               Explore Pierce Pass across four venues and Constellation.
             </h2>
